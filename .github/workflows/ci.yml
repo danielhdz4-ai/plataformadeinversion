@@ -22,6 +22,7 @@ jobs:
           cache: pnpm
       - run: pnpm install
       - run: pnpm --filter @pi/roi-engine build
+      - run: pnpm --filter @pi/catastro-client build
       - run: pnpm test
       - run: pnpm --filter @pi/web typecheck
       - run: pnpm --filter @pi/web lint
