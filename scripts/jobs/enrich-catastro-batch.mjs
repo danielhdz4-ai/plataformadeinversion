@@ -147,6 +147,7 @@ async function buildingFromRc(rc14, targetSqm = null) {
   }
 }
 
+/* Referencias por CP: incluye también anuncios de alquiler (no enriquecidos). */
 async function coordsByPostal(postals) {
   const out = new Map();
   for (const cp of postals) {
@@ -154,9 +155,9 @@ async function coordsByPostal(postals) {
       .from("listings")
       .select("geom")
       .eq("postal_code", cp)
-      .eq("status", "active")
+      .in("status", ["active", "demo"])
       .not("geom", "is", null)
-      .limit(40);
+      .limit(60);
     const pts = [];
     for (const row of data ?? []) {
       const g = row.geom;
@@ -191,14 +192,24 @@ async function coordsFromNominatim(cp) {
 
 /* ── Trabajo ─────────────────────────────────────────────────────────────── */
 
-const { data: pend } = await db
-  .from("listings")
-  .select("id, postal_code, sqm")
-  .eq("status", "active")
-  .eq("operation", "sale")
-  .not("postal_code", "is", null)
-  .order("scraped_at", { ascending: false })
-  .limit(5000);
+/* Candidatos pendientes: se pagina porque Supabase devuelve máx. 1000 filas. */
+const pend = [];
+for (let from = 0; from < 60000; from += 1000) {
+  const { data, error } = await db
+    .from("listings")
+    .select("id, postal_code, sqm")
+    .eq("status", "active")
+    .eq("operation", "sale")
+    .not("postal_code", "is", null)
+    .order("id", { ascending: true })
+    .range(from, from + 999);
+  if (error) {
+    console.error("listings:", error.message);
+    break;
+  }
+  pend.push(...(data ?? []));
+  if (!data || data.length < 1000) break;
+}
 
 const { data: doneRows } = await db.from("listing_enrichment").select("listing_id").limit(50000);
 const done = new Set((doneRows ?? []).map((e) => e.listing_id));
@@ -219,6 +230,30 @@ let processed = 0;
 let okRc = 0;
 let okSurface = 0;
 const errors = {};
+
+/** Resuelve un inmueble catastral real para un CP probando varios puntos. */
+async function resolveForCp(points, targetSqm) {
+  const tries = [];
+  for (const p of points) {
+    if (!tries.some((t) => t.lng === p.lng && t.lat === p.lat)) tries.push(p);
+    if (tries.length >= 4) break;
+  }
+  let lastRc = null;
+  for (const pt of tries) {
+    const rc = await rcFromCoords(pt.lng, pt.lat);
+    await sleep(PAUSE_MS);
+    if (!rc?.rc) {
+      errors[rc?.error ?? "sin-rc"] = (errors[rc?.error ?? "sin-rc"] ?? 0) + 1;
+      continue;
+    }
+    lastRc = rc.rc;
+    const b = await buildingFromRc(rc.rc, targetSqm);
+    await sleep(PAUSE_MS);
+    if (b?.surfaceM2) return { rc: b.rc ?? rc.rc, building: b, pt };
+  }
+  return lastRc ? { rc: lastRc, building: null } : null;
+}
+
 for (const cp of cps) {
   if (processed >= LIMIT) break;
   let points = known.get(cp) ?? [];
@@ -229,25 +264,20 @@ for (const cp of cps) {
   }
   if (!points.length) continue;
 
-  for (const listing of byCp.get(cp).slice(0, MAX_PER_CP)) {
+  const rows = byCp.get(cp).slice(0, MAX_PER_CP);
+  const resolved = await resolveForCp(points, rows[0]?.sqm ? Number(rows[0].sqm) : null);
+  if (!resolved) continue;
+  okRc++;
+  if (resolved.building?.surfaceM2) okSurface++;
+
+  for (const listing of rows) {
     if (processed >= LIMIT) break;
     processed++;
-    const pt = points[processed % points.length];
-    const rc = await rcFromCoords(pt.lng, pt.lat);
-    await sleep(PAUSE_MS);
-    if (!rc?.rc) {
-      const k = rc?.error ?? "sin-rc";
-      errors[k] = (errors[k] ?? 0) + 1;
-      continue;
-    }
-    okRc++;
-    const b = await buildingFromRc(rc.rc, listing.sqm ? Number(listing.sqm) : null);
-    await sleep(PAUSE_MS);
-    if (b?.surfaceM2) okSurface++;
+    const b = resolved.building;
     await db.from("listing_enrichment").upsert(
       {
         listing_id: listing.id,
-        rc: b?.rc ?? rc.rc,
+        rc: resolved.rc,
         catastral_surface: b?.surfaceM2 ?? null,
         year_built: b?.yearBuilt ?? null,
         raw: {
@@ -262,7 +292,7 @@ for (const cp of cps) {
       },
       { onConflict: "listing_id" }
     );
-    if (processed % 50 === 0) console.log(`  …${processed} · rc ${okRc} · superficie ${okSurface}`);
+    if (processed % 100 === 0) console.log(`  …${processed} · rc ${okRc} · superficie ${okSurface}`);
   }
 }
 
