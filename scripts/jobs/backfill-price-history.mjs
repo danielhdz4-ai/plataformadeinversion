@@ -32,7 +32,8 @@ loadEnv();
 const args = process.argv.slice(2);
 const refresh = args.includes("--refresh");
 const limitArg = args.find((a) => a.startsWith("--limit="));
-const limit = limitArg ? Number(limitArg.split("=")[1]) : 500;
+// 0 (por defecto) = sin tope: recorre todo el inventario activo.
+const limit = limitArg ? Number(limitArg.split("=")[1]) : 0;
 const portalArg = args.find((a) => a.startsWith("--portal="));
 const portal = portalArg?.split("=")[1] ?? null;
 
@@ -45,23 +46,30 @@ if (!url || !key) {
 const supabase = createClient(url, key, { auth: { persistSession: false } });
 
 async function seedFromCurrent() {
+  const pageSize = 500;
   let total = 0;
-  for (let from = 0; from < limit; from += 500) {
-    const to = Math.min(from + 499, limit - 1);
+  let scanned = 0;
+  let from = 0;
+  for (;;) {
     let q = supabase
       .from("listings")
       .select("id, price")
       .eq("status", "active")
       .gt("price", 0)
       .order("id")
-      .range(from, to);
+      .range(from, from + pageSize - 1);
     if (portal) q = q.eq("source_portal", portal);
     const { data, error } = await q;
     if (error) throw new Error(error.message);
     if (!data?.length) break;
-    total += await recordListingPrices(data);
+    scanned += data.length;
+    from += data.length;
+    // force: el primer punto se siembra aunque no exista un precio previo.
+    total += await recordListingPrices(data, new Date(), { force: true });
+    if (limit && scanned >= limit) break;
+    if (scanned % 5000 === 0) console.log(`[seed] ${scanned} revisados · ${total} puntos`);
   }
-  console.log(`[seed] puntos de historial creados: ${total}`);
+  console.log(`[seed] ${scanned} anuncios revisados · puntos de historial creados: ${total}`);
 }
 
 const EXTRACTORS = {

@@ -7,9 +7,11 @@ export const maxDuration = 300;
 function authorized(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false;
-  const bearer = req.headers.get("authorization");
-  const qs = req.nextUrl.searchParams.get("secret");
-  return bearer === `Bearer ${secret}` || qs === secret;
+  // Recorta espacios/CR invisibles y comillas que pueden colarse al pegar el secreto.
+  const clean = secret.trim().replace(/^["']|["']$/g, "");
+  const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  const qs = req.nextUrl.searchParams.get("secret")?.trim() ?? "";
+  return bearer === clean || qs === clean;
 }
 
 /**
