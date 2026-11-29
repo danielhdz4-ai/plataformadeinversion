@@ -4,7 +4,7 @@
   "crons": [
     { "path": "/api/cron/scrape-bank-portals", "schedule": "0 3 * * *" },
     { "path": "/api/cron/scrape-cp-rotate", "schedule": "15 4 * * *" },
-    { "path": "/api/cron/alerts?freq=instant", "schedule": "0 */2 * * *" },
+    { "path": "/api/cron/alerts?freq=instant", "schedule": "0 6 * * *" },
     { "path": "/api/cron/alerts?freq=daily", "schedule": "0 7 * * *" },
     { "path": "/api/cron/alerts?freq=weekly", "schedule": "0 8 * * 1" }
   ],

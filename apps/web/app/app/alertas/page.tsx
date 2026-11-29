@@ -21,7 +21,7 @@ type Alert = {
 };
 
 const FREQUENCIES: { id: Alert["frequency"]; label: string; hint: string }[] = [
-  { id: "instant", label: "Al instante", hint: "Cada 2 h si hay novedades (máx. 1 email)" },
+  { id: "instant", label: "Al instante", hint: "En el primer barrido del día si hay novedades" },
   { id: "daily", label: "Diario", hint: "Un resumen cada mañana a las 08:00" },
   { id: "weekly", label: "Semanal", hint: "Resumen cada lunes" },
 ];
