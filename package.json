@@ -1,7 +1,8 @@
 {
-  "name": "plataformadeinversion",
+  "name": "@pi/platform",
   "private": true,
   "scripts": {
+    "postinstall": "pnpm rebuild esbuild || true",
     "dev": "pnpm --filter @pi/web dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
@@ -28,7 +29,8 @@
     "git:push": "node scripts/ops/git-push-main.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1"
+    "@supabase/supabase-js": "^2.49.1",
+    "next": "15.5.28"
   },
   "devDependencies": {
     "playwright": "^1.49.1",
