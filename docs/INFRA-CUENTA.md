@@ -41,7 +41,15 @@
   (estaba conectado al mismo repo y siempre fallaba).
 - **Dominio de producción: `https://radarinversion.com`** (comprado en Namecheap el 26/11/2026, expira 26/11/2027).
   - DNS en Namecheap: `A @ 216.198.79.1`, `A @ 64.29.17.1`, `CNAME www → cname.vercel-dns.com`.
-  - Para marcar el dominio como verificado: TXT `_vercel` con `vc-domain-verify=…` que devuelve la API.
+  - Verificación (29/11/2026, **OK apex + www**, `verified: true` ambos):
+    - `POST /v9/projects/<proj>/domains/<dominio>/verify?teamId=…` devuelve el token exacto esperado
+      en el error (`incorrect_txt_record` / `missing_txt_record`). **Usar siempre ese valor**, no el
+      que se copie del panel viejo.
+    - TXT `_vercel` (Namecheap, Host `_vercel`): añadir una fila por dominio y pulsar **Save All Changes**
+      (el ✓ de la fila no basta; sin `Save All Changes` el registro no se publica).
+    - Tras propagar: `verify` → 200 y `/v6/domains/www.radarinversion.com/config` → `misconfigured: false`.
+    - Un CNAME `www` duplicado (apuntando a `*.vercel-dns-0xx.com`) rompe `www`; dejar solo
+      `www → cname.vercel-dns.com`.
   - `NEXT_PUBLIC_SITE_URL=https://radarinversion.com`.
 - **Secretos:** los JWT de Supabase en Vercel van con `type: "plain"` (con `"encrypted"` llegan vacíos
   y la app responde `SUPABASE_UNREACHABLE`).
