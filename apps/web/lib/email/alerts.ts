@@ -74,15 +74,18 @@ async function logDelivery(
     error?: string | null;
   }
 ) {
-  await supabase.from("alert_deliveries").insert({
+  const { error } = await supabase.from("alert_deliveries").insert({
     subscription_id: args.subscriptionId,
     email: args.email,
     kind: args.kind,
     status: args.status,
     listing_ids: args.listingIds ?? [],
-    batch: args.batch ?? null,
+    // La columna solo guarda el epoch del batch de cron; otros orígenes van sin batch.
+    batch: /^\d+$/.test(String(args.batch ?? "")) ? Number(args.batch) : null,
     error: args.error ?? null,
   });
+  // La auditoría nunca debe tumbar el envío: solo lo registramos en logs.
+  if (error) console.warn("[alerts] audit", error.message);
 }
 
 /** Envía el digest de una alerta con sus coincidencias. Devuelve cuántas envió. */
@@ -95,7 +98,7 @@ export async function sendAlertDigest(sub: AlertSubscription, opts: { batch?: st
       email: sub.email,
       kind: "digest",
       status: "skipped",
-      batch: opts.batch ?? null,
+      listingIds: [],
     });
     return 0;
   }

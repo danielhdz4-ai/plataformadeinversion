@@ -1,0 +1,46 @@
+name: Email alerts digest
+
+on:
+  schedule:
+    # Cada día a las 07:00 UTC (08:00 Madrid en invierno, 09:00 en verano).
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      freq:
+        description: "Frecuencias separadas por coma (daily,weekly,instant)"
+        required: false
+        default: "daily"
+
+concurrency:
+  group: email-alerts
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Enviar digests de alertas
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: "Radar Inversión <alertas@radarinversion.com>"
+          NEXT_PUBLIC_SITE_URL: "https://radarinversion.com"
+          ALERT_FREQ: ${{ github.event.inputs.freq || 'daily' }}
+        run: npx --yes tsx --tsconfig apps/web/tsconfig.json scripts/jobs/alerts-digest.mjs --freq="$ALERT_FREQ"
