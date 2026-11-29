@@ -57,7 +57,11 @@ function scrapedAgeDays(scrapedAt: string | null | undefined): number | null {
     confidence = notary.esEstimado ? "medium" : "high";
   } else if (cpM2 != null && sqm != null && sqm > 0) {
     valuationMid = cpM2 * sqm;
-    confidence = notary?.operationsCount != null && notary.operationsCount >= 20 ? "medium" : "low";
+    // Sin operaciones reales en el CP, el €/m² sale de los propios anuncios: no
+    // puede elevar la confianza lo suficiente para publicar un descuento.
+    const realOps =
+      notary?.operationsCount != null && !notary.esEstimado ? notary.operationsCount : 0;
+    confidence = realOps >= 20 ? "medium" : "low";
   } else if (cpM2 != null && summary?.notary?.avgPrice != null) {
     valuationMid = Number(summary.notary.avgPrice);
     confidence = "low";
