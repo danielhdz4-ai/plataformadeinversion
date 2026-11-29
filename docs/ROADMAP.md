@@ -25,13 +25,13 @@
 
 | # | Tarea | Estado |
 |---|---|---|
-| P0.1 | Job masivo de Catastro (`scripts/jobs/enrich-catastro-batch.mjs`) | 🟢 en ejecución |
-| P0.2 | Usar superficie catastral cuando el anuncio no declara m² | 🟢 |
+| P0.1 | Job masivo de Catastro (OVC abierto, cobertura de superficie ~98 %) | 🟢 activo, 2 pasadas/día |
+| P0.2 | Usar superficie catastral (solo vivienda 18–1.000 m²) cuando falta m² | 🟢 |
 | P0.3 | Aplicar `rent_reference_for_cp` (SQL manual) | 🟡 pendiente usuario |
 | P0.4 | Importar notariado real para los top-30 CPs con inventario | 🟡 |
 | P0.5 | Rehacer scraper penotariado (portal nuevo) | 🔴 |
 | P0.6 | Cobertura de censo INE: pasar de 4 a ~3.000 secciones | 🔴 |
-| P0.7 | Marcar anuncios con superficie incoherente (catastral vs anuncio) | 🔴 |
+| P0.7 | Superficie del anuncio incoherente con Catastro (>40 %): se valora con la oficial | 🟢 |
 
 ## P1 — Detección de oportunidades
 
@@ -57,6 +57,8 @@
 | # | Tarea | Estado |
 |---|---|---|
 | P3.1 | Copiloto de inversión por inmueble (Gemini integrado) | 🟡 |
+| P3.1b | Ficha a pantalla completa (full-bleed, sin márgenes laterales) | 🔴 |
+| Copiloto de inversión por inmueble (Gemini integrado) | 🟡 |
 | P3.2 | Comparador de 2–4 inmuebles | 🔴 |
 | P3.3 | Informe PDF de inversión con branding | 🔴 |
 | P3.4 | Landing pública + SEO (por CP, ciudad, provincia) | 🔴 |
