@@ -29,6 +29,8 @@ export type ListingSummary = {
   sqmSource?: "listing" | "catastro" | null;
   /** Desviación del m² del anuncio frente al catastral. */
   sqmMismatchPct?: number | null;
+  /** Bajada de precio verificada frente al anuncio anterior. */
+  priceDrop?: { from: number; to: number; pct: number; at: string | null } | null;
   roi: {
     rentEstMonthly: number | null;
     purchasePrice: number;

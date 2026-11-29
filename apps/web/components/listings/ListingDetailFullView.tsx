@@ -157,6 +157,15 @@ export function ListingDetailFullView({
                 discountPct={summary?.opportunity.discountPct ?? null}
                 propertyLabel="esta vivienda"
               />
+              {summary?.priceDrop && summary.priceDrop.pct > 0 && (
+                <p className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-mint/10 px-2.5 py-1 text-xs font-bold tabular-nums text-mint">
+                  ↓ Bajó {summary.priceDrop.pct.toFixed(1)} %
+                  <span className="font-medium text-ink-muted">
+                    de {Math.round(summary.priceDrop.from).toLocaleString("es-ES")} € a{" "}
+                    {Math.round(summary.priceDrop.to).toLocaleString("es-ES")} €
+                  </span>
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {roi != null && (

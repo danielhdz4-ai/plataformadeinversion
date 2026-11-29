@@ -2,6 +2,7 @@ import { dryRun, getSupabase, maxListings } from "./env.mjs";
 import { geocodeSpain } from "./geocode-es.mjs";
 import { fetchSolviaProvinces, mapSolviaListing, searchSolviaProvince } from "./solvia-api.mjs";
 import { provinceMatchesPostal } from "./cp-province.mjs";
+import { recordListingPrice } from "./listing-price-history.mjs";
 
 const PORTAL = "solvia";
 
@@ -121,6 +122,7 @@ export async function runSolviaSale(options = {}) {
               lon,
               lat,
             });
+            await recordListingPrice(upserted.id, mapped.price);
             inserted++;
           }
         }

@@ -1,0 +1,39 @@
+name: Price history refresh
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Anuncios a revisar en esta pasada"
+        default: "400"
+      mode:
+        description: "seed = rellenar historial | refresh = reconsultar precios en el portal"
+        default: "refresh"
+
+concurrency:
+  group: price-history
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install @supabase/supabase-js
+      - name: Seed (relleno del historial)
+        if: ${{ github.event.inputs.mode == 'seed' }}
+        run: node scripts/jobs/backfill-price-history.mjs --limit=${{ github.event.inputs.limit || '400' }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Refresh (reconsultar precio en el portal)
+        if: ${{ github.event.inputs.mode != 'seed' }}
+        run: node scripts/jobs/backfill-price-history.mjs --refresh --limit=${{ github.event.inputs.limit || '400' }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

@@ -6,6 +6,7 @@ import {
   mapHipogesAsset,
   spainSaleQuery,
 } from "./hipoges-api.mjs";
+import { recordListingPrice } from "./listing-price-history.mjs";
 
 const PORTAL = "hipoges";
 
@@ -128,6 +129,7 @@ export async function runHipogesSale(options = {}) {
             lon,
             lat,
           });
+          await recordListingPrice(upserted.id, payload.price);
           inserted++;
         }
       }

@@ -238,6 +238,11 @@ export function RadarOpportunityCard({
               {deal.netYieldPct != null ? ` · neta ${deal.netYieldPct.toFixed(1)} %` : ""}
             </p>
           )}
+          {summary?.priceDrop && summary.priceDrop.pct > 0 && (
+            <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-mint/10 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-mint">
+              ↓ {summary.priceDrop.pct.toFixed(1)} % · {fmtEur(summary.priceDrop.from)} → {fmtEur(summary.priceDrop.to)}
+            </p>
+          )}
         </div>
 
         {opportunity.valuationMid != null && (

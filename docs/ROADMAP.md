@@ -40,7 +40,7 @@
 |---|---|---|
 | P1.1 | Scoring v2: descuento, renta defendible, antigüedad, barrio | 🟡 |
 | P1.2 | Pre-cálculo diario de ranking sobre todo el inventario | 🟡 |
-| P1.3 | Detección de bajadas de precio (histórico por anuncio) | 🔴 |
+| P1.3 | Detección de bajadas de precio (histórico por anuncio) | 🟢 |
 | P1.4 | Subastas (BOE / Portal de Subastas) como canal distinto | 🔴 |
 | P1.5 | Alertas por email (Resend) y push de oportunidades | 🔴 |
 
