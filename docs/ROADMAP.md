@@ -7,7 +7,7 @@
 
 | Área | Estado | Notas |
 |---|---|---|
-| Inventario nacional | 🟢 33.900 anuncios | Solvia, Hipoges, Fotocasa, Pisos.com, Habitaclia, Kelify |
+| Inventario nacional | 🟢 33.900 anuncios | Solvia, Hipoges, Altamira, Servihabitat, Fotocasa, Pisos.com, Habitaclia, Kelify |
 | Mapa / PostGIS | 🟢 | Polígonos CP y zona con índice GiST, clusters, layouts split/map/list |
 | Ficha de inmueble | 🟢 | Resumen, inversión, mercado, Catastro; comparables de alquiler |
 | Valoración | 🟢 corregida | Mediana €/m² del CP + notariado real; descartes >35 % |
@@ -39,7 +39,7 @@
 | # | Tarea | Estado |
 |---|---|---|
 | P1.1 | Scoring v2: descuento, renta defendible, antigüedad, barrio | 🟢 |
-| P1.2 | Pre-cálculo diario de ranking sobre todo el inventario | 🟡 |
+| P1.2 | Pre-cálculo diario de ranking sobre todo el inventario | 🟢 |
 | P1.3 | Detección de bajadas de precio (histórico por anuncio) | 🟢 |
 | P1.4 | Subastas (BOE / Portal de Subastas) como canal distinto | 🔴 |
 | P1.5 | Alertas por email (Resend) y push de oportunidades | 🔴 |
@@ -48,7 +48,7 @@
 
 | # | Tarea | Estado |
 |---|---|---|
-| P2.1 | Nuevos portales: Altamira, Servihabitat, Casaktua, Aliseda, Anida | 🔴 |
+| P2.1 | Nuevos portales: **Altamira** (API JSON, 550 Madrid) y **Servihabitat** (Madrid/Barcelona/Valencia) 🟢 · Casaktua 503, Aliseda requiere firma JS, Anida sin web propia => pendientes | 🟡 |
 | P2.2 | Alquiler: portales con CP y m² para completar el cotejo por barrio | 🔴 |
 | P2.3 | Cobertura provincial completa (actual: 630 CPs, 30.000 activos) | 🟡 |
 | P2.4 | Deduplicación cross-portal (mismo inmueble en 2 portales) | 🟡 |

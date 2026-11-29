@@ -1,18 +1,15 @@
-name: Scrape Hipoges and Solvia Spain
+name: Scrape bank portals (Hipoges, Solvia, Altamira, Servihabitat)
 on:
   schedule:
     - cron: "0 1,7,13,19 * * *"
   workflow_dispatch:
     inputs:
       max_listings:
-        description: MAX_LISTINGS total (both portals)
+        description: MAX_LISTINGS por portal
         default: "1500"
-      hipoges_only:
-        description: Run only Hipoges (1=yes)
-        default: "0"
-      solvia_only:
-        description: Run only Solvia (1=yes)
-        default: "0"
+      portals:
+        description: Portales (hipoges,solvia,altamira,servihabitat)
+        default: "hipoges,solvia,altamira,servihabitat"
 
 jobs:
   scrape:
@@ -28,11 +25,12 @@ jobs:
         run: node scripts/jobs/scrape-bank-portals-spain.mjs
         env:
           MAX_LISTINGS: ${{ github.event.inputs.max_listings || '1500' }}
-          HIPOGES_ONLY: ${{ github.event.inputs.hipoges_only || '0' }}
-          SOLVIA_ONLY: ${{ github.event.inputs.solvia_only || '0' }}
+          PORTALS: ${{ github.event.inputs.portals || 'hipoges,solvia,altamira,servihabitat' }}
           HIPOGES_PAGE_SIZE: "40"
           SOLVIA_PAGE_SIZE: "24"
           SOLVIA_MAX_PAGES: "24"
+          ALTAMIRA_MAX_PAGES: "16"
+          SERVIHABITAT_MAX_SECTIONS: "12"
           PAUSE_MS: "700"
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

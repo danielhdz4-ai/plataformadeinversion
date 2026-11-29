@@ -90,8 +90,34 @@ function listingTooOld(scrapedAt) {
   return age > MAX_SCRAPED_AGE_DAYS;
 }
 
-async function processListing(listing, notaryMap, batchStart) {
-  if (listingTooOld(listing.scraped_at)) {
+const insightsCache = new Map();
+
+/** Bajada de precio verificada y año catastral por anuncio (para el score v2). */
+async function loadListingInsights(listingId) {
+  if (insightsCache.has(listingId)) return insightsCache.get(listingId);
+  let priceDropPct = null;
+  let yearBuilt = null;
+  const [hist, enr] = await Promise.all([
+    supabase
+      .from("listing_price_history")
+      .select("price")
+      .eq("listing_id", listingId)
+      .order("recorded_at", { ascending: false })
+      .limit(2),
+    supabase.from("listing_enrichment").select("year_built").eq("listing_id", listingId).maybeSingle(),
+  ]);
+  const prices = (hist.data ?? []).map((r) => Number(r.price));
+  if (prices.length === 2 && prices[0] > 0 && prices[1] > prices[0]) {
+    priceDropPct = ((prices[1] - prices[0]) / prices[1]) * 100;
+  }
+  const y = enr.data?.year_built != null ? Number(enr.data.year_built) : null;
+  if (y != null && y > 1800 && y <= 2030) yearBuilt = y;
+  const out = { price_drop_pct: priceDropPct, catastral_year_built: yearBuilt };
+  insightsCache.set(listingId, out);
+  return out;
+}
+
+async function processListing(listing, notaryMap, batchStart) {  if (listingTooOld(listing.scraped_at)) {
     const { error } = await supabase
       .from("listings")
       .update({ is_opportunity: false, opportunity_computed_at: batchStart })
@@ -112,7 +138,8 @@ async function processListing(listing, notaryMap, batchStart) {
   }
   const row = { ...listing, listing_investment: invRow(listing) };
   const notary = notaryFor(listing.postal_code, notaryMap);
-  const computed = computeListingOpportunity(row, notary);
+  const insight = await loadListingInsights(listing.id);
+  const computed = computeListingOpportunity({ ...row, ...insight }, notary);
   const price = Number(listing.price);
   const isOpportunity = qualifiesAsOpportunity(computed, computed.roi, price);
 

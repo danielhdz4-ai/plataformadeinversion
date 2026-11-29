@@ -1,6 +1,6 @@
 /** Espejo de apps/web/lib/listing/opportunity-metrics + seller-kind + qualify (jobs Node). */
 
-const BANK_PORTALS = new Set(["hipoges", "solvia"]);
+const BANK_PORTALS = new Set(["hipoges", "solvia", "altamira", "servihabitat"]);
 const AUCTION_RE = /\b(subasta|puja|judicial|remate|auction)\b/i;
 const BANK_RE = /\b(banco|entidad|hipoteca|activo\s+bancario|npl|hipoges|solvia|sareb)\b/i;
 const PRIVATE_RE = /\b(particular|propietario|sin\s+comisi[oó]n\s+de\s+comprador)\b/i;
@@ -79,7 +79,15 @@ export function resolveValuationFromNotary(price, sqm, notary) {
 export function computeOpportunityScore(parts) {
   let score = 0;
   let hasSignal = false;
-  const { discountPct, grossRoiPct, vsCpPct, scrapedAgeDays: age, rentConfidence } = parts;
+  const {
+    discountPct,
+    grossRoiPct,
+    vsCpPct,
+    scrapedAgeDays: age,
+    rentConfidence,
+    priceDropPct = null,
+    yearBuilt = null,
+  } = parts;
 
   if (discountPct != null) {
     hasSignal = true;
@@ -106,6 +114,17 @@ export function computeOpportunityScore(parts) {
   if (conf === "high" || conf === "alta") score += 8;
   else if (conf === "medium" || conf === "media") score += 4;
 
+  // Bajada de precio verificada: el vendedor ya cede, hay margen de negociación.
+  if (priceDropPct != null && priceDropPct > 0) {
+    hasSignal = true;
+    score += clamp(priceDropPct, 0, 20) * 0.9;
+  }
+  // Edificio antiguo: potencial de reforma (misma regla que la app web).
+  if (yearBuilt != null && yearBuilt > 1850 && yearBuilt <= 1980) {
+    hasSignal = true;
+    score += yearBuilt <= 1960 ? 5 : 3;
+  }
+
   if (!hasSignal) return null;
   return clamp(Math.round(score), 0, 100);
 }
@@ -128,6 +147,8 @@ export function computeListingOpportunity(listing, notary) {
     vsCpPct: val.vsCpPct,
     scrapedAgeDays: age,
     rentConfidence: inv?.rent_confidence ?? null,
+    priceDropPct: listing.price_drop_pct ?? null,
+    yearBuilt: listing.catastral_year_built ?? null,
   });
 
   return {

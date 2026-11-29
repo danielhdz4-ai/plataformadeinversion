@@ -4,6 +4,8 @@ export const SCAN_PORTAL_IDS = [
   "pisos_com",
   "hipoges",
   "solvia",
+  "altamira",
+  "servihabitat",
   "fotocasa",
   "habitaclia",
 ] as const;
@@ -16,6 +18,8 @@ export const SCAN_PORTALS: { id: ScanPortalId; label: string }[] = [
   { id: "pisos_com", label: "pisos.com" },
   { id: "hipoges", label: "Hipoges" },
   { id: "solvia", label: "Solvia" },
+  { id: "altamira", label: "Altamira" },
+  { id: "servihabitat", label: "Servihabitat" },
   { id: "fotocasa", label: "Fotocasa" },
   { id: "habitaclia", label: "habitaclia" },
 ];
@@ -27,6 +31,8 @@ export function defaultPortalToggles(): Record<ScanPortalId, boolean> {
     "kelify",
     "hipoges",
     "solvia",
+    "altamira",
+    "servihabitat",
     "habitaclia",
   ]);
   return Object.fromEntries(

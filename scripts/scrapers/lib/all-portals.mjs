@@ -6,6 +6,8 @@ export const ALL_SALE_PORTAL_IDS = [
   "habitaclia",
   "hipoges",
   "solvia",
+  "altamira",
+  "servihabitat",
   "idealista",
 ];
 

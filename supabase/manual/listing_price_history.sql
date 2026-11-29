@@ -69,3 +69,8 @@ where l.status = 'active'
   and not exists (select 1 from public.listing_price_history h where h.listing_id = l.id);
 
 analyze public.listing_price_history;
+
+-- Índice para el ranking precalculado (feed ordenado por score).
+create index if not exists listings_opportunity_rank_idx
+  on public.listings (is_opportunity, opportunity_score desc nulls last, price asc)
+  where operation = 'sale' and status = 'active';

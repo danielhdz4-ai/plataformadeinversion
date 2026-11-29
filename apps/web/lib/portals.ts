@@ -6,6 +6,8 @@ const LABELS: Record<string, string> = {
   fotocasa: "Fotocasa",
   habitaclia: "habitaclia",
   idealista: "Idealista",
+  altamira: "Altamira",
+  servihabitat: "Servihabitat",
   demo: "Demo",
 };
 

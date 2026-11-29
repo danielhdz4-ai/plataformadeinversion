@@ -204,25 +204,46 @@ export async function POST(req: NextRequest) {
     summaries[row.id] = summary;
   }
 
-  // Bajadas de precio verificadas (si el historial ya existe en la base de datos).
-  try {
-    const { data: drops, error: dropErr } = await supabase.rpc("listing_price_drops", { p_listing_ids: ids });
-    if (!dropErr) {
-      for (const d of drops ?? []) {
-        const s = summaries[d.listing_id];
-        if (!s) continue;
-        const pct = Number(d.dropped_pct);
-        if (!Number.isFinite(pct) || pct <= 0) continue;
-        s.priceDrop = {
-          from: Number(d.price_previous),
-          to: Number(d.price_current),
-          pct: Math.round(pct * 10) / 10,
-          at: d.previous_at,
-        };
-      }
+  // Bajadas de precio verificadas: primero las precalculadas en el ranking diario;
+  // si aún no existen, se consulta el histórico en vivo.
+  const missing = [];
+  for (const listing of listings ?? []) {
+    const s = summaries[listing.id];
+    if (!s) continue;
+    const pre = listing as { price_drop_pct?: number | null; price_previous?: number | null };
+    if (pre?.price_drop_pct != null && Number(pre.price_drop_pct) > 0 && pre?.price_previous != null) {
+      s.priceDrop = {
+        from: Number(pre.price_previous),
+        to: Number(listing.price),
+        pct: Math.round(Number(pre.price_drop_pct) * 10) / 10,
+        at: null,
+      };
+    } else {
+      missing.push(listing.id);
     }
-  } catch {
-    // Sin tabla de historial: la app funciona igual, solo no muestra bajadas.
+  }
+  if (missing.length) {
+    try {
+      const { data: drops, error: dropErr } = await supabase.rpc("listing_price_drops", {
+        p_listing_ids: missing.slice(0, 200),
+      });
+      if (!dropErr) {
+        for (const d of drops ?? []) {
+          const s = summaries[d.listing_id];
+          if (!s || s.priceDrop) continue;
+          const pct = Number(d.dropped_pct);
+          if (!Number.isFinite(pct) || pct <= 0) continue;
+          s.priceDrop = {
+            from: Number(d.price_previous),
+            to: Number(d.price_current),
+            pct: Math.round(pct * 10) / 10,
+            at: d.previous_at,
+          };
+        }
+      }
+    } catch {
+      // Sin tabla de historial: la app funciona igual, solo no muestra bajadas.
+    }
   }
 
   return NextResponse.json({ summaries });
