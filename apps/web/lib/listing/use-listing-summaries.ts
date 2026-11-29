@@ -1,7 +1,7 @@
 "use client";
 
 import type { ListingSummary } from "@/lib/listing/summary-types";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 async function fetchSummaries(
   ids: string[],
@@ -29,17 +29,20 @@ export function useListingSummaries(
   const [listLoading, setListLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const key = ids.slice().sort().join(",");
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
 
   useEffect(() => {
-    if (ids.length === 0) {
-      setSummaries({});
+    const current = idsRef.current;
+    if (current.length === 0) {
+      setSummaries((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       setListLoading(false);
       return;
     }
     let cancelled = false;
     setListLoading(true);
     (async () => {
-      const batch = await fetchSummaries(ids, mode, true);
+      const batch = await fetchSummaries(current, mode, true);
       if (cancelled) return;
       setSummaries((prev) => ({ ...prev, ...batch }));
       setListLoading(false);
@@ -47,7 +50,7 @@ export function useListingSummaries(
     return () => {
       cancelled = true;
     };
-  }, [key, ids, mode]);
+  }, [key, mode]);
 
   useEffect(() => {
     if (!detailId) {
