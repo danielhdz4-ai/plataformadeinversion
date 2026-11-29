@@ -31,6 +31,7 @@ const LISTING_SELECT = `
   thumbnail_url, bedrooms, bathrooms, scraped_at, property_kind,
   is_opportunity, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid,
   opportunity_computed_at,
+  price_drop_pct, price_previous,
   listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count )
 `;
 
@@ -74,6 +75,8 @@ function rowToItem(r: Record<string, unknown>, summary: ListingSummary) {
     opportunity: summary.opportunity,
     summary,
     computedAt: (r.opportunity_computed_at as string | null) ?? null,
+    priceDropPct: r.price_drop_pct != null ? Number(r.price_drop_pct) : null,
+    pricePrevious: r.price_previous != null ? Number(r.price_previous) : null,
   };
 }
 

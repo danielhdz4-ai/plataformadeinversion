@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     .select(
       `
       id, price, sqm, title, bedrooms, postal_code, city, ccaa,
-      source_portal, source_url, scraped_at,
+      source_portal, source_url, scraped_at, price_drop_pct, price_previous,
       listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count ),
       listing_enrichment ( catastral_surface, year_built )
     `

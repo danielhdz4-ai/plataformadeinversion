@@ -29,6 +29,8 @@ export type OpportunityListingInput = {
   scrapedAt?: string | null;
   rentConfidence?: string | null;
   yearBuilt?: number | null;
+  /** Bajada verificada precalculada en `listings.price_drop_pct` (fallback a summary). */
+  priceDropPct?: number | null;
 };
 
 function clamp(n: number, min: number, max: number) {
@@ -178,13 +180,14 @@ export function computeOpportunityMetrics(
   const val = resolveValuation({ price: listing.price, sqm, summary });
   const grossRoi = summary?.roi.grossRoiPct ?? listing.roi ?? null;
   const age = scrapedAgeDays(listing.scrapedAt);
+  const dropPct = summary?.priceDrop?.pct ?? listing.priceDropPct ?? null;
   const opportunityScore = computeOpportunityScore({
     discountPct: val.discountPct,
     grossRoiPct: grossRoi,
     vsCpPct: summary?.neighborhood.vsCpPct ?? null,
     scrapedAgeDays: age,
     rentConfidence: summary?.roi.rentConfidence ?? listing.rentConfidence ?? null,
-    priceDropPct: summary?.priceDrop?.pct ?? null,
+    priceDropPct: dropPct,
     yearBuilt: listing.yearBuilt ?? null,
   });
 
@@ -198,7 +201,7 @@ export function computeOpportunityMetrics(
     opportunityScore,
     scrapedAgeDays: age,
     renovationPotential,
-    priceDropPct: summary?.priceDrop?.pct ?? null,
+    priceDropPct: dropPct,
   };
 }
 

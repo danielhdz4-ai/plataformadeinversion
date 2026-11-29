@@ -140,6 +140,7 @@ export function buildListingSummary(
       sourceUrl: row.source_url,
       scrapedAt: row.scraped_at,
       rentConfidence: inv?.rent_confidence ?? null,
+      priceDropPct: (row as { price_drop_pct?: number | null }).price_drop_pct ?? null,
     },
     draft as ListingSummary
   );
