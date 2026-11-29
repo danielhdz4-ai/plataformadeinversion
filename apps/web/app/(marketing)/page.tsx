@@ -11,6 +11,7 @@ import { OpportunityMarquee } from "@/components/marketing/OpportunityMarquee";
 import { PricingSection } from "@/components/marketing/PricingSection";
 import { ScoreExplained } from "@/components/marketing/ScoreExplained";
 import { ServicesSection } from "@/components/marketing/ServicesSection";
+import { VenderHomeSection } from "@/components/vender/VenderHomeSection";
 import { Testimonials, type Testimonial } from "@/components/marketing/Testimonials";
 import testimonials from "@/content/testimonials.json";
 import { FAQS } from "@/lib/marketing/copy";
@@ -42,6 +43,7 @@ export default async function HomePage() {
       <HowItWorks />
       <ScoreExplained example={featured} />
       <ServicesSection cards={cards} />
+      <VenderHomeSection />
       <OfficialData />
       <AboutSection />
       <Testimonials items={testimonials as Testimonial[]} variant="dark" />

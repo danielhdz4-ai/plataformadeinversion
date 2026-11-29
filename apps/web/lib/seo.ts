@@ -90,6 +90,42 @@ export function breadcrumbLd(items: { name: string; path: string }[]) {
   };
 }
 
+export function faqPageLd(faqs: { q: string; a: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map(({ q, a }) => ({
+      "@type": "Question",
+      name: q,
+      acceptedAnswer: { "@type": "Answer", text: a },
+    })),
+  };
+}
+
+export function serviceLd(opts: {
+  name: string;
+  description: string;
+  path: string;
+  areaServed?: string;
+  useRealEstateAgent?: boolean;
+}) {
+  const provider: Record<string, unknown> = {
+    "@type": "Organization",
+    name: SITE_NAME,
+    url: absoluteUrl("/"),
+  };
+  return {
+    "@context": "https://schema.org",
+    "@type": opts.useRealEstateAgent ? "RealEstateAgent" : "Service",
+    name: opts.name,
+    description: opts.description,
+    url: absoluteUrl(opts.path),
+    serviceType: opts.name,
+    areaServed: opts.areaServed ?? "Barcelona y área metropolitana, España",
+    provider,
+  };
+}
+
 export function articleLd(opts: { title: string; description: string; path: string; updated: string }) {
   return {
     "@context": "https://schema.org",

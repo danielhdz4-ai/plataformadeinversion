@@ -8,6 +8,8 @@ export const MAIN_NAV: NavLink[] = [
   { href: "/herramientas", label: "Herramientas" },
 ];
 
+export const VENDER_NAV: NavLink = { href: "/vender", label: "Vender mi inmueble" };
+
 export const FOOTER_COLUMNS: { title: string; links: NavLink[] }[] = [
   {
     title: "Producto",
@@ -26,6 +28,14 @@ export const FOOTER_COLUMNS: { title: string; links: NavLink[] }[] = [
       { href: "/metodologia", label: "Metodología del score" },
       { href: "/fuentes-de-datos", label: "Fuentes de datos" },
       { href: "/faq", label: "Preguntas frecuentes" },
+    ],
+  },
+  {
+    title: "Propietarios",
+    links: [
+      { href: "/vender", label: "Vender a inversores" },
+      { href: "/vender/barcelona", label: "Vender en Barcelona" },
+      { href: "/inversores-patrimoniales", label: "Inversores patrimoniales" },
     ],
   },
   {

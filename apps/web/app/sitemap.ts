@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { VENDER_BARCELONA, ASSET_TYPES } from "@/content/vender";
 import { GUIDES, GUIDE_CATEGORIES, guideHref } from "@/lib/marketing/guides";
 import { SERVICES } from "@/lib/marketing/copy";
 import { BAND_CONFIG } from "@/lib/marketing/snapshot";
@@ -14,6 +15,10 @@ const STATIC: Entry[] = [
   { path: "/fuentes-de-datos", priority: 0.6, changeFrequency: "monthly" },
   { path: "/sobre-nosotros", priority: 0.5, changeFrequency: "yearly" },
   { path: "/contacto", priority: 0.5, changeFrequency: "yearly" },
+  { path: "/vender", priority: 0.85, changeFrequency: "weekly" },
+  { path: VENDER_BARCELONA.path, priority: 0.8, changeFrequency: "weekly" },
+  { path: "/inversores-patrimoniales", priority: 0.6, changeFrequency: "monthly" },
+  ...ASSET_TYPES.map((a) => ({ path: `/vender/${a.slug}`, priority: 0.75, changeFrequency: "monthly" as const })),
   { path: "/faq", priority: 0.6, changeFrequency: "monthly" },
   { path: "/servicios", priority: 0.8, changeFrequency: "monthly" },
   { path: "/oportunidades", priority: 0.9, changeFrequency: "daily" },

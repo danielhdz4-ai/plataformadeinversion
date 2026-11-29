@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { BrandLockupHorizontal } from "@/components/brand/BrandLockup";
 import { Button } from "@/components/ui/Button";
 import { IconClose } from "@/components/ui/icons";
-import { MAIN_NAV } from "@/lib/marketing/nav";
+import { MAIN_NAV, VENDER_NAV } from "@/lib/marketing/nav";
 import { cn } from "@/lib/ui/cn";
 import { useSession } from "@/lib/ui/use-session";
 
@@ -106,7 +106,13 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="hidden lg:block">
+        <div className="hidden items-center gap-3 lg:flex">
+          <Link
+            href={VENDER_NAV.href}
+            className="rounded-full px-3 py-2 text-sm text-white/70 transition hover:text-white"
+          >
+            {VENDER_NAV.label}
+          </Link>
           <AuthActions />
         </div>
 
