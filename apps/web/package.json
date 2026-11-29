@@ -7,7 +7,9 @@
     "build": "pnpm --filter @pi/roi-engine build && pnpm --filter @pi/catastro-client build && node scripts/copy-scraper-bundle.mjs && next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "images:optimize": "node scripts/optimize-images.mjs",
+    "brand:generate": "node scripts/generate-brand-assets.mjs"
   },
   "dependencies": {
     "@pi/catastro-client": "workspace:*",

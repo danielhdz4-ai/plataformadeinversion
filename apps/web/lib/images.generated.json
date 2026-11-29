@@ -1,0 +1,56 @@
+{
+  "fachada-beige": {
+    "original": "pexels-berdant-14846410.jpg",
+    "width": 2400,
+    "height": 3200,
+    "blurDataURL": "data:image/webp;base64,UklGRo4AAABXRUJQVlA4IIIAAADQAwCdASoQABUAPu1iqU2ppaOiMAgBMB2JZwDImBK0d2BsNg5egMAA/HDvEBx6itJU7gO4qcmyBnvf/MdOrAiBntbH15nlN/WFo9/idX6DMAbswRUMZYPGrw0JTDvYSHlvDWjjDsh500v2M7T2RVUaRVHU72bBDkvC8pd9K0MgAAAA"
+  },
+  "interior-claro": {
+    "original": "pexels-fotografiagmazg-9826456.jpg",
+    "width": 2400,
+    "height": 1600,
+    "blurDataURL": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAADwAQCdASoQAAsAA4BaJZQCdADRJpAI+fQA+NJrNZ1rupot084geV1OAI1y2xj39QdEs1yIVpO2HSPNb8FaDZ59FBGOstdeufuIAA=="
+  },
+  "interior-calido": {
+    "original": "pexels-fotografiagmazg-10043102.jpg",
+    "width": 2400,
+    "height": 1600,
+    "blurDataURL": "data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAABwAgCdASoQAAsAA4BaJbACdAEWQ5ky1GGCAXwAAPwd2hKx6RBYET49W0+h22xwx7OT5DtfWytTnOQ9sdjP5X7bmvhipZHBehKwVBXk2eetzJg12DuBWfFL3Q1igAAA"
+  },
+  "skyline-tejados": {
+    "original": "pexels-jan-van-der-wolf-11680885-19166857.jpg",
+    "width": 2400,
+    "height": 1600,
+    "blurDataURL": "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAADQAQCdASoQAAsAA4BaJZACdAEOLvp2AAD+6vNHBDNIWSiJ1KtGQu1TQrgYTGlWH7UcN/jWXLpHWQDOigH4fBbqH/gAAA=="
+  },
+  "bloques-arbolado": {
+    "original": "pexels-joaquin-carfagna-3131171-17274301.jpg",
+    "width": 2400,
+    "height": 1600,
+    "blurDataURL": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAACwAQCdASoQAAsAA4BaJQBdgCHVHIsAAP7qkSr8h18bCL1ra2RrfNyr/xBOHvI0xNNtLuboFEtQz9bWccAAAA=="
+  },
+  "torre-oscura": {
+    "original": "pexels-kimsanxw-46102905-17550172.jpg",
+    "width": 2400,
+    "height": 4264,
+    "blurDataURL": "data:image/webp;base64,UklGRpgAAABXRUJQVlA4IIwAAACQBACdASoQABwAPu1iqU2ppaQiMAgBMB2JYwC7AYx233TVtikbhHH3t/li5YAA/uMPFpA3d6N9Gz6c3MM6qz9nYGd35s9XmX0Bz4myzSCAKE/dMvZWd66amtf3+oDy+WGDPgMhBnrZfNOmLVLkOQRxNopFvM+7ypNdkIL0/nugrfeFAfySejpL/cNoAA=="
+  },
+  "edificio-moderno": {
+    "original": "pexels-shox-31656145.jpg",
+    "width": 2400,
+    "height": 3600,
+    "blurDataURL": "data:image/webp;base64,UklGRpIAAABXRUJQVlA4IIYAAAAQBACdASoQABgAPu1iqk2ppaQiMAgBMB2JZQCsACGvS0ojGEcrFM7E4AD+7U7Pz9zdsAA2qgwoTVYzg9M8HDjLzIyi6XObjzmcfuXIh3gfwN10lTn031PkIXjJG57RShedycXsELQUSpEzkXhrvl68rUOSXxKB6SolVVeGHZgN47YzBQGwAA=="
+  },
+  "reunion-1": {
+    "original": "businesspeople-shaking-hands-workplace.jpg",
+    "width": 2400,
+    "height": 1600,
+    "blurDataURL": "data:image/webp;base64,UklGRn4AAABXRUJQVlA4IHIAAADwAQCdASoQAAsAA4BaJQBdgMWlo6EexRAA/t96NIUQsKF6oxjAXQUm2MdJ+Dnc+edIzHaSM9d5H4OuRy++PFYDP7c/llwyHq8K2r496BsiueMJTadduafXCigi7sl3ZxGjqSk7SUhT5BlA6LiyIDh0AAA="
+  },
+  "reunion-2": {
+    "original": "close-up-people-working-office.jpg",
+    "width": 2400,
+    "height": 1602,
+    "blurDataURL": "data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAADwAQCdASoQAAsAA4BaJZQAAn/7kQWqe4AA/vdBX6MKRsQJafhYt8ZLqo+VTXjYUVUZzoTnPSZDw+j/lpDE7wxTDTePlT9mgQpRIOU1S0vRh8hDubNAAA=="
+  }
+}
