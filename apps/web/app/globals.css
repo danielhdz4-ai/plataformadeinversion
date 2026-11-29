@@ -29,6 +29,10 @@
 /* ── Sistema de diseño «boutique» (negro mate + lima pálido) ──
    Paleta cerrada: negro, grafito, marfil, blanco y lima #E0FCB9.
    El único color extra es --color-negative, solo para cifras negativas. */
+@theme inline {
+  --color-negative: var(--ds-negative, #b85450);
+}
+
 @theme {
   --color-ink-950: #0a0a0a;
   --color-ink-900: #111111;
@@ -38,7 +42,6 @@
   --color-white: #ffffff;
   --color-lime-300: #e0fcb9;
   --color-lime-400: #cbf590;
-  --color-negative: #b85450;
   --color-mute-dark: #9a9a94;
   --color-mute-light: #5c5c57;
 
@@ -660,6 +663,7 @@ select option {
   --ds-line: rgb(255 255 255 / 0.08);
   --ds-line-strong: var(--color-ink-700);
   --ds-accent-line: var(--color-lime-300);
+  --ds-negative: #c9605b;
   background: var(--ds-bg);
   color: var(--ds-fg);
 }
@@ -672,8 +676,21 @@ select option {
   --ds-line: rgb(0 0 0 / 0.08);
   --ds-line-strong: rgb(0 0 0 / 0.16);
   --ds-accent-line: var(--color-ink-950);
+  --ds-negative: #a9433f;
   background: var(--ds-bg);
   color: var(--ds-fg);
+}
+
+.ds-dark .ds-stat-highlight {
+  color: var(--color-lime-300);
+}
+
+.ds-light .ds-stat-highlight {
+  background: var(--color-lime-300);
+  color: var(--color-ink-950);
+  padding: 0.1em 0.25em;
+  border-radius: 2px;
+  align-self: flex-start;
 }
 
 .ds .tnum,
