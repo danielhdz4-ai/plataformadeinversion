@@ -70,11 +70,11 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
   return (
     <article
       onClick={onSelect}
-      className={`flex cursor-pointer gap-4 overflow-hidden rounded-xl border bg-white p-3 shadow-sm transition hover:shadow-md ${
-        selected ? "border-neutral-900 ring-1 ring-neutral-900/10" : "border-neutral-200/90"
+      className={`flex cursor-pointer gap-4 overflow-hidden rounded-xl border bg-surface p-3 shadow-sm transition hover:shadow-md ${
+        selected ? "border-lime ring-1 ring-lime/30/10" : "border-line/90"
       }`}
     >
-      <div className="relative h-28 w-36 shrink-0 overflow-hidden rounded-lg bg-neutral-100 sm:h-32 sm:w-44">
+      <div className="relative h-28 w-36 shrink-0 overflow-hidden rounded-lg bg-raised sm:h-32 sm:w-44">
         {imgSrc && !thumbFailed ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -84,10 +84,10 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
             onError={() => setThumbFailed(true)}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-[10px] text-neutral-400">{portal.name}</div>
+          <div className="flex h-full items-center justify-center text-[10px] text-ink-muted">{portal.name}</div>
         )}
         {score != null && (
-          <span className="absolute right-1.5 top-1.5 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+          <span className="absolute right-1.5 top-1.5 rounded-full bg-raised px-2 py-0.5 text-[10px] font-bold text-white">
             {score}
           </span>
         )}
@@ -97,32 +97,32 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             {opportunity.sellerKind !== "unknown" && (
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
                 {SELLER_KIND_LABEL[opportunity.sellerKind]}
               </span>
             )}
             {opportunity.discountPct != null && opportunity.discountPct >= 5 && (
-              <span className="text-[10px] font-semibold text-emerald-700">
+              <span className="text-[10px] font-semibold text-mint">
                 −{Math.round(opportunity.discountPct)} % vs valoración
               </span>
             )}
             {summary?.priceDrop && summary.priceDrop.pct > 0 && (
-              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+              <span className="rounded bg-mint/12 px-1.5 py-0.5 text-[10px] font-bold text-mint">
                 ↓ {summary.priceDrop.pct.toFixed(1)} %
               </span>
             )}
             {opportunity.renovationPotential && summary?.catastralYearBuilt != null && (
-              <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+              <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-lime">
                 Reforma · {summary.catastralYearBuilt}
               </span>
             )}
           </div>
-          <Link href={fichaHref} onClick={(e) => e.stopPropagation()} className="mt-1 block truncate text-sm font-semibold text-neutral-950 hover:underline">
+          <Link href={fichaHref} onClick={(e) => e.stopPropagation()} className="mt-1 block truncate text-sm font-semibold text-ink hover:underline">
             {cleanTitle}
           </Link>
-          {city && <p className="truncate text-xs text-neutral-500">{decodeListingTitle(city)}</p>}
+          {city && <p className="truncate text-xs text-ink-muted">{decodeListingTitle(city)}</p>}
           {(bedrooms != null || bathrooms != null) && (
-            <p className="text-[11px] text-neutral-600">
+            <p className="text-[11px] text-ink-muted">
               {[bedrooms != null ? `${bedrooms} hab.` : null, bathrooms != null ? `${bathrooms} baños` : null]
                 .filter(Boolean)
                 .join(" · ")}
@@ -131,15 +131,15 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
         </div>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-lg font-bold tabular-nums text-neutral-950">{price.toLocaleString("es-ES")} €</p>
+            <p className="text-lg font-bold tabular-nums text-ink">{price.toLocaleString("es-ES")} €</p>
             {opportunity.valuationMid != null && (
-              <p className="text-xs tabular-nums text-emerald-800">
+              <p className="text-xs tabular-nums text-mint">
                 Valoración ≈ {opportunity.valuationMid.toLocaleString("es-ES")} €
               </p>
             )}
           </div>
           {displayRoi != null && (
-            <p className="text-sm font-bold tabular-nums text-emerald-700">{displayRoi.toFixed(1)} % bruto</p>
+            <p className="text-sm font-bold tabular-nums text-mint">{displayRoi.toFixed(1)} % bruto</p>
           )}
         </div>
       </div>
@@ -159,7 +159,7 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
         <Link
           href={fichaHref}
           onClick={(e) => e.stopPropagation()}
-          className="rounded-lg border border-neutral-300 px-4 py-2 text-center text-xs font-semibold text-neutral-800 hover:bg-neutral-50"
+          className="rounded-lg border border-line px-4 py-2 text-center text-xs font-semibold text-ink hover:bg-deep"
         >
           Analizar
         </Link>
@@ -173,8 +173,8 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
             }}
             className={`rounded-lg px-4 py-2 text-center text-xs font-semibold ${
               compareSelected
-                ? "bg-emerald-600 text-white"
-                : "border border-neutral-300 text-neutral-800 hover:bg-neutral-50"
+                ? "bg-raised text-white"
+                : "border border-line text-ink hover:bg-deep"
             }`}
           >
             {compareSelected ? "✓ Comparar" : "Comparar"}

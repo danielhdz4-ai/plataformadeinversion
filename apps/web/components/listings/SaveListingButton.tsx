@@ -41,7 +41,7 @@ export function SaveListingButton({ listingId, compact, className = "" }: Props)
     return (
       <Link
         href="/login"
-        className={`inline-flex items-center justify-center rounded-md border border-neutral-300 bg-white px-2 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-50 ${className}`}
+        className={`inline-flex items-center justify-center rounded-md border border-line bg-surface px-2 py-1 text-[11px] font-medium text-ink-muted hover:bg-deep ${className}`}
       >
         {compact ? "Guardar" : "Inicia sesión para guardar"}
       </Link>
@@ -58,8 +58,8 @@ export function SaveListingButton({ listingId, compact, className = "" }: Props)
       }}
       className={`inline-flex items-center justify-center rounded-md border px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-60 ${
         saved
-          ? "border-neutral-950 bg-neutral-950 text-white"
-          : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+          ? "border-lime bg-raised text-white"
+          : "border-line bg-surface text-ink-muted hover:bg-deep"
       } ${className}`}
       aria-pressed={saved}
     >

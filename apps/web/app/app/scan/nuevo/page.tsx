@@ -44,7 +44,7 @@ export default function NewScanPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-full items-center justify-center p-8 text-sm text-neutral-600">
+        <div className="flex h-full items-center justify-center p-8 text-sm text-ink-muted">
           Cargando asistente de scan…
         </div>
       }
@@ -263,12 +263,12 @@ function NewScanPageContent() {
 
   return (
     <div className="flex h-full min-h-0 flex-1 overflow-hidden">
-      <aside className="flex min-h-0 w-full max-w-[440px] shrink-0 flex-col border-r border-neutral-200 bg-white lg:w-[440px]">
+      <aside className="flex min-h-0 w-full max-w-[440px] shrink-0 flex-col border-r border-line bg-surface lg:w-[440px]">
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-950">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">
             Encuentra inmuebles que generan dinero
           </h1>
-          <p className="mt-1 text-sm text-neutral-600">
+          <p className="mt-1 text-sm text-ink-muted">
             Escanea cualquier barrio. ROI, financiación y ranking buy-to-let en España.
           </p>
           <div className="mt-4">
@@ -278,30 +278,30 @@ function NewScanPageContent() {
           {step === 0 && (
             <div className="mt-6 space-y-4">
               <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-lg border border-neutral-200 bg-deep px-3 py-2 text-sm">
+                <div className="rounded-lg border border-line bg-deep px-3 py-2 text-sm">
                   España · EUR (€)
                 </div>
-                <div className="rounded-lg border border-neutral-200 px-3 py-2 text-xs text-neutral-500">
+                <div className="rounded-lg border border-line px-3 py-2 text-xs text-ink-muted">
                   Fuentes: kelify · pisos.com · Hipoges · Solvia · Fotocasa · habitaclia
                 </div>
               </div>
-              <p className="text-sm text-neutral-600">
-                Busca un CP o barrio, <strong className="font-medium text-neutral-900">haz un clic en el mapa</strong>{" "}
+              <p className="text-sm text-ink-muted">
+                Busca un CP o barrio, <strong className="font-medium text-ink">haz un clic en el mapa</strong>{" "}
                 o elige un piso. El área azul es un círculo — no hace falta dibujar vértices.
               </p>
               <SpainLocationSearch value={query} onChange={setQuery} onPick={pickPlace} />
               {placeLabel && (
-                <p className="rounded-lg border border-neutral-200 bg-deep px-3 py-2 text-sm text-neutral-800">
+                <p className="rounded-lg border border-line bg-deep px-3 py-2 text-sm text-ink">
                   {placeLabel} · ~{areaKm2.toFixed(1)} km² (radio {radiusKm} km)
                 </p>
               )}
               {selectedPinId && (
-                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                <p className="rounded-lg border border-mint/40 bg-mint/12 px-3 py-2 text-xs text-mint">
                   Centro en el piso seleccionado — puedes mover la zona con otro clic en el mapa.
                 </p>
               )}
               {radiusKm < 2 && (
-                <p className="text-xs text-neutral-600">
+                <p className="text-xs text-ink-muted">
                   Recomendado ≥ 2 km para importar cientos de ventas del barrio.
                 </p>
               )}
@@ -322,8 +322,8 @@ function NewScanPageContent() {
                     onClick={() => setRadiusKm(r)}
                     className={`rounded-full border px-3 py-1 text-xs font-medium ${
                       Math.abs(radiusKm - r) < 0.05
-                        ? "border-neutral-950 bg-neutral-950 text-white"
-                        : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400"
+                        ? "border-lime bg-raised text-white"
+                        : "border-line bg-surface text-ink-muted hover:border-line"
                     }`}
                   >
                     {r} km
@@ -331,7 +331,7 @@ function NewScanPageContent() {
                 ))}
               </div>
               {!center && (
-                <p className="rounded-lg border border-dashed border-neutral-300 px-3 py-2 text-xs text-neutral-500">
+                <p className="rounded-lg border border-dashed border-line px-3 py-2 text-xs text-ink-muted">
                   Elige ubicación para continuar (buscador, mapa o pin).
                 </p>
               )}
@@ -339,7 +339,7 @@ function NewScanPageContent() {
                 type="button"
                 disabled={!zoneReady}
                 onClick={() => setStep(1)}
-                className="w-full rounded-lg bg-neutral-950 py-3 text-sm font-semibold text-white disabled:opacity-40"
+                className="w-full rounded-lg bg-raised py-3 text-sm font-semibold text-white disabled:opacity-40"
               >
                 Siguiente
               </button>
@@ -348,7 +348,7 @@ function NewScanPageContent() {
 
           {step === 1 && (
             <div className="mt-6 space-y-3">
-              <p className="text-sm font-medium text-neutral-800">Operación — elige estrategia</p>
+              <p className="text-sm font-medium text-ink">Operación — elige estrategia</p>
               <div className="flex flex-wrap gap-2">
                 {SCAN_OPERATIONS.map((op) => (
                   <button
@@ -358,17 +358,17 @@ function NewScanPageContent() {
                     onClick={() => op.enabled && setOperation(op.id)}
                     className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
                       operation === op.id
-                        ? "border-neutral-950 bg-neutral-950 text-white"
+                        ? "border-lime bg-raised text-white"
                         : op.enabled
-                          ? "border-neutral-300 bg-white text-neutral-800 hover:border-neutral-950"
-                          : "cursor-not-allowed border-neutral-200 text-neutral-400"
+                          ? "border-line bg-surface text-ink hover:border-lime"
+                          : "cursor-not-allowed border-line text-ink-muted"
                     }`}
                   >
                     {op.label}
                   </button>
                 ))}
               </div>
-              <p className="rounded-lg bg-deep p-3 text-sm text-neutral-700">
+              <p className="rounded-lg bg-deep p-3 text-sm text-ink-muted">
                 {SCAN_OPERATIONS.find((o) => o.id === operation)?.description}
               </p>
               <div className="flex gap-2 pt-2">
@@ -378,7 +378,7 @@ function NewScanPageContent() {
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="flex-1 rounded-lg bg-neutral-950 py-2.5 text-sm font-semibold text-white"
+                  className="flex-1 rounded-lg bg-raised py-2.5 text-sm font-semibold text-white"
                 >
                   Siguiente
                 </button>
@@ -388,7 +388,7 @@ function NewScanPageContent() {
 
           {step === 2 && (
             <div className="mt-6 space-y-5">
-              <p className="text-sm text-neutral-600">
+              <p className="text-sm text-ink-muted">
                 {usesRoi
                   ? "Precio, tamaño y financiación. ROI bruto sobre alquiler estimado; con apalancamiento, también cash-on-cash."
                   : "Precio y características del inmueble. Listado por precio — sin estimación de alquiler."}
@@ -433,7 +433,7 @@ function NewScanPageContent() {
                   ).map(([key, label]) => (
                     <label
                       key={key}
-                      className="flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-300 px-3 py-1 text-xs has-[:checked]:border-neutral-950 has-[:checked]:bg-neutral-950 has-[:checked]:text-white"
+                      className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs has-[:checked]:border-lime has-[:checked]:bg-raised has-[:checked]:text-white"
                     >
                       <input
                         type="checkbox"
@@ -450,14 +450,14 @@ function NewScanPageContent() {
               <button
                 type="button"
                 onClick={() => setMoreFiltersOpen((o) => !o)}
-                className="flex w-full items-center justify-between rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-800"
+                className="flex w-full items-center justify-between rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink"
               >
                 Más filtros
-                <span className="text-neutral-400">{moreFiltersOpen ? "▾" : "▸"}</span>
+                <span className="text-ink-muted">{moreFiltersOpen ? "▾" : "▸"}</span>
               </button>
 
               {moreFiltersOpen && (
-                <div className="space-y-4 rounded-lg border border-neutral-200 bg-raised p-3">
+                <div className="space-y-4 rounded-lg border border-line bg-raised p-3">
                   <div>
                     <p className="mb-2 text-sm font-medium">Baños</p>
                     <div className="flex flex-wrap gap-2">
@@ -471,7 +471,7 @@ function NewScanPageContent() {
                       ).map(([key, label]) => (
                         <label
                           key={key}
-                          className="flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-300 px-3 py-1 text-xs has-[:checked]:border-neutral-950 has-[:checked]:bg-neutral-950 has-[:checked]:text-white"
+                          className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs has-[:checked]:border-lime has-[:checked]:bg-raised has-[:checked]:text-white"
                         >
                           <input
                             type="checkbox"
@@ -510,7 +510,7 @@ function NewScanPageContent() {
                       {SCAN_PORTALS.map((p) => (
                         <label
                           key={p.id}
-                          className="flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-300 px-3 py-1 text-xs has-[:checked]:border-neutral-950 has-[:checked]:bg-neutral-950 has-[:checked]:text-white"
+                          className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs has-[:checked]:border-lime has-[:checked]:bg-raised has-[:checked]:text-white"
                         >
                           <input
                             type="checkbox"
@@ -536,7 +536,7 @@ function NewScanPageContent() {
                         suffix=" %"
                         onChange={setMinRoiGross}
                       />
-                      <label className="flex items-center gap-2 text-xs text-neutral-700">
+                      <label className="flex items-center gap-2 text-xs text-ink-muted">
                         <input
                           type="checkbox"
                           checked={onlyWithRoi}
@@ -552,7 +552,7 @@ function NewScanPageContent() {
 
               {usesRoi && (
                 <>
-              <label className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 p-3">
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3">
                 <span className="text-sm font-medium">Usar apalancamiento (hipoteca)</span>
                 <input
                   type="checkbox"
@@ -562,7 +562,7 @@ function NewScanPageContent() {
                 />
               </label>
               {!leverage && (
-                <p className="text-xs text-neutral-500">
+                <p className="text-xs text-ink-muted">
                   ROI calculado sobre inversión en efectivo (entrada + impuestos de compra).
                 </p>
               )}
@@ -652,11 +652,11 @@ function NewScanPageContent() {
                 </>
               ) : (
                 <div className="space-y-2">
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-ink-muted">
                     Solo se incluirán anuncios entre el precio mín. y máx. (venta en portales).
                   </p>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="text-xs text-neutral-600">
+                  <label className="text-xs text-ink-muted">
                     Precio mín.
                     <input
                       type="number"
@@ -668,7 +668,7 @@ function NewScanPageContent() {
                       className="mt-1 w-full rounded-lg border px-2 py-2 text-sm"
                     />
                   </label>
-                  <label className="text-xs text-neutral-600">
+                  <label className="text-xs text-ink-muted">
                     Precio máx.
                     <input
                       type="number"
@@ -686,7 +686,7 @@ function NewScanPageContent() {
                 </>
               )}
 
-              <label className="flex items-center gap-2 text-xs text-neutral-600">
+              <label className="flex items-center gap-2 text-xs text-ink-muted">
                 <input
                   type="checkbox"
                   checked={notifyEmail}
@@ -695,7 +695,7 @@ function NewScanPageContent() {
                 Avísame por correo cuando termine (requiere cuenta con email y Resend en prod)
               </label>
 
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-ink-muted">
                 Scan: {effectivePriceMin.toLocaleString("es-ES")}–
                 {effectivePriceMax.toLocaleString("es-ES")} € · {sqmMin}–{sqmMax} m² · dorm.{" "}
                 {bedroomsMin}+
@@ -718,7 +718,7 @@ function NewScanPageContent() {
                   type="button"
                   disabled={loading}
                   onClick={startScan}
-                  className="flex-1 rounded-lg bg-neutral-950 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                  className="flex-1 rounded-lg bg-raised py-2.5 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {loading ? "Iniciando…" : "Buscar"}
                 </button>
@@ -729,11 +729,11 @@ function NewScanPageContent() {
           <div className="mt-6 space-y-2 text-center text-xs">
             <Link
               href="/app/oportunidades"
-              className="block rounded-lg bg-orange-600 py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
+              className="block rounded-lg bg-raised py-2.5 text-sm font-semibold text-white hover:bg-raised"
             >
               Ver oportunidades marcadas →
             </Link>
-            <Link href="/app/explorar" className="font-medium text-neutral-600 underline">
+            <Link href="/app/explorar" className="font-medium text-ink-muted underline">
               Explorar inventario en mapa
             </Link>
           </div>
@@ -777,8 +777,8 @@ function NewScanPageContent() {
       </div>
 
       {loading && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-white/80">
-          <div className="h-10 w-10 animate-spin rounded-full border-2 border-neutral-950 border-t-transparent" />
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-raised/80">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-lime border-t-transparent" />
           <p className="mt-3 text-sm font-medium">Recopilando anuncios y ROI…</p>
         </div>
       )}

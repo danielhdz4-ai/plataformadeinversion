@@ -286,7 +286,7 @@ export default function AlertasPage() {
                 </span>
               </div>
               {message && (
-                <p className={`text-sm ${message.ok ? "text-lime" : "text-red-500"}`}>{message.text}</p>
+                <p className={`text-sm ${message.ok ? "text-lime" : "text-clay"}`}>{message.text}</p>
               )}
             </div>
           </AppCard>
@@ -353,7 +353,7 @@ export default function AlertasPage() {
                       <button
                         type="button"
                         onClick={() => remove(a)}
-                        className="rounded-full px-2 py-1 text-xs font-semibold text-ink-muted transition hover:text-red-500"
+                        className="rounded-full px-2 py-1 text-xs font-semibold text-ink-muted transition hover:text-clay"
                         aria-label="Borrar alerta"
                       >
                         Borrar

@@ -157,7 +157,7 @@ export function InteractiveMarketChart({
           {changePct != null && series !== "ops" && (
             <p
               className={`text-sm font-bold tabular-nums ${
-                changePct >= 0 ? "text-lime" : "text-clay"
+                changePct >= 0 ? "text-lime" : "text-ink"
               }`}
             >
               {changePct >= 0 ? "+" : ""}
@@ -287,7 +287,7 @@ export function InteractiveMarketChart({
             <span>{activePoints.at(-1)?.x}</span>
           </div>
           {listingPriceM2 != null && series === "sale" && (
-            <p className="px-4 pt-1 text-[10px] text-amber-400/90">
+            <p className="px-4 pt-1 text-[10px] text-lime-400/90">
               Línea ámbar: €/m² de este anuncio ({fmtEuro(listingPriceM2)} €/m²)
             </p>
           )}

@@ -45,7 +45,7 @@ export function NeighborhoodGauge({
           {vsPct != null && (
             <span
               className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                vsPct > 0 ? "bg-clay/15 text-clay" : "bg-lime/15 text-lime"
+                vsPct > 0 ? "bg-raised text-ink" : "bg-lime/15 text-lime"
               }`}
             >
               {vsPct > 0 ? "+" : ""}

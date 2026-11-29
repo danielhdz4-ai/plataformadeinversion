@@ -354,7 +354,7 @@ function Metric({
   tone?: "default" | "good" | "bad";
 }) {
   const valueClass =
-    tone === "bad" ? "text-clay" : tone === "good" ? "text-lime" : "text-ink";
+    tone === "bad" ? "text-ink" : tone === "good" ? "text-lime" : "text-ink";
   return (
     <div className="rounded-lg bg-raised/70 px-2 py-1.5">
       <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-ink-muted">{label}</p>

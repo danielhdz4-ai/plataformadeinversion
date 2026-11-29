@@ -69,7 +69,7 @@ export function Line({
   tone?: "pos" | "neg" | "neutral";
   sub?: ReactNode;
 }) {
-  const color = tone === "pos" ? "text-lime" : tone === "neg" ? "text-clay" : "text-ink";
+  const color = tone === "pos" ? "text-lime" : tone === "neg" ? "text-ink" : "text-ink";
   return (
     <div className="border-b border-line/50 pb-1.5 last:border-0">
       <div className={`flex justify-between gap-2 text-[13px] ${color}`}>

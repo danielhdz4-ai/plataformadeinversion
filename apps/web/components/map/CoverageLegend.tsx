@@ -27,17 +27,17 @@ export function CoverageLegend({ className = "" }: { className?: string }) {
 
   return (
     <div
-      className={`rounded-lg border border-neutral-200 bg-white/95 px-3 py-2 text-[11px] text-neutral-700 shadow-sm backdrop-blur ${className}`}
+      className={`rounded-lg border border-line bg-raised px-3 py-2 text-[11px] text-ink-muted shadow-sm backdrop-blur ${className}`}
     >
-      <p className="font-semibold text-neutral-900">Zonas con datos</p>
+      <p className="font-semibold text-ink">Zonas con datos</p>
       <ul className="mt-1 flex max-w-md flex-wrap gap-1.5">
         {sorted.map((r) => (
           <li
             key={r.slug}
             className={`rounded-full border px-2 py-0.5 ${
               r.tier === 1
-                ? "border-neutral-950 bg-neutral-950 text-white"
-                : "border-neutral-200 bg-deep text-neutral-800"
+                ? "border-lime bg-raised text-white"
+                : "border-line bg-deep text-ink"
             }`}
             title={
               r.last_scrape_at

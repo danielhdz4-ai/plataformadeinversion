@@ -176,17 +176,17 @@ export function RadarOpportunityCard({
         <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/35 to-transparent p-3 pb-8">
           <div className="flex flex-wrap gap-1.5">
             {opportunity.sellerKind !== "unknown" && (
-              <span className="rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-neutral-800 shadow-sm backdrop-blur-sm">
+              <span className="rounded-md bg-raised px-2 py-0.5 text-[10px] font-semibold text-ink shadow-sm backdrop-blur-sm">
                 {SELLER_KIND_LABEL[opportunity.sellerKind]}
               </span>
             )}
             {isNew && (
-              <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-900 shadow-sm">
+              <span className="rounded-md bg-surface px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink shadow-sm">
                 Nueva
               </span>
             )}
             {isRecent && (
-              <span className="rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-medium text-neutral-700 shadow-sm">
+              <span className="rounded-md bg-raised px-2 py-0.5 text-[10px] font-medium text-ink-muted shadow-sm">
                 Reciente
               </span>
             )}
@@ -203,7 +203,7 @@ export function RadarOpportunityCard({
         )}
 
         <div className="pointer-events-auto absolute bottom-3 left-3 z-10 flex items-center gap-2">
-          <SaveListingButton listingId={listingId} compact className="!rounded-full !bg-white/95 !shadow-md backdrop-blur-sm" />
+          <SaveListingButton listingId={listingId} compact className="!rounded-full !bg-raised !shadow-md backdrop-blur-sm" />
           {onCompareToggle && (
             <button
               type="button"
@@ -215,7 +215,7 @@ export function RadarOpportunityCard({
                 onCompareToggle();
               }}
               className={`rounded-full px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide shadow-md backdrop-blur-sm transition ${
-                compareSelected ? "bg-lime text-lime-ink" : "bg-white/95 text-neutral-700 hover:bg-white"
+                compareSelected ? "bg-lime text-lime-ink" : "bg-raised text-ink-muted hover:bg-surface"
               }`}
             >
               {compareSelected ? "✓ Comparar" : "Comparar"}
@@ -250,7 +250,7 @@ export function RadarOpportunityCard({
             <p className="mt-1.5 text-[11px] font-medium text-ink-muted">{specParts.join(" · ")}</p>
           )}
           {opportunity.renovationPotential && summary?.catastralYearBuilt != null && (
-            <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-500">
+            <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-raised/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lime-500">
               Reforma · {summary.catastralYearBuilt}
             </p>
           )}
@@ -280,7 +280,9 @@ export function RadarOpportunityCard({
                 {opportunity.valuationMid.toLocaleString("es-ES")} €
               </p>
             </div>
-            {opportunity.discountPct != null && opportunity.discountPct > 3 && (
+            {opportunity.discountPct != null &&
+              opportunity.discountPct > 3 &&
+              !(opportunity.valuationConfidence === "low" && opportunity.discountPct > 12) && (
               <span className="shrink-0 rounded-md bg-lime px-2 py-1 text-[11px] font-extrabold tabular-nums text-lime-ink">
                 −{Math.round(opportunity.discountPct)} %
               </span>

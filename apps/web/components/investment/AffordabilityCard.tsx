@@ -42,12 +42,12 @@ export function AffordabilityCard({
   const wMort = total > 0 ? (b.mortgagePrincipal / total) * 100 : 34;
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-deep p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+    <div className="rounded-xl border border-line bg-deep p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
         Propiedades asequibles hasta
       </p>
-      <p className="mt-1 text-3xl font-bold text-neutral-950">{fmt(b.maxPurchasePrice)} €</p>
-      <dl className="mt-4 space-y-1.5 text-sm text-neutral-700">
+      <p className="mt-1 text-3xl font-bold text-ink">{fmt(b.maxPurchasePrice)} €</p>
+      <dl className="mt-4 space-y-1.5 text-sm text-ink-muted">
         <div className="flex justify-between">
           <span>Entrada ({downPct} %)</span>
           <span className="font-medium">{fmt(b.downPayment)} €</span>
@@ -62,23 +62,23 @@ export function AffordabilityCard({
           <span>Impuestos ({taxPct} %)</span>
           <span className="font-medium">{fmt(b.transferTax)} €</span>
         </div>
-        <div className="flex justify-between border-t border-neutral-200 pt-2 font-semibold text-neutral-950">
+        <div className="flex justify-between border-t border-line pt-2 font-semibold text-ink">
           <span>Efectivo inicial total</span>
           <span>{fmt(b.totalCashRequired)} €</span>
         </div>
         {leverage && b.monthlyMortgage > 0 && (
-          <div className="flex justify-between text-neutral-600">
+          <div className="flex justify-between text-ink-muted">
             <span>Cuota hipoteca est.</span>
             <span>{fmt(b.monthlyMortgage)} €/mes</span>
           </div>
         )}
       </dl>
-      <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-neutral-200">
-        <div className="bg-neutral-950" style={{ width: `${wDown}%` }} title="Entrada" />
-        <div className="bg-neutral-500" style={{ width: `${wTax}%` }} title="Impuestos" />
-        {leverage && <div className="bg-neutral-300" style={{ width: `${wMort}%` }} title="Hipoteca" />}
+      <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-raised">
+        <div className="bg-raised" style={{ width: `${wDown}%` }} title="Entrada" />
+        <div className="bg-deep" style={{ width: `${wTax}%` }} title="Impuestos" />
+        {leverage && <div className="bg-deep" style={{ width: `${wMort}%` }} title="Hipoteca" />}
       </div>
-      <p className="mt-2 text-[10px] text-neutral-500">
+      <p className="mt-2 text-[10px] text-ink-muted">
         Entrada · Impuestos{leverage ? " · Hipoteca (capital)" : ""}. Ajusta sliders para tu capacidad real.
       </p>
     </div>

@@ -431,21 +431,21 @@ function ScanResultsPageContent() {
         }
       />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        <aside className="flex min-h-0 w-full shrink-0 flex-col border-r border-neutral-200 bg-deep lg:w-[min(380px,34vw)]">
+        <aside className="flex min-h-0 w-full shrink-0 flex-col border-r border-line bg-deep lg:w-[min(380px,34vw)]">
           {loadError && (
-            <p className="mx-3 mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+            <p className="mx-3 mt-3 rounded-xl border border-line bg-raised p-3 text-xs text-ink">
               {loadError}
             </p>
           )}
           {status === "failed" && !loadError && (
-            <p className="mx-3 mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+            <p className="mx-3 mt-3 rounded-xl border border-line bg-raised p-3 text-xs text-ink">
               {scanErrorMessage
                 ? scanErrorMessage
                 : "El scan falló. Repite con otra zona o filtros más amplios."}
             </p>
           )}
           {status === "completed" && scanErrorMessage && (
-            <p className="mx-3 mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+            <p className="mx-3 mt-3 rounded-xl border border-line bg-raised p-3 text-xs text-lime">
               {scanErrorMessage}
             </p>
           )}
@@ -458,7 +458,7 @@ function ScanResultsPageContent() {
             }
           />
           {scanFilters && (
-            <p className="mx-3 -mt-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-[11px] text-neutral-700">
+            <p className="mx-3 -mt-1 rounded-lg border border-line bg-surface px-3 py-2 text-[11px] text-ink-muted">
               Scan (wizard): {(scanFilters.priceMin ?? 0).toLocaleString("es-ES")}–
               {(scanFilters.priceMax ?? 0).toLocaleString("es-ES")} €
               {zoneTotal > zoneMatchingFilters ? (
@@ -470,10 +470,10 @@ function ScanResultsPageContent() {
             <button
               type="button"
               onClick={() => setViewFiltersOpen((o) => !o)}
-              className="mb-2 flex w-full items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-medium"
+              className="mb-2 flex w-full items-center justify-between rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium"
             >
               Refinar resultados
-              <span className="text-neutral-400">{viewFiltersOpen ? "▾" : "▸"}</span>
+              <span className="text-ink-muted">{viewFiltersOpen ? "▾" : "▸"}</span>
             </button>
             {viewFiltersOpen && (
               <ListingFiltersPanel
@@ -499,24 +499,24 @@ function ScanResultsPageContent() {
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
             {rows.length > 0 && sortedRows.length === 0 && (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+              <p className="rounded-xl border border-line bg-raised p-3 text-xs text-lime">
                 Ningún resultado con estos filtros de vista. Amplía precio, ROI o portales, o restablece.
               </p>
             )}
             {mapFallback && sortedRows.length > 0 && (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+              <p className="rounded-xl border border-line bg-raised p-3 text-xs text-lime">
                 Ningún piso encajó en el ranking del scan con tus filtros actuales. Mostramos anuncios en
                 la zona que sí cumplen precio y dormitorios (puede haber más en portales aún no scrapeados).
               </p>
             )}
             {sortedRows.length === 0 && status === "completed" && (
-              <p className="rounded-xl border border-neutral-200 bg-white p-4 text-sm text-neutral-600">
+              <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-muted">
                 Sin resultados en inventario para esta zona y rango de precio. Prueba «Modo rango de precio de
                 compra» (p. ej. 120 000–130 000 €), amplía el radio o repite el scan.
               </p>
             )}
             {zoneTotal > 0 && zoneTotal < SCAN_ZONE_SOFT_WARN_BELOW && status === "completed" && (
-              <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
+              <p className="rounded-xl border border-mint/35 bg-mint/10 p-3 text-xs text-mint">
                 {zoneTotal} ventas en el mapa (objetivo ~{SCAN_ZONE_TARGET_IN_POLYGON} por búsqueda). Cada scan
                 importa Fotocasa y pisos.com del barrio; repite el scan o sube el radio a 2–3 km si acabas de
                 empezar.
@@ -549,16 +549,16 @@ function ScanResultsPageContent() {
             ))}
           </div>
         </aside>
-        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-neutral-100">
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-raised">
           {running && rows.length === 0 && (
             <>
               <ScanProgressOverlay activeStep={progressStep} />
               {runStale && (
-                <div className="absolute bottom-6 left-1/2 z-40 w-[min(92%,360px)] -translate-x-1/2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm text-amber-950 shadow">
+                <div className="absolute bottom-6 left-1/2 z-40 w-[min(92%,360px)] -translate-x-1/2 rounded-xl border border-line bg-raised px-4 py-3 text-center text-sm text-lime shadow">
                   <p>Tarda más de lo habitual. Puedes esperar o relanzar la importación.</p>
                   <button
                     type="button"
-                    className="mt-2 rounded-lg bg-neutral-950 px-4 py-2 text-xs font-semibold text-white"
+                    className="mt-2 rounded-lg bg-raised px-4 py-2 text-xs font-semibold text-white"
                     onClick={() =>
                       void fetch(`/api/scans/${id}/run?force=1`, { method: "POST" })
                     }
@@ -608,7 +608,7 @@ function ScanResultsPageContent() {
 
 export default function ScanResultsPage() {
   return (
-    <Suspense fallback={<div className="flex h-full items-center justify-center p-8 text-sm text-neutral-600">Cargando scan…</div>}>
+    <Suspense fallback={<div className="flex h-full items-center justify-center p-8 text-sm text-ink-muted">Cargando scan…</div>}>
       <ScanResultsPageContent />
     </Suspense>
   );

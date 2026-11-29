@@ -11,10 +11,10 @@ export function ScanWizardSteps({ step }: { step: number }) {
             key={label}
             className={`flex items-center gap-1.5 rounded-full px-3 py-1 ${
               active
-                ? "bg-neutral-950 text-white"
+                ? "bg-raised text-white"
                 : done
-                  ? "bg-neutral-200 text-neutral-800"
-                  : "bg-neutral-100 text-neutral-500"
+                  ? "bg-raised text-ink"
+                  : "bg-raised text-ink-muted"
             }`}
           >
             <span className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-[10px]">

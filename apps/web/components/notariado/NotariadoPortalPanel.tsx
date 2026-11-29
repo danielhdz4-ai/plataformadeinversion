@@ -35,7 +35,7 @@ export function NotariadoPortalPanel({ portal }: { portal: NotaryPortalStats }) 
           </span>
         </p>
         {portal.postalCode === "ES000" && (
-          <p className="pb-2 text-[10px] text-amber-500">
+          <p className="pb-2 text-[10px] text-lime-500">
             Referencia nacional — importa el CP del anuncio para precisión local.
           </p>
         )}

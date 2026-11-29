@@ -102,7 +102,7 @@ export function ListingAiAnalysisBlock({ listingId, compact = false, autoLoadCac
           Score global, revalorización prudente y rango de reforma con{" "}
           <span className="font-medium">Google Gemini</span> (datos del anuncio + ROI + notariado).
         </p>
-        {error && <p className="mt-2 text-xs text-clay">{error}</p>}
+        {error && <p className="mt-2 text-xs text-ink">{error}</p>}
         <button
           type="button"
           disabled={loading}
@@ -196,7 +196,7 @@ function BulletList({
   items: string[];
   tone: "ok" | "warn";
 }) {
-  const color = tone === "ok" ? "text-lime" : "text-amber";
+  const color = tone === "ok" ? "text-lime" : "text-lime";
   return (
     <div>
       <p className={`text-[10px] font-semibold uppercase ${color}`}>{title}</p>

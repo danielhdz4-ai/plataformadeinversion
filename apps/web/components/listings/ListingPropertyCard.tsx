@@ -62,12 +62,12 @@ export function ListingPropertyCard({
   return (
     <article
       onMouseEnter={onHover}
-      className={`flex w-full max-w-full shrink-0 flex-col overflow-hidden rounded-lg border bg-white transition hover:shadow-md ${
-        selected ? "border-neutral-950 ring-2 ring-neutral-950" : "border-neutral-200"
+      className={`flex w-full max-w-full shrink-0 flex-col overflow-hidden rounded-lg border bg-surface transition hover:shadow-md ${
+        selected ? "border-lime ring-2 ring-neutral-950" : "border-line"
       }`}
     >
       <Link href={`/app/listings/${listingId}`} className="flex flex-col">
-        <div className="relative h-44 w-full shrink-0 overflow-hidden bg-neutral-100 sm:h-48">
+        <div className="relative h-44 w-full shrink-0 overflow-hidden bg-raised sm:h-48">
           {showThumb ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -80,45 +80,45 @@ export function ListingPropertyCard({
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-1 text-neutral-400">
+            <div className="flex h-full flex-col items-center justify-center gap-1 text-ink-muted">
               <span className="text-xs uppercase tracking-widest">{portal.name}</span>
               <span className="text-[10px]">Sin foto</span>
             </div>
           )}
           {roi != null && (
-            <span className="absolute bottom-2 right-2 rounded bg-neutral-950 px-2 py-1 text-xs font-bold text-white">
+            <span className="absolute bottom-2 right-2 rounded bg-raised px-2 py-1 text-xs font-bold text-white">
               {roi.toFixed(2)}% ROI
             </span>
           )}
         </div>
         <div className="space-y-1 p-3">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="line-clamp-2 text-sm font-semibold capitalize text-neutral-950">
+            <h3 className="line-clamp-2 text-sm font-semibold capitalize text-ink">
               {cleanTitle}
             </h3>
-            <span className="shrink-0 rounded border border-neutral-300 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-neutral-700">
+            <span className="shrink-0 rounded border border-line px-1.5 py-0.5 text-[10px] font-semibold uppercase text-ink-muted">
               {portal.name}
             </span>
           </div>
-          {city && <p className="text-xs text-neutral-500">{city}</p>}
-          {specs && <p className="text-xs text-neutral-600">{specs}</p>}
+          {city && <p className="text-xs text-ink-muted">{city}</p>}
+          {specs && <p className="text-xs text-ink-muted">{specs}</p>}
           {rentEst != null && (
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-ink-muted">
               {Math.round(rentEst).toLocaleString("es-ES")} €/mes alquiler est.
             </p>
           )}
-          <p className="pt-1 text-right text-base font-bold text-neutral-950">
+          <p className="pt-1 text-right text-base font-bold text-ink">
             {price.toLocaleString("es-ES")} €
           </p>
         </div>
       </Link>
       {sourceUrl && (
-        <div className="border-t border-neutral-100 px-3 py-2">
+        <div className="border-t border-line px-3 py-2">
           <a
             href={sourceUrl}
             target="_blank"
             rel="noreferrer"
-            className="text-xs font-medium text-neutral-600 underline"
+            className="text-xs font-medium text-ink-muted underline"
           >
             Ver en {portal.name}
           </a>

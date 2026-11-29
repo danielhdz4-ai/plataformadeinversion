@@ -7,7 +7,7 @@ export const ExploreMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[min(520px,65vh)] w-full items-center justify-center rounded-xl border border-slate-800 text-sm text-slate-400">
+      <div className="flex h-[min(520px,65vh)] w-full items-center justify-center rounded-xl border border-line text-sm text-ink-muted">
         Cargando mapa…
       </div>
     ),

@@ -538,7 +538,7 @@ export function RoiScanMap({
     centerMarkerRef.current = null;
     if (!centerMarker) return;
     const el = document.createElement("div");
-    el.className = "h-4 w-4 rounded-full border-2 border-white bg-neutral-950 shadow-md";
+    el.className = "h-4 w-4 rounded-full border-2 border-white bg-raised shadow-md";
     centerMarkerRef.current = new maplibregl.Marker({ element: el })
       .setLngLat([centerMarker.lng, centerMarker.lat])
       .addTo(map);
@@ -575,7 +575,7 @@ export function RoiScanMap({
       <div
         ref={containerRef}
         className={`absolute inset-0 h-full w-full ${
-          theme === "oscuro" ? "bg-[#1e2128]" : theme === "satelite" ? "bg-neutral-900" : "bg-neutral-200"
+          theme === "oscuro" ? "bg-[#1e2128]" : theme === "satelite" ? "bg-void" : "bg-raised"
         }`}
       />
       {showViewControls && (
@@ -583,7 +583,7 @@ export function RoiScanMap({
       )}
       {pickCenterMode && !drawMode && (
         <div className="map-pick-hint pointer-events-none absolute bottom-4 left-4 right-4 flex justify-center sm:left-4 sm:right-auto sm:justify-start">
-          <span className="max-w-md rounded-lg bg-neutral-950/90 px-4 py-2.5 text-center text-xs font-medium text-white shadow-lg sm:text-left">
+          <span className="max-w-md rounded-lg bg-raised/90 px-4 py-2.5 text-center text-xs font-medium text-white shadow-lg sm:text-left">
             Un clic en el mapa = centro del scan · Ajusta el radio en el panel
           </span>
         </div>
@@ -593,7 +593,7 @@ export function RoiScanMap({
           <button
             type="button"
             onClick={closePolygon}
-            className="rounded-lg bg-neutral-950 px-4 py-2 text-sm font-medium text-white shadow"
+            className="rounded-lg bg-raised px-4 py-2 text-sm font-medium text-white shadow"
           >
             Cerrar zona
           </button>
@@ -604,18 +604,18 @@ export function RoiScanMap({
               const map = mapRef.current;
               if (map) updateDrawLayer(map, drawRingRef.current, false);
             }}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm shadow"
+            className="rounded-lg border border-line bg-surface px-4 py-2 text-sm shadow"
           >
             Deshacer punto
           </button>
           <button
             type="button"
             onClick={resetDraw}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm shadow"
+            className="rounded-lg border border-line bg-surface px-4 py-2 text-sm shadow"
           >
             Borrar
           </button>
-          <span className="rounded-lg bg-white/90 px-3 py-2 text-xs text-slate-600 shadow">
+          <span className="rounded-lg bg-raised px-3 py-2 text-xs text-ink-muted shadow">
             Clic en el mapa = vértice · doble clic o «Cerrar zona» (mín. 3) · los pins se seleccionan sin dibujar
           </span>
         </div>

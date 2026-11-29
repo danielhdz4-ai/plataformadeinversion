@@ -13,21 +13,21 @@ export function NeighborhoodPriceBar({
   return (
     <div className="space-y-2">
       <div>
-        <div className="mb-1 flex justify-between text-[10px] text-neutral-600">
+        <div className="mb-1 flex justify-between text-[10px] text-ink-muted">
           <span>Este inmueble</span>
-          <span className="font-semibold text-neutral-950">{Math.round(listingM2).toLocaleString("es-ES")} €/m²</span>
+          <span className="font-semibold text-ink">{Math.round(listingM2).toLocaleString("es-ES")} €/m²</span>
         </div>
-        <div className="h-2 rounded-full bg-neutral-200">
-          <div className="h-2 rounded-full bg-neutral-950" style={{ width: `${wListing}%` }} />
+        <div className="h-2 rounded-full bg-raised">
+          <div className="h-2 rounded-full bg-raised" style={{ width: `${wListing}%` }} />
         </div>
       </div>
       <div>
-        <div className="mb-1 flex justify-between text-[10px] text-neutral-600">
+        <div className="mb-1 flex justify-between text-[10px] text-ink-muted">
           <span>Media CP</span>
           <span>
             {Math.round(cpAvgM2).toLocaleString("es-ES")} €/m²
             {vsPct != null && (
-              <span className={vsPct > 0 ? " text-red-600" : " text-emerald-700"}>
+              <span className={vsPct > 0 ? " text-clay" : " text-mint"}>
                 {" "}
                 ({vsPct > 0 ? "+" : ""}
                 {vsPct.toFixed(1)} %)
@@ -35,8 +35,8 @@ export function NeighborhoodPriceBar({
             )}
           </span>
         </div>
-        <div className="h-2 rounded-full bg-neutral-200">
-          <div className="h-2 rounded-full bg-neutral-500" style={{ width: `${wCp}%` }} />
+        <div className="h-2 rounded-full bg-raised">
+          <div className="h-2 rounded-full bg-deep" style={{ width: `${wCp}%` }} />
         </div>
       </div>
     </div>

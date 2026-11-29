@@ -35,16 +35,16 @@ function LoginForm() {
         placeholder="tu@email.com"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="rounded-lg border border-slate-600 bg-slate-900 px-4 py-3"
+        className="rounded-lg border border-line bg-deep px-4 py-3"
       />
       <button
         type="submit"
         disabled={loading}
-        className="rounded-lg bg-emerald-500 py-3 font-medium text-slate-950 disabled:opacity-50"
+        className="rounded-lg bg-raised py-3 font-medium text-ink disabled:opacity-50"
       >
         {loading ? "Enviando…" : "Magic link"}
       </button>
-      {message && <p className="text-sm text-slate-300">{message}</p>}
+      {message && <p className="text-sm text-ink-muted">{message}</p>}
     </form>
   );
 }

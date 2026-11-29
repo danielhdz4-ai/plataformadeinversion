@@ -50,20 +50,20 @@ export function ListingFiltersPanel({
   const baths = new Set(filters.allowedBathrooms ?? []);
   const bathPlus4 = filters.bathroomsMinPlus === 4;
   return (
-    <div className="space-y-3 rounded-lg border border-neutral-200 bg-white p-3">
+    <div className="space-y-3 rounded-lg border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-neutral-800">
+        <p className="text-xs font-medium text-ink">
           Filtros{" "}
-          <span className="tabular-nums text-neutral-500">
+          <span className="tabular-nums text-ink-muted">
             {matchedCount === totalCount ? matchedCount : `${matchedCount} / ${totalCount}`}
           </span>
         </p>
         <div className="flex items-center gap-2">
-          <label className="text-[11px] text-neutral-500">Orden</label>
+          <label className="text-[11px] text-ink-muted">Orden</label>
           <select
             value={sort}
             onChange={(e) => onSortChange(e.target.value as ListingSort)}
-            className="rounded border border-neutral-200 px-2 py-0.5 text-[11px]"
+            className="rounded border border-line px-2 py-0.5 text-[11px]"
           >
             <option value="score_desc">Mayor score</option>
             <option value="discount_desc">Mayor descuento</option>
@@ -73,7 +73,7 @@ export function ListingFiltersPanel({
             <option value="sqm_desc">m² ↓</option>
           </select>
           {onReset && (
-            <button type="button" onClick={onReset} className="text-[11px] text-neutral-600 underline">
+            <button type="button" onClick={onReset} className="text-[11px] text-ink-muted underline">
               Restablecer
             </button>
           )}
@@ -105,20 +105,20 @@ export function ListingFiltersPanel({
 
       {compact && (
         <div className="grid grid-cols-2 gap-2">
-          <label className="text-[11px] text-neutral-600">
+          <label className="text-[11px] text-ink-muted">
             Precio mín. €
             <input
               type="number"
-              className="mt-0.5 w-full rounded border border-neutral-200 px-2 py-1 text-xs"
+              className="mt-0.5 w-full rounded border border-line px-2 py-1 text-xs"
               value={filters.priceMin ?? 0}
               onChange={(e) => onChange({ ...filters, priceMin: Number(e.target.value) || 0 })}
             />
           </label>
-          <label className="text-[11px] text-neutral-600">
+          <label className="text-[11px] text-ink-muted">
             Precio máx. €
             <input
               type="number"
-              className="mt-0.5 w-full rounded border border-neutral-200 px-2 py-1 text-xs"
+              className="mt-0.5 w-full rounded border border-line px-2 py-1 text-xs"
               value={filters.priceMax ?? 2_000_000}
               onChange={(e) =>
                 onChange({ ...filters, priceMax: Number(e.target.value) || 2_000_000 })
@@ -129,7 +129,7 @@ export function ListingFiltersPanel({
       )}
 
       <div>
-        <p className="mb-1.5 text-[11px] font-medium text-neutral-700">Habitaciones</p>
+        <p className="mb-1.5 text-[11px] font-medium text-ink-muted">Habitaciones</p>
         <div className="flex flex-wrap gap-1.5">
           {(
             [
@@ -156,7 +156,7 @@ export function ListingFiltersPanel({
                   });
                 }}
                 className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
-                  on ? "border-neutral-950 bg-neutral-950 text-white" : "border-neutral-200 bg-white"
+                  on ? "border-lime bg-raised text-white" : "border-line bg-surface"
                 }`}
               >
                 {label}
@@ -188,28 +188,28 @@ export function ListingFiltersPanel({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-[11px] text-neutral-600">
+        <label className="text-[11px] text-ink-muted">
           Descuento mín. %
           <input
             type="number"
             min={0}
             max={80}
             step={5}
-            className="mt-0.5 w-full rounded border border-neutral-200 px-2 py-1 text-xs"
+            className="mt-0.5 w-full rounded border border-line px-2 py-1 text-xs"
             value={filters.minDiscountPct ?? 0}
             onChange={(e) =>
               onChange({ ...filters, minDiscountPct: Number(e.target.value) || 0 })
             }
           />
         </label>
-        <label className="text-[11px] text-neutral-600">
+        <label className="text-[11px] text-ink-muted">
           Score mín.
           <input
             type="number"
             min={0}
             max={100}
             step={5}
-            className="mt-0.5 w-full rounded border border-neutral-200 px-2 py-1 text-xs"
+            className="mt-0.5 w-full rounded border border-line px-2 py-1 text-xs"
             value={filters.minOpportunityScore ?? 0}
             onChange={(e) =>
               onChange({ ...filters, minOpportunityScore: Number(e.target.value) || 0 })
@@ -219,7 +219,7 @@ export function ListingFiltersPanel({
       </div>
 
       <div>
-        <p className="mb-1.5 text-[11px] font-medium text-neutral-700">Vendedor</p>
+        <p className="mb-1.5 text-[11px] font-medium text-ink-muted">Vendedor</p>
         <div className="flex flex-wrap gap-1.5">
           {ALL_SELLER_KINDS.map((k) => {
             const active = filters.sellerKinds?.includes(k) ?? false;
@@ -233,7 +233,7 @@ export function ListingFiltersPanel({
                   onChange({ ...filters, sellerKinds: next.length ? next : undefined });
                 }}
                 className={`rounded-full border px-2.5 py-0.5 text-[10px] ${
-                  active ? "border-neutral-950 bg-neutral-950 text-white" : "border-neutral-200"
+                  active ? "border-lime bg-raised text-white" : "border-line"
                 }`}
               >
                 {SELLER_KIND_LABEL[k as SellerKind]}
@@ -261,8 +261,8 @@ export function ListingFiltersPanel({
             className={`rounded-full border px-2.5 py-0.5 text-[10px] ${
               (filters.maxScrapedAgeDays ?? 0) === days ||
               (days === 0 && (filters.maxScrapedAgeDays == null || filters.maxScrapedAgeDays === 0))
-                ? "border-neutral-950 bg-neutral-950 text-white"
-                : "border-neutral-200"
+                ? "border-lime bg-raised text-white"
+                : "border-line"
             }`}
           >
             {label}
@@ -282,7 +282,7 @@ export function ListingFiltersPanel({
               suffix=" %"
               onChange={(v) => onChange({ ...filters, minRoiGross: v })}
             />
-            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-neutral-700">
+            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-ink-muted">
               <input
                 type="checkbox"
                 checked={filters.onlyWithRoi === true}
@@ -311,8 +311,8 @@ export function ListingFiltersPanel({
                 }
                 className={`rounded-full border px-2.5 py-0.5 text-[10px] ${
                   (filters.rentConfidenceMin ?? "") === val
-                    ? "border-neutral-950 bg-neutral-950 text-white"
-                    : "border-neutral-200"
+                    ? "border-lime bg-raised text-white"
+                    : "border-line"
                 }`}
               >
                 {label}
@@ -322,7 +322,7 @@ export function ListingFiltersPanel({
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
-              className="rounded-full border border-neutral-200 px-2 py-0.5 text-[10px] hover:bg-neutral-50"
+              className="rounded-full border border-line px-2 py-0.5 text-[10px] hover:bg-deep"
               onClick={() =>
                 onChange({ ...filters, priceMax: 200_000, minRoiGross: 0, rentConfidenceMin: null })
               }
@@ -331,14 +331,14 @@ export function ListingFiltersPanel({
             </button>
             <button
               type="button"
-              className="rounded-full border border-neutral-200 px-2 py-0.5 text-[10px] hover:bg-neutral-50"
+              className="rounded-full border border-line px-2 py-0.5 text-[10px] hover:bg-deep"
               onClick={() => onChange({ ...filters, minRoiGross: 6, onlyWithRoi: true })}
             >
               ROI ≥ 6 %
             </button>
             <button
               type="button"
-              className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[10px] text-orange-950 hover:bg-orange-100"
+              className="rounded-full border border-lime/35 bg-lime/10 px-2 py-0.5 text-[10px] text-lime hover:bg-lime/10"
               onClick={() =>
                 onChange({ ...filters, minDiscountPct: 15, minOpportunityScore: 60, maxScrapedAgeDays: 30 })
               }
@@ -347,7 +347,7 @@ export function ListingFiltersPanel({
             </button>
             <button
               type="button"
-              className="rounded-full border border-neutral-200 px-2 py-0.5 text-[10px] hover:bg-neutral-50"
+              className="rounded-full border border-line px-2 py-0.5 text-[10px] hover:bg-deep"
               onClick={() =>
                 onChange({ ...filters, priceMin: 80_000, priceMax: 350_000, sqmMin: 45 })
               }
@@ -359,7 +359,7 @@ export function ListingFiltersPanel({
       )}
 
       <div>
-        <p className="mb-1.5 text-[11px] font-medium text-neutral-700">Portales</p>
+        <p className="mb-1.5 text-[11px] font-medium text-ink-muted">Portales</p>
         <div className="flex flex-wrap gap-1.5">
           {SCAN_PORTALS.map((p) => {
             const allIds = SCAN_PORTALS.map((x) => x.id);
@@ -377,7 +377,7 @@ export function ListingFiltersPanel({
                   onChange({ ...filters, sourcePortals: next });
                 }}
                 className={`rounded-full border px-2 py-0.5 text-[10px] ${
-                  active ? "border-violet-300 bg-violet-50 text-violet-900" : "border-neutral-200 opacity-50"
+                  active ? "border-mint/35 bg-mint/10 text-mint" : "border-line opacity-50"
                 }`}
               >
                 {portalBadge(p.id).name}
@@ -387,8 +387,8 @@ export function ListingFiltersPanel({
         </div>
       </div>
 
-      <details className="text-[11px] text-neutral-600">
-        <summary className="cursor-pointer font-medium text-neutral-700">Baños</summary>
+      <details className="text-[11px] text-ink-muted">
+        <summary className="cursor-pointer font-medium text-ink-muted">Baños</summary>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {([1, 2, 3, 4] as const).map((n) => {
             const on = n === 4 ? bathPlus4 : baths.has(n);
@@ -407,7 +407,7 @@ export function ListingFiltersPanel({
                   });
                 }}
                 className={`rounded-full border px-2.5 py-0.5 ${
-                  on ? "border-neutral-950 bg-neutral-950 text-white" : "border-neutral-200"
+                  on ? "border-lime bg-raised text-white" : "border-line"
                 }`}
               >
                 {n === 4 ? "4+" : n}

@@ -14,11 +14,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="app-shell flex h-screen overflow-hidden bg-void text-ink">
       <AppSidebar />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="app-header-bar flex shrink-0 items-center justify-between gap-4 border-b border-line bg-deep/80 px-4 py-2.5 text-ink backdrop-blur md:px-6">
-          <div className="flex items-center gap-2 text-[12px] font-semibold text-ink-muted">
-            <span className="text-ink-muted/60">Radar</span>
-            <span className="text-ink-muted/30">/</span>
-            <span className="text-ink">
+        <header className="app-header-bar flex shrink-0 items-center justify-between gap-4 border-b border-line bg-void px-4 py-2.5 text-ink md:px-6">
+          <div className="flex items-center gap-2 text-[12px] font-semibold">
+            <span className="eyebrow">Radar</span>
+            <span className="text-line">/</span>
+            <span className="text-lime">
               {scanMode
                 ? "Scan"
                 : pathname.startsWith("/app/oportunidades")
@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={toggle}
               title={fullscreen ? "Salir de pantalla completa (F)" : "Pantalla completa (F)"}
               aria-pressed={fullscreen}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink-muted transition hover:border-lime/50 hover:text-lime"
+              className="btn btn-ghost px-2.5 py-1.5 text-xs"
             >
               <span aria-hidden>{fullscreen ? "⤡" : "⤢"}</span>
               {fullscreen ? "Contraer" : "Pantalla completa"}

@@ -59,7 +59,7 @@ export type MetricTone = "default" | "good" | "bad" | "muted";
 const toneClass: Record<MetricTone, string> = {
   default: "text-ink",
   good: "text-lime",
-  bad: "text-clay",
+  bad: "text-ink",
   muted: "text-ink-muted",
 };
 
@@ -210,7 +210,7 @@ export function MetricDelta({ pct }: { pct: number | null | undefined }) {
   if (pct == null || !Number.isFinite(pct)) return null;
   const good = pct >= 0;
   return (
-    <span className={`text-[11px] font-bold tabular-nums ${good ? "text-lime" : "text-clay"}`}>
+    <span className={`text-[11px] font-bold tabular-nums ${good ? "text-lime" : "text-ink"}`}>
       {good ? "+" : ""}
       {pct.toFixed(1)} %
     </span>

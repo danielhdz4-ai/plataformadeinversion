@@ -98,14 +98,14 @@ export function ListingDetailFullView({
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-neutral-100 lg:flex-row">
-      <div className="relative flex min-h-[38vh] shrink-0 flex-col lg:min-h-0 lg:w-[min(46vw,760px)] lg:border-r lg:border-neutral-200">
-        <div className="absolute inset-0 bg-neutral-900">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-raised lg:flex-row">
+      <div className="relative flex min-h-[38vh] shrink-0 flex-col lg:min-h-0 lg:w-[min(46vw,760px)] lg:border-r lg:border-line">
+        <div className="absolute inset-0 bg-void">
           {imgSrc ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={imgSrc} alt="" className="h-full w-full object-cover opacity-95" />
           ) : (
-            <div className="flex h-full items-center justify-center bg-gradient-to-br from-neutral-800 to-neutral-950 text-neutral-500">
+            <div className="flex h-full items-center justify-center bg-gradient-to-br from-neutral-800 to-neutral-950 text-ink-muted">
               Sin imagen
             </div>
           )}
@@ -360,7 +360,7 @@ export function ListingDetailFullView({
                 <>
                   <p className="mt-2 text-sm text-ink-muted">Datos catastrales pendientes.</p>
                   {enrichError && (
-                    <p className="mt-2 rounded-lg border border-clay/40 bg-clay/10 px-3 py-2 text-sm text-clay">
+                    <p className="mt-2 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink">
                       {enrichError}
                     </p>
                   )}

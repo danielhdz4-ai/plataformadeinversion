@@ -90,15 +90,15 @@ export default function GuardadosPage() {
 
   return (
     <AppScrollPage>
-      <h1 className="text-2xl font-semibold text-neutral-950">Guardados</h1>
-      <p className="mt-1 text-sm text-neutral-600">
+      <h1 className="text-2xl font-semibold text-ink">Guardados</h1>
+      <p className="mt-1 text-sm text-ink-muted">
         Oportunidades que marcaste — filtra como en Explorar y Scan.
       </p>
 
       <ZoneWatchesPanel />
 
       {needsAuth && (
-        <p className="mt-6 rounded-xl border border-neutral-200 bg-white p-4 text-sm text-neutral-700">
+        <p className="mt-6 rounded-xl border border-line bg-surface p-4 text-sm text-ink-muted">
           <Link href="/login" className="font-medium underline">
             Inicia sesión
           </Link>{" "}
@@ -133,27 +133,27 @@ export default function GuardadosPage() {
       )}
 
       {!needsAuth && items.length > 0 && filtered.length === 0 && (
-        <p className="mt-4 text-sm text-amber-900">Ningún guardado cumple los filtros actuales.</p>
+        <p className="mt-4 text-sm text-lime-900">Ningún guardado cumple los filtros actuales.</p>
       )}
 
       <ul className="mt-6 grid gap-3 sm:grid-cols-2">
         {filtered.map((l) => (
           <li
             key={l.id}
-            className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-4 shadow-sm"
+            className="flex flex-col justify-between rounded-xl border border-line bg-surface p-4 shadow-sm"
           >
             <div>
-              <p className="text-[10px] font-medium uppercase tracking-wide text-neutral-500">
+              <p className="text-[10px] font-medium uppercase tracking-wide text-ink-muted">
                 {portalBadge(l.source_portal ?? null).name}
                 {l.city ? ` · ${l.city}` : ""}
               </p>
-              <h2 className="line-clamp-2 font-medium capitalize text-neutral-950">
+              <h2 className="line-clamp-2 font-medium capitalize text-ink">
                 {decodeListingTitle(l.title)}
               </h2>
-              <p className="mt-2 text-lg font-bold tabular-nums text-neutral-950">
+              <p className="mt-2 text-lg font-bold tabular-nums text-ink">
                 {l.price.toLocaleString("es-ES")} €
               </p>
-              <p className="mt-1 text-xs text-neutral-600">
+              <p className="mt-1 text-xs text-ink-muted">
                 {l.bedrooms != null ? `${l.bedrooms} hab.` : "—"}
                 {l.sqm != null ? ` · ${l.sqm} m²` : ""}
                 {l.roi != null ? ` · ROI ${l.roi.toFixed(1)} %` : ""}
@@ -162,7 +162,7 @@ export default function GuardadosPage() {
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Link
                 href={`/app/listings/${l.id}`}
-                className="rounded-md bg-neutral-950 px-3 py-1.5 text-xs font-medium text-white"
+                className="rounded-md bg-raised px-3 py-1.5 text-xs font-medium text-white"
               >
                 Ver ficha
               </Link>
@@ -170,7 +170,7 @@ export default function GuardadosPage() {
                 href={l.source_url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs font-medium text-neutral-600 underline"
+                className="text-xs font-medium text-ink-muted underline"
               >
                 Anuncio original
               </a>

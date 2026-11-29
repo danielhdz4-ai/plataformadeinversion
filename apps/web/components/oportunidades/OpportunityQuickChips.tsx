@@ -59,7 +59,7 @@ const CHIPS: {
 
 export function OpportunityQuickChips({ filters, onChange }: Props) {
   return (
-    <div className="flex flex-wrap gap-2 border-b border-neutral-100 bg-white px-4 py-2 lg:px-8">
+    <div className="flex flex-wrap gap-2 border-b border-line bg-surface px-4 py-2 lg:px-8">
       {CHIPS.map((chip) => {
         const active = chip.isActive(filters);
         return (
@@ -69,8 +69,8 @@ export function OpportunityQuickChips({ filters, onChange }: Props) {
             onClick={() => onChange(chip.apply({ ...filters }))}
             className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
               active
-                ? "bg-neutral-900 text-white"
-                : "border border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-neutral-300 hover:bg-white"
+                ? "bg-void text-white"
+                : "border border-line bg-deep text-ink-muted hover:border-line hover:bg-surface"
             }`}
           >
             {chip.label}

@@ -63,35 +63,35 @@ export function OpportunityWelcomeModal({ onApply }: Props) {
   const canGo = Boolean(pickedCp || query.trim().length >= 4);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-raised/50 p-4 backdrop-blur-sm">
       <div
         role="dialog"
         aria-labelledby="welcome-title"
-        className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-[0_24px_80px_rgba(0,0,0,0.25)]"
+        className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-surface shadow-[0_24px_80px_rgba(0,0,0,0.25)]"
       >
-        <div className="border-b border-neutral-100 px-6 py-5 text-center">
+        <div className="border-b border-line px-6 py-5 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 text-xl text-white shadow-md">
             ◎
           </div>
-          <h2 id="welcome-title" className="mt-4 text-xl font-bold tracking-tight text-neutral-950">
+          <h2 id="welcome-title" className="mt-4 text-xl font-bold tracking-tight text-ink">
             Bienvenido
           </h2>
-          <p className="mt-2 text-xs text-neutral-500">
+          <p className="mt-2 text-xs text-ink-muted">
             Valoración notarial · rentabilidad estimada · score de oportunidad
           </p>
         </div>
 
         <div className="space-y-6 px-6 py-5">
           <div>
-            <h3 className="text-sm font-semibold text-neutral-900">¿Qué estás buscando?</h3>
+            <h3 className="text-sm font-semibold text-ink">¿Qué estás buscando?</h3>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {INTENTS.map((item) => (
                 <label
                   key={item.id}
                   className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition ${
                     intent === item.id
-                      ? "border-orange-400 bg-orange-50/80 ring-1 ring-orange-300/60"
-                      : "border-neutral-200 hover:border-neutral-300"
+                      ? "border-lime/35 bg-lime/10/80 ring-1 ring-orange-300/60"
+                      : "border-line hover:border-line"
                   }`}
                 >
                   <input
@@ -102,8 +102,8 @@ export function OpportunityWelcomeModal({ onApply }: Props) {
                     onChange={() => setIntent(item.id)}
                   />
                   <span>
-                    <span className="block text-sm font-semibold text-neutral-950">{item.title}</span>
-                    <span className="mt-0.5 block text-xs leading-snug text-neutral-600">{item.sub}</span>
+                    <span className="block text-sm font-semibold text-ink">{item.title}</span>
+                    <span className="mt-0.5 block text-xs leading-snug text-ink-muted">{item.sub}</span>
                   </span>
                 </label>
               ))}
@@ -111,8 +111,8 @@ export function OpportunityWelcomeModal({ onApply }: Props) {
           </div>
 
           <div>
-            <h3 className="text-sm font-semibold text-neutral-900">¿Dónde buscas?</h3>
-            <p className="mt-1 text-xs text-neutral-500">
+            <h3 className="text-sm font-semibold text-ink">¿Dónde buscas?</h3>
+            <p className="mt-1 text-xs text-ink-muted">
               Provincia, municipio, barrio o código postal — puedes refinar después en el feed.
             </p>
             <div className="mt-2">
@@ -121,13 +121,13 @@ export function OpportunityWelcomeModal({ onApply }: Props) {
                 onChange={setQuery}
                 onPick={onPick}
                 placeholder="Provincia, comarca, municipio, CP, distrito o barrio…"
-                inputClassName="w-full rounded-xl border border-neutral-200 bg-neutral-50/80 px-4 py-3 text-sm outline-none focus:border-neutral-300 focus:bg-white focus:ring-2 focus:ring-neutral-900/5"
+                inputClassName="w-full rounded-xl border border-line bg-deep/80 px-4 py-3 text-sm outline-none focus:border-line focus:bg-surface focus:ring-2 focus:ring-lime/30/5"
               />
             </div>
           </div>
         </div>
 
-        <div className="border-t border-neutral-100 px-6 py-5">
+        <div className="border-t border-line px-6 py-5">
           <button
             type="button"
             disabled={!canGo}
@@ -139,14 +139,14 @@ export function OpportunityWelcomeModal({ onApply }: Props) {
           <Link
             href="/app/scan/nuevo"
             onClick={dismiss}
-            className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-neutral-200 py-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+            className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-line py-3 text-sm font-medium text-ink-muted hover:bg-deep"
           >
             Completar radar con alertas
           </Link>
           <button
             type="button"
             onClick={dismiss}
-            className="mt-3 w-full text-center text-xs text-neutral-400 hover:text-neutral-600"
+            className="mt-3 w-full text-center text-xs text-ink-muted hover:text-ink-muted"
           >
             Explorar sin configurar
           </button>

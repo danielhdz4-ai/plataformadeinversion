@@ -416,9 +416,9 @@ export function ListingDetailSidePanel({
             {summary?.notary?.portal ? (
               <NotariadoPortalPanel portal={summary.notary.portal} />
             ) : summaryLoading ? (
-              <p className="text-xs text-neutral-500">Cargando notariado…</p>
+              <p className="text-xs text-ink-muted">Cargando notariado…</p>
             ) : (
-              <p className="text-xs text-neutral-600">
+              <p className="text-xs text-ink-muted">
                 Sin informe del Portal del Notariado para CP{" "}
                 {summary?.postalCode ?? "—"}. Ejecuta el job{" "}
                 <code className="text-[10px]">sync-notary-barcelona-cp</code> o importa JSON desde penotariado.com.
@@ -435,19 +435,19 @@ export function ListingDetailSidePanel({
           <div className="space-y-3 p-3">
             {summary ? (
               <>
-                <p className="text-xs text-neutral-600">
+                <p className="text-xs text-ink-muted">
                   Modelo buy-to-let con ITP incluido. Ajusta hipoteca y gastos en la calculadora pro.
                 </p>
-                <div className="overflow-hidden rounded-lg border border-neutral-200">
+                <div className="overflow-hidden rounded-lg border border-line">
                   <ListingResumenPanel summary={summary} listingId={resolved.id} embedded showAi={false} />
                 </div>
               </>
             ) : (
-              <p className="text-sm text-neutral-600">Cargando modelo ROI…</p>
+              <p className="text-sm text-ink-muted">Cargando modelo ROI…</p>
             )}
             <Link
               href="/app/calculator"
-              className="inline-block rounded-lg bg-neutral-950 px-3 py-2 text-xs font-medium text-white"
+              className="inline-block rounded-lg bg-raised px-3 py-2 text-xs font-medium text-white"
             >
               Calculadora completa
             </Link>

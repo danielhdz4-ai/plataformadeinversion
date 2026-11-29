@@ -16,7 +16,7 @@ export function ExploreMap({
     <RoiScanMap
       pins={pins.map((p) => ({ ...p, rentEst: null }))}
       onBboxChange={onBboxChange}
-      className="h-[min(520px,65vh)] w-full rounded-xl border border-neutral-200"
+      className="h-[min(520px,65vh)] w-full rounded-xl border border-line"
     />
   );
 }

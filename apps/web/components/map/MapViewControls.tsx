@@ -13,17 +13,17 @@ export function MapViewControls({
 }) {
   const darkChrome = theme === "oscuro" || theme === "satelite";
   const panel = darkChrome
-    ? "rounded-lg border border-neutral-700/80 bg-neutral-950/90 p-1 shadow-lg backdrop-blur-sm"
-    : "rounded-lg border border-neutral-200 bg-white/95 p-1 shadow";
+    ? "rounded-lg border border-neutral-700/80 bg-raised/90 p-1 shadow-lg backdrop-blur-sm"
+    : "rounded-lg border border-line bg-raised p-1 shadow";
   const btn = (active: boolean) =>
     `rounded-md px-2 py-1 text-xs font-medium ${
       active
         ? darkChrome
-          ? "bg-white text-neutral-950"
-          : "bg-neutral-950 text-white"
+          ? "bg-surface text-ink"
+          : "bg-raised text-white"
         : darkChrome
-          ? "text-neutral-300 hover:bg-neutral-800"
-          : "bg-white/95 text-neutral-800 hover:bg-neutral-100"
+          ? "text-ink-muted hover:bg-raised"
+          : "bg-raised text-ink hover:bg-raised"
     }`;
 
   return (

@@ -32,7 +32,7 @@ export function PriceValuationSlider({
         </p>
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
-            belowMid ? "bg-lime/15 text-lime" : "bg-clay/15 text-clay"
+            belowMid ? "bg-lime/15 text-lime" : "bg-raised text-ink"
           }`}
         >
           Piden {Math.round(price).toLocaleString("es-ES")} €
@@ -54,7 +54,7 @@ export function PriceValuationSlider({
         />
         <div
           className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-void shadow ${
-            belowMid ? "bg-lime" : "bg-clay"
+            belowMid ? "bg-lime" : "bg-raised"
           }`}
           style={{ left: `${pricePct}%` }}
           title="Precio pedido"

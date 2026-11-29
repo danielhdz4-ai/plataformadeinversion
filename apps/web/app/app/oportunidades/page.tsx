@@ -505,7 +505,7 @@ function OportunidadesPageContent() {
         meta={
           !loading ? (
             <>
-              <span className="font-semibold tabular-nums text-neutral-900">
+              <span className="font-semibold tabular-nums text-ink">
                 {totalQualified.toLocaleString("es-ES")}
               </span>{" "}
               en catálogo
@@ -562,7 +562,7 @@ function OportunidadesPageContent() {
 
       <AppPageBody wide>
           {loadError && (
-            <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+            <p className="mb-4 rounded-xl border border-line bg-raised px-4 py-3 text-sm text-ink">
               {loadError}
             </p>
           )}
@@ -595,7 +595,7 @@ function OportunidadesPageContent() {
           )}
 
           {!loading && viewMode === "map" && filtered.length > 0 && (
-            <div className="relative mb-6 h-[min(72vh,680px)] overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+            <div className="relative mb-6 h-[min(72vh,680px)] overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
               <RoiScanMap
                 pins={roiPins}
                 selectedId={selected}
@@ -674,8 +674,8 @@ export default function OportunidadesPage() {
     <Suspense
       fallback={
         <AppPage>
-          <div className="border-b border-neutral-200 bg-white px-8 py-6">
-            <div className="h-8 w-48 animate-pulse rounded bg-neutral-100" />
+          <div className="border-b border-line bg-surface px-8 py-6">
+            <div className="h-8 w-48 animate-pulse rounded bg-raised" />
           </div>
           <div className="flex-1 p-8">
             <OpportunityFeedSkeleton />

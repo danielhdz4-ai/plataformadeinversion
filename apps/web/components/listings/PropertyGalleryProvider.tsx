@@ -137,7 +137,7 @@ export function PropertyGalleryProvider({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => setIds([])}
-                className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink transition hover:border-clay/50 hover:text-clay"
+                className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink transition hover:border-clay/50 hover:text-ink"
               >
                 Cerrar ✕
               </button>

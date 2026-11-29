@@ -496,7 +496,7 @@ function ExplorarPageContent() {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
       <aside
-        className={`flex min-h-0 flex-col border-r border-neutral-200 bg-deep ${
+        className={`flex min-h-0 flex-col border-r border-line bg-deep ${
           mapMode ? "hidden w-full shrink-0 lg:flex lg:w-[min(380px,34vw)]" : "min-w-0 flex-1 lg:max-w-none lg:flex-[1.2]"
         }`}
       >
@@ -514,14 +514,14 @@ function ExplorarPageContent() {
               {activeCp && (
                 <Link
                   href={oportunidadesHrefFromFilters(filters, { cp: activeCp })}
-                  className="inline-block rounded border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-medium text-orange-950 hover:bg-orange-100"
+                  className="inline-block rounded border border-lime/35 bg-lime/10 px-3 py-1.5 text-xs font-medium text-lime hover:bg-lime/10"
                 >
                   Oportunidades · CP {activeCp}
                 </Link>
               )}
               <Link
                 href="/app/scan/nuevo"
-                className="inline-block rounded bg-neutral-950 px-3 py-1.5 text-xs font-medium text-white"
+                className="inline-block rounded bg-raised px-3 py-1.5 text-xs font-medium text-white"
               >
                 Nuevo scan ROI
               </Link>
@@ -550,13 +550,13 @@ function ExplorarPageContent() {
               onKeyDown={(e) => {
                 if (e.key === "Enter" && cpQuery.length === 5) void loadByPostalCode();
               }}
-              className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm"
+              className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm"
             />
             <button
               type="button"
               disabled={cpQuery.length !== 5 || cpLoading}
               onClick={() => void loadByPostalCode()}
-              className="shrink-0 rounded-lg bg-neutral-950 px-3 py-2 text-xs font-medium text-white disabled:opacity-40"
+              className="shrink-0 rounded-lg bg-raised px-3 py-2 text-xs font-medium text-white disabled:opacity-40"
             >
               {cpLoading ? "Importando…" : "Importar CP"}
             </button>
@@ -564,12 +564,12 @@ function ExplorarPageContent() {
           <button
             type="button"
             onClick={() => setFiltersOpen((o) => !o)}
-            className="flex w-full items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-800"
+            className="flex w-full items-center justify-between rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium text-ink"
           >
             Filtros avanzados
-            <span className="text-neutral-400">{filtersOpen ? "▾" : "▸"}</span>
+            <span className="text-ink-muted">{filtersOpen ? "▾" : "▸"}</span>
           </button>
-          <div className="flex rounded-lg border border-neutral-200 bg-white p-0.5 text-[11px]">
+          <div className="flex rounded-lg border border-line bg-surface p-0.5 text-[11px]">
             {(
               [
                 ["list", "Listado"],
@@ -582,7 +582,7 @@ function ExplorarPageContent() {
                 type="button"
                 onClick={() => setViewMode(mode)}
                 className={`flex-1 rounded-md px-2 py-1.5 font-medium ${
-                  viewMode === mode ? "bg-orange-600 text-white" : "text-neutral-600"
+                  viewMode === mode ? "bg-raised text-white" : "text-ink-muted"
                 }`}
               >
                 {label}
@@ -607,18 +607,18 @@ function ExplorarPageContent() {
           {!mapMode && filteredListings.length === 0 && listings.length > 0 && (
             <button
               type="button"
-              className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-medium"
+              className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium"
               onClick={() => setFilters(defaultListingFilters())}
             >
               Quitar filtros estrictos ({listings.length} en CP)
             </button>
           )}
           {cpSummary && (
-            <p className="text-xs text-neutral-700">
+            <p className="text-xs text-ink-muted">
               {cpSummary} — scrape en vivo (España), no inventario antiguo
             </p>
           )}
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-800">
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink">
             <input
               type="checkbox"
               checked={showIneLayer}
@@ -628,22 +628,22 @@ function ExplorarPageContent() {
             Capa INE (secciones censales) — zoom ≥ 11 · piloto Barcelona
           </label>
           {showIneLayer && censusStatus === "zoom" && (
-            <p className="text-[11px] text-neutral-600">Acerca el mapa (zoom 11+) para ver secciones INE.</p>
+            <p className="text-[11px] text-ink-muted">Acerca el mapa (zoom 11+) para ver secciones INE.</p>
           )}
           {showIneLayer && censusStatus === "empty" && (
-            <p className="text-[11px] text-amber-900">
+            <p className="text-[11px] text-lime">
               Sin secciones INE en esta vista (piloto: 4 barrios de Barcelona ciudad).
             </p>
           )}
           {showIneLayer && censusStatus === "error" && (
-            <p className="text-[11px] text-red-800">Capa INE no disponible (migración o red).</p>
+            <p className="text-[11px] text-ink">Capa INE no disponible (migración o red).</p>
           )}
           {showIneLayer && censusStatus === "ok" && (
-            <p className="text-[11px] text-violet-800">Secciones INE visibles (contorno violeta).</p>
+            <p className="text-[11px] text-mint">Secciones INE visibles (contorno violeta).</p>
           )}
           {listings.length === 0 && (
-            <div className="rounded-lg border border-neutral-200 bg-white p-4 text-sm text-neutral-600">
-              <p className="font-medium text-neutral-900">Empieza por una zona</p>
+            <div className="rounded-lg border border-line bg-surface p-4 text-sm text-ink-muted">
+              <p className="font-medium text-ink">Empieza por una zona</p>
               <p className="mt-2 leading-relaxed">
                 Escribe un código postal arriba (cualquier CP de España). También puedes acercar el mapa en una
                 ciudad (zoom {Math.ceil(EXPLORAR_MIN_ZOOM_FOR_BBOX)}+).
@@ -651,7 +651,7 @@ function ExplorarPageContent() {
               {activeCp && (
                 <Link
                   href={oportunidadesHrefFromFilters(filters, { cp: activeCp })}
-                  className="mt-3 inline-block text-xs font-semibold text-orange-700 underline"
+                  className="mt-3 inline-block text-xs font-semibold text-lime underline"
                 >
                   Ver oportunidades en CP {activeCp} →
                 </Link>
@@ -660,14 +660,14 @@ function ExplorarPageContent() {
                 type="button"
                 disabled={requestSent}
                 onClick={() => void requestCoverage()}
-                className="mt-3 block rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 disabled:opacity-50"
+                className="mt-3 block rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50"
               >
                 {requestSent ? "Solicitud enviada" : "Solicitar cobertura en el mapa actual"}
               </button>
             </div>
           )}
           {listings.length > 0 && filteredListings.length === 0 && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+            <p className="rounded-lg border border-line bg-raised px-3 py-2 text-xs text-lime">
               Ningún anuncio cumple los filtros. Amplía precio, ROI o portales.
             </p>
           )}
@@ -744,7 +744,7 @@ function ExplorarPageContent() {
 
 export default function ExplorarPage() {
   return (
-    <Suspense fallback={<div className="flex h-full items-center justify-center p-8 text-sm text-neutral-600">Cargando explorar…</div>}>
+    <Suspense fallback={<div className="flex h-full items-center justify-center p-8 text-sm text-ink-muted">Cargando explorar…</div>}>
       <ExplorarPageContent />
     </Suspense>
   );

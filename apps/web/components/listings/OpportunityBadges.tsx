@@ -41,7 +41,7 @@ export function SellerKindBadge({ kind }: { kind: OpportunityMetrics["sellerKind
     bank: "bg-mint/15 text-mint",
     agency: "bg-ink/10 text-ink",
     private: "bg-ink/10 text-ink",
-    auction: "bg-clay/15 text-clay",
+    auction: "bg-raised text-ink",
   };
   return (
     <span className={`${pill} ${styles[kind] ?? styles.agency}`}>{SELLER_KIND_LABEL[kind]}</span>
@@ -80,7 +80,7 @@ export function ValuationSnippet({
         </span>
       )}
       {discountPct != null && discountPct < -3 && (
-        <span className={`${pill} bg-clay/15 tabular-nums text-clay normal-case`}>
+        <span className={`${pill} bg-raised tabular-nums text-ink normal-case`}>
           +{Math.abs(discountPct).toFixed(0)} % sobre valor
         </span>
       )}
