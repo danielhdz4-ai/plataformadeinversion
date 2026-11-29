@@ -1,1 +1,29 @@
-{}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    { "path": "/api/cron/scrape-bank-portals", "schedule": "0 3 * * *" },
+    { "path": "/api/cron/scrape-cp-rotate", "schedule": "15 4 * * *" },
+    { "path": "/api/cron/alerts?freq=instant", "schedule": "0 6 * * *" },
+    { "path": "/api/cron/alerts?freq=daily", "schedule": "0 7 * * *" },
+    { "path": "/api/cron/alerts?freq=weekly", "schedule": "0 8 * * 1" }
+  ],
+  "functions": {
+    "app/api/cron/alerts/route.ts": { "maxDuration": 300 },
+    "app/api/cron/scrape-cp-rotate/route.ts": {
+      "maxDuration": 300,
+      "includeFiles": "lib/scraper-runtime/**"
+    },
+    "app/api/map/listings-by-cp/route.ts": {
+      "maxDuration": 300,
+      "includeFiles": "lib/scraper-runtime/**"
+    },
+    "app/api/opportunities/zone/route.ts": {
+      "maxDuration": 300,
+      "includeFiles": "lib/scraper-runtime/**"
+    },
+    "app/api/scans/[id]/run/route.ts": {
+      "maxDuration": 300,
+      "includeFiles": "lib/scraper-runtime/**"
+    }
+  }
+}
