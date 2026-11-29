@@ -26,6 +26,44 @@
   --radius-card: 14px;
 }
 
+/* ── Sistema de diseño «boutique» (negro mate + lima pálido) ──
+   Paleta cerrada: negro, grafito, marfil, blanco y lima #E0FCB9.
+   El único color extra es --color-negative, solo para cifras negativas. */
+@theme {
+  --color-ink-950: #0a0a0a;
+  --color-ink-900: #111111;
+  --color-ink-700: #2a2a2a;
+  --color-ink-500: #5c5c57;
+  --color-paper: #f7f6f2;
+  --color-white: #ffffff;
+  --color-lime-300: #e0fcb9;
+  --color-lime-400: #cbf590;
+  --color-negative: #b85450;
+  --color-mute-dark: #9a9a94;
+  --color-mute-light: #5c5c57;
+
+  --font-heading: var(--font-montserrat), "Segoe UI", system-ui, sans-serif;
+  --font-body: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+
+  --text-display: clamp(2.5rem, 1.4rem + 4.6vw, 5rem);
+  --text-display--line-height: 1.04;
+  --text-headline: clamp(1.875rem, 1.3rem + 2.4vw, 3.25rem);
+  --text-headline--line-height: 1.1;
+  --text-title: clamp(1.25rem, 1.05rem + 0.9vw, 1.75rem);
+  --text-title--line-height: 1.2;
+
+  --radius-btn: 2px;
+  --radius-tile: 8px;
+  --radius-frame: 6px;
+
+  --shadow-soft: 0 10px 30px -12px rgb(0 0 0 / 0.35);
+  --shadow-lift: 0 18px 40px -16px rgb(0 0 0 / 0.45);
+
+  --animate-marquee: ds-marquee 60s linear infinite;
+  --animate-modal-in: ds-modal-in 200ms ease-out both;
+  --animate-fade-in: ds-fade-in 200ms ease-out both;
+}
+
 /* ── Único tema: negro ── */
 :root,
 .dark,
@@ -38,7 +76,7 @@
   --t-ink: #f3f8f4;
   --t-muted: #93b09f;
   --t-lime: #b7ff2e;
-  --t-lime-ink: #04120a;
+  --t-lime-ink: #0a0a0a;
   --t-mint: #4dfcaa;
   --t-clay: #ff7a5c;
   --t-amber: #f7c65a;
@@ -64,39 +102,41 @@ body {
   letter-spacing: -0.005em;
 }
 
-/* ── Tipografía uniforme: sin cursivas, títulos con el mismo peso ── */
-em,
-i,
-cite,
-h1,
-h2,
-h3,
-h4,
-abbr {
+/* ── Tipografía uniforme: sin cursivas, títulos con el mismo peso ──
+   Las zonas del sistema de diseño (.ds) quedan fuera: sus utilidades
+   de Tailwind controlan tamaño y peso de los titulares. */
+em:not(.ds *),
+i:not(.ds *),
+cite:not(.ds *),
+h1:not(.ds *),
+h2:not(.ds *),
+h3:not(.ds *),
+h4:not(.ds *),
+abbr:not(.ds *) {
   font-style: normal;
 }
 
-h1,
-h2,
-h3,
-h4 {
+h1:not(.ds *),
+h2:not(.ds *),
+h3:not(.ds *),
+h4:not(.ds *) {
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
-h1 {
+h1:not(.ds *) {
   font-size: clamp(1.5rem, 1.1rem + 1vw, 2.1rem);
   font-weight: 800;
   line-height: 1.12;
 }
 
-h2 {
+h2:not(.ds *) {
   font-size: 1.2rem;
   font-weight: 750;
   line-height: 1.2;
 }
 
-h3 {
+h3:not(.ds *) {
   font-size: 1rem;
   font-weight: 700;
 }
@@ -602,5 +642,105 @@ select option {
     width: 100%;
     display: block !important;
     overflow: visible !important;
+  }
+}
+
+/* ── Sistema de diseño: base de las zonas .ds ── */
+.ds {
+  font-family: var(--font-body);
+  font-feature-settings: normal;
+  letter-spacing: 0;
+}
+
+.ds-dark {
+  --ds-bg: var(--color-ink-950);
+  --ds-surface: var(--color-ink-900);
+  --ds-fg: var(--color-white);
+  --ds-mute: var(--color-mute-dark);
+  --ds-line: rgb(255 255 255 / 0.08);
+  --ds-line-strong: var(--color-ink-700);
+  --ds-accent-line: var(--color-lime-300);
+  background: var(--ds-bg);
+  color: var(--ds-fg);
+}
+
+.ds-light {
+  --ds-bg: var(--color-paper);
+  --ds-surface: var(--color-white);
+  --ds-fg: var(--color-ink-950);
+  --ds-mute: var(--color-mute-light);
+  --ds-line: rgb(0 0 0 / 0.08);
+  --ds-line-strong: rgb(0 0 0 / 0.16);
+  --ds-accent-line: var(--color-ink-950);
+  background: var(--ds-bg);
+  color: var(--ds-fg);
+}
+
+.ds .tnum,
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.ds :focus-visible {
+  outline: 2px solid var(--color-lime-300);
+  outline-offset: 2px;
+}
+
+.ds-light :focus-visible {
+  outline-color: var(--color-ink-950);
+}
+
+.ds ::selection {
+  background: var(--color-lime-300);
+  color: var(--color-ink-950);
+}
+
+@keyframes ds-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes ds-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ds-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ds-marquee:hover .ds-marquee-track,
+.ds-marquee:focus-within .ds-marquee-track {
+  animation-play-state: paused;
+}
+
+.ds-marquee-reverse {
+  animation-direction: reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-marquee-track {
+    animation: none !important;
+  }
+  .ds-marquee {
+    overflow-x: auto;
+  }
+  .ds [data-motion],
+  .ds-modal-panel,
+  .ds-modal-backdrop {
+    animation: none !important;
+    transition: none !important;
   }
 }

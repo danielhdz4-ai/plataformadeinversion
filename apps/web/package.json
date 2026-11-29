@@ -15,6 +15,7 @@
     "@pi/roi-engine": "workspace:*",
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.49.1",
+    "embla-carousel-react": "^8.6.0",
     "maplibre-gl": "^5.1.0",
     "next": "^15.2.0",
     "react": "^19.0.0",
@@ -29,6 +30,7 @@
     "@types/react-dom": "^19.0.4",
     "eslint": "^9.21.0",
     "eslint-config-next": "^15.2.0",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.0.9",
     "typescript": "^5.7.3"
   }

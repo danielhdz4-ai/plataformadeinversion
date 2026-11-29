@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { THEME_INIT_SCRIPT } from "@/lib/ui/use-theme";
 import { SITE_URL } from "@/lib/site";
+import { fontVariables } from "@/lib/fonts";
 import "./globals.css";
 
 const appName = process.env.NEXT_PUBLIC_APP_NAME ?? "Radar Inversión";
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className="dark" suppressHydrationWarning>
+    <html lang="es" className={`dark ${fontVariables}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
