@@ -1,0 +1,10 @@
+import { chromium } from "playwright";
+const id = process.argv[2];
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.goto(`https://radarinversion.com/app/listings/${id}`, { waitUntil: "domcontentloaded" });
+await page.waitForTimeout(9000);
+const txt = await page.evaluate(() => document.body.innerText.slice(0, 3000));
+console.log(txt);
+await page.screenshot({ path: "ficha-check.png" });
+await browser.close();
