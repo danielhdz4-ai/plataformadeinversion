@@ -70,10 +70,22 @@
 
 | # | Tarea | Estado |
 |---|---|---|
-| P4.1 | Plan de precios (free / pro), límites de scan | 🔴 |
+| P4.1 | Plan de precios (free / pro), límites de scan | 🟡 PR #6 (sin Stripe) |
 | P4.2 | Onboarding guiado con primer scan en < 60 s | 🔴 |
 | P4.3 | Métricas de producto (activación, retención, scans/semana) | 🔴 |
 | P4.4 | Términos, privacidad y avisos legales de datos oficiales | 🟡 |
+| P4.5 | Captación propietarios `/vender`, leads, CRM admin, ficha ciega | 🟡 PR #7; SQL aplicado; Resend cableado en local; falta sync Vercel prod |
+| P4.6 | Cobro real (Stripe ↔ `subscriptions`) | 🔴 |
+
+---
+
+## Prioridad crítica (orden sugerido, nov 2026)
+
+1. **Producción captación:** merge [PR #7](https://github.com/danielhdz4-ai/plataformadeinversion/pull/7) + `pnpm ops:resend:vercel` + smoke lead en `radarinversion.com/vender`.
+2. **Monetización:** merge [PR #6](https://github.com/danielhdz4-ai/plataformadeinversion/pull/6) tras migraciones `subscriptions` / `admin_access` en Supabase; luego Stripe.
+3. **Credibilidad datos:** notariado (portal caído), censo INE masivo, `rent_reference_for_cp` en prod.
+4. **Operación leads:** CRM admin con estados/notas (rama 09); guías largas y PDF ficha ciega = siguiente contenido.
+5. **Calidad:** tests API leads + Lighthouse en preview antes de merge grande.
 
 ---
 
