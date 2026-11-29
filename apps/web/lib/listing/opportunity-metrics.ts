@@ -13,6 +13,10 @@ export type OpportunityMetrics = {
   opportunityScore: number | null;
   valuationConfidence: ValuationConfidence;
   scrapedAgeDays: number | null;
+  /** Edificio antiguo (<= 1980): potencial de reforma y subida de valor. */
+  renovationPotential?: boolean | null;
+  /** Bajada de precio verificada (%). */
+  priceDropPct?: number | null;
 };
 
 export type OpportunityListingInput = {
@@ -24,6 +28,7 @@ export type OpportunityListingInput = {
   sourceUrl?: string | null;
   scrapedAt?: string | null;
   rentConfidence?: string | null;
+  yearBuilt?: number | null;
 };
 
 function clamp(n: number, min: number, max: number) {
@@ -118,6 +123,8 @@ export function computeOpportunityScore(parts: {
   vsCpPct: number | null;
   scrapedAgeDays: number | null;
   rentConfidence: string | null;
+  priceDropPct?: number | null;
+  yearBuilt?: number | null;
 }): number | null {
   let score = 0;
   let hasSignal = false;
@@ -147,6 +154,18 @@ export function computeOpportunityScore(parts: {
   if (conf === "high") score += 8;
   else if (conf === "medium") score += 4;
 
+  // Bajada de precio verificada: el vendedor ya está cediendo, hay margen de negociación.
+  if (parts.priceDropPct != null && parts.priceDropPct > 0) {
+    hasSignal = true;
+    score += clamp(parts.priceDropPct, 0, 20) * 0.9;
+  }
+
+  // Edificio anterior a 1981: valor de reforma y suelo urbano consolidado.
+  if (parts.yearBuilt != null && parts.yearBuilt > 1850 && parts.yearBuilt <= 1980) {
+    hasSignal = true;
+    score += parts.yearBuilt <= 1960 ? 5 : 3;
+  }
+
   if (!hasSignal) return null;
   return clamp(Math.round(score), 0, 100);
 }
@@ -165,13 +184,21 @@ export function computeOpportunityMetrics(
     vsCpPct: summary?.neighborhood.vsCpPct ?? null,
     scrapedAgeDays: age,
     rentConfidence: summary?.roi.rentConfidence ?? listing.rentConfidence ?? null,
+    priceDropPct: summary?.priceDrop?.pct ?? null,
+    yearBuilt: listing.yearBuilt ?? null,
   });
+
+  const yearBuilt = listing.yearBuilt ?? null;
+  const renovationPotential =
+    yearBuilt != null && yearBuilt > 1850 && yearBuilt <= 1980 ? true : null;
 
   return {
     sellerKind: classifySellerKind(listing),
     ...val,
     opportunityScore,
     scrapedAgeDays: age,
+    renovationPotential,
+    priceDropPct: summary?.priceDrop?.pct ?? null,
   };
 }
 
