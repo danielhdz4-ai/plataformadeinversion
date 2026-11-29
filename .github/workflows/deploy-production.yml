@@ -23,9 +23,8 @@ jobs:
         with:
           ref: main
 
+      # Sin `version`: pnpm/action-setup toma la versión de package.json#packageManager.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - uses: actions/setup-node@v4
         with:
