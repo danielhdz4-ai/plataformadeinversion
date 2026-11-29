@@ -1,6 +1,8 @@
 name: Sync Stripe env to Vercel
 
 on:
+  repository_dispatch:
+    types: [sync-stripe-vercel]
   workflow_dispatch:
     inputs:
       stripe_publishable_key:
