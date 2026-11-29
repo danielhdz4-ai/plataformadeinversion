@@ -243,8 +243,7 @@ export async function GET(req: NextRequest) {
     refreshStarted,
     scrape: scrapeMeta,
     total: rows.length,
-    /** Anuncios que realmente hay en la zona (no los de esta página). */
-    totalInZone: merged.size,
+    totalInZone: rows.length,
     maxAgeDays,
     radiusM: usedRadius,
     stockTarget: ZONE_STOCK_TARGET,

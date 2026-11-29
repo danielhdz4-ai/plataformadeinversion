@@ -50,12 +50,12 @@ function SelectPill({
   children: ReactNode;
 }) {
   return (
-    <label className="flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] text-ink-muted shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-      <span className="hidden font-medium text-ink-muted sm:inline">{label}</span>
+    <label className="flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-200/90 bg-white px-3 py-1.5 text-[11px] text-neutral-700 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      <span className="hidden font-medium text-neutral-500 sm:inline">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="max-w-[7rem] cursor-pointer border-0 bg-transparent p-0 text-[11px] font-semibold text-ink outline-none focus:ring-0"
+        className="max-w-[7rem] cursor-pointer border-0 bg-transparent p-0 text-[11px] font-semibold text-neutral-900 outline-none focus:ring-0"
       >
         {children}
       </select>
@@ -109,7 +109,7 @@ export function OpportunityFeedToolbar({
   const sellerVal = filters.sellerKinds?.length === 1 ? filters.sellerKinds[0] : "any";
 
   return (
-    <div className="shrink-0 border-b border-line/80 bg-surface/95 backdrop-blur-md">
+    <div className="shrink-0 border-b border-neutral-200/80 bg-white/95 backdrop-blur-md">
       <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 lg:px-8">
         <div className="min-w-[200px] flex-1 basis-[240px]">
           <SpainLocationSearch
@@ -117,7 +117,7 @@ export function OpportunityFeedToolbar({
             onChange={onLocationQueryChange}
             onPick={onLocationPick}
             placeholder="Provincia, comarca, municipio, CP…"
-            inputClassName="w-full rounded-full border border-line bg-raised/80 px-4 py-2 text-sm shadow-inner outline-none focus:border-line focus:bg-surface focus:ring-2 focus:ring-lime/10"
+            inputClassName="w-full rounded-full border border-neutral-200/90 bg-neutral-50/80 px-4 py-2 text-sm shadow-inner outline-none focus:border-neutral-300 focus:bg-white focus:ring-2 focus:ring-neutral-900/5"
           />
         </div>
 
@@ -224,17 +224,17 @@ export function OpportunityFeedToolbar({
           onClick={() => onAdvancedOpenChange(!advancedOpen)}
           className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ${
             advancedOpen
-              ? "border-lime bg-lime-bright text-lime-ink"
-              : "border-line bg-surface text-ink-muted hover:bg-raised"
+              ? "border-neutral-900 bg-neutral-900 text-white"
+              : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
           }`}
         >
           Más filtros
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2 lg:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 px-4 py-2 lg:px-6">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-line bg-raised p-0.5 text-[11px]">
+          <div className="flex rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 text-[11px]">
             {(
               [
                 ["grid", "Grid"],
@@ -247,7 +247,7 @@ export function OpportunityFeedToolbar({
                 type="button"
                 onClick={() => onViewModeChange(mode)}
                 className={`rounded-md px-3 py-1 font-semibold transition ${
-                  viewMode === mode ? "bg-surface text-ink shadow-sm" : "text-ink-muted"
+                  viewMode === mode ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-500"
                 }`}
               >
                 {label}
@@ -255,12 +255,12 @@ export function OpportunityFeedToolbar({
             ))}
           </div>
 
-          <label className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+          <label className="flex items-center gap-1.5 text-[11px] text-neutral-600">
             Orden
             <select
               value={sort}
               onChange={(e) => onSortChange(e.target.value as ListingSort)}
-              className="rounded-md border border-line bg-surface px-2 py-1 text-[11px] font-semibold text-ink"
+              className="rounded-md border border-neutral-200 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-900"
             >
               <option value="score_desc">Mayor score</option>
               <option value="discount_desc">Mayor descuento</option>
@@ -277,25 +277,25 @@ export function OpportunityFeedToolbar({
             <button
               type="button"
               onClick={onClearCp}
-              className="rounded-full bg-lime-bright px-2.5 py-1 font-medium text-lime-ink"
+              className="rounded-full bg-neutral-900 px-2.5 py-1 font-medium text-white"
             >
               CP {activeCp} ×
             </button>
           )}
-          <span className="font-semibold tabular-nums text-ink">
+          <span className="font-semibold tabular-nums text-neutral-900">
             {loading ? "…" : matchedCount.toLocaleString("es-ES")}
             {!loading && catalogTotal > matchedCount && (
-              <span className="font-normal text-ink-muted"> / {catalogTotal}</span>
+              <span className="font-normal text-neutral-500"> / {catalogTotal}</span>
             )}{" "}
             oportunidades
           </span>
           {zoneCpNote && (
-            <span className="rounded-full bg-raised px-2.5 py-1 text-[10px] font-medium text-ink-muted">
+            <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-medium text-neutral-700">
               {zoneCpNote}
             </span>
           )}
           {zoneImporting && (
-            <span className="rounded-full bg-amber/15 px-2.5 py-1 text-[10px] font-medium text-amber">
+            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-medium text-amber-950">
               Importando portales en la zona…
             </span>
           )}
@@ -303,18 +303,18 @@ export function OpportunityFeedToolbar({
             <button
               type="button"
               onClick={onRefreshZone}
-              className="rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-semibold text-ink hover:bg-raised"
+              className="rounded-full border border-neutral-300 bg-white px-2.5 py-1 text-[10px] font-semibold text-neutral-800 hover:bg-neutral-50"
             >
               Scrape profundo
             </button>
           )}
-          <button type="button" onClick={onReset} className="text-ink-muted underline hover:text-ink">
+          <button type="button" onClick={onReset} className="text-neutral-500 underline hover:text-neutral-800">
             Limpiar filtros
           </button>
           {activeCp && (
             <Link
               href={explorarHrefFromFilters(filters, { cp: activeCp })}
-              className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:bg-raised"
+              className="rounded-full border border-neutral-200 bg-white px-3 py-1 font-medium text-neutral-800 hover:bg-neutral-50"
             >
               Mapa explorar
             </Link>
@@ -331,14 +331,14 @@ export function OpportunityFeedToolbar({
                 setWatchSaved(true);
                 window.setTimeout(() => setWatchSaved(false), 2500);
               }}
-              className="rounded-full border border-line bg-raised px-3 py-1 font-medium text-ink hover:bg-lime/20"
+              className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1 font-medium text-violet-950 hover:bg-violet-100"
             >
               {watchSaved ? "Zona guardada" : "Guardar zona"}
             </button>
           )}
           <Link
             href={scanNuevoHrefFromFilters(filters, { cp: activeCp, notifyEmail: true })}
-            className="rounded-full border border-lime/40 bg-lime/10 px-3 py-1 font-medium text-ink hover:bg-lime/20"
+            className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 font-medium text-orange-950 hover:bg-orange-100"
           >
             Crear alerta
           </Link>
@@ -346,7 +346,7 @@ export function OpportunityFeedToolbar({
       </div>
 
       {advancedOpen && (
-        <div className="border-t border-line bg-raised/80 px-4 py-3 lg:px-6">
+        <div className="border-t border-neutral-100 bg-neutral-50/80 px-4 py-3 lg:px-6">
           <AdvancedFiltersRow filters={filters} onChange={onChange} />
         </div>
       )}
@@ -367,7 +367,7 @@ function AdvancedFiltersRow({
   return (
     <div className="flex flex-wrap items-end gap-4 text-[11px]">
       <div>
-        <p className="mb-1 font-medium text-ink-muted">Habitaciones</p>
+        <p className="mb-1 font-medium text-neutral-600">Habitaciones</p>
         <div className="flex flex-wrap gap-1">
           {(
             [
@@ -394,7 +394,7 @@ function AdvancedFiltersRow({
                   onChange({ ...filters, allowedBedrooms: [...set].sort((a, b) => a - b) });
                 }}
                 className={`rounded-full border px-2 py-0.5 ${
-                  on ? "border-lime bg-lime-bright text-lime-ink" : "border-line bg-surface"
+                  on ? "border-neutral-800 bg-neutral-800 text-white" : "border-neutral-200 bg-white"
                 }`}
               >
                 {label}
@@ -404,29 +404,29 @@ function AdvancedFiltersRow({
         </div>
       </div>
 
-      <label className="text-ink-muted">
+      <label className="text-neutral-600">
         m² mín.
         <input
           type="number"
-          className="mt-0.5 block w-20 rounded border border-line px-2 py-1"
+          className="mt-0.5 block w-20 rounded border border-neutral-200 px-2 py-1"
           value={filters.sqmMin ?? 0}
           onChange={(e) => onChange({ ...filters, sqmMin: Number(e.target.value) || 0 })}
         />
       </label>
-      <label className="text-ink-muted">
+      <label className="text-neutral-600">
         m² máx.
         <input
           type="number"
-          className="mt-0.5 block w-20 rounded border border-line px-2 py-1"
+          className="mt-0.5 block w-20 rounded border border-neutral-200 px-2 py-1"
           value={filters.sqmMax ?? 500}
           onChange={(e) => onChange({ ...filters, sqmMax: Number(e.target.value) || 500 })}
         />
       </label>
-      <label className="text-ink-muted">
+      <label className="text-neutral-600">
         Precio mín. €
         <input
           type="number"
-          className="mt-0.5 block w-28 rounded border border-line px-2 py-1"
+          className="mt-0.5 block w-28 rounded border border-neutral-200 px-2 py-1"
           value={filters.priceMin ?? 0}
           onChange={(e) => onChange({ ...filters, priceMin: Number(e.target.value) || 0 })}
         />
@@ -435,7 +435,7 @@ function AdvancedFiltersRow({
       <div className="flex flex-wrap gap-1">
         <button
           type="button"
-          className="rounded-full border border-lime/40 bg-lime/10 px-2.5 py-1 font-medium text-ink"
+          className="rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 font-medium text-orange-900"
           onClick={() =>
             onChange({ ...filters, minDiscountPct: 12, minOpportunityScore: 58, maxScrapedAgeDays: 30 })
           }
@@ -444,14 +444,14 @@ function AdvancedFiltersRow({
         </button>
         <button
           type="button"
-          className="rounded-full border border-line bg-surface px-2.5 py-1"
+          className="rounded-full border border-neutral-200 bg-white px-2.5 py-1"
           onClick={() => onChange({ ...filters, minRoiGross: 8, onlyWithRoi: true })}
         >
           ROI ≥ 8 %
         </button>
         <button
           type="button"
-          className="rounded-full border border-line bg-surface px-2.5 py-1"
+          className="rounded-full border border-neutral-200 bg-white px-2.5 py-1"
           onClick={() => onChange({ ...filters, priceMax: 200_000, priceMin: 0 })}
         >
           ≤ 200 k€

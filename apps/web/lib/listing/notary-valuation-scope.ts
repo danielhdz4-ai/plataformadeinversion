@@ -9,12 +9,6 @@ export function notaryRowForListingValuation(
   if (!pc || pc === NOTARY_NATIONAL_POSTAL) return null;
   const row = byPostal.get(pc);
   if (!row || row.postal_code === NOTARY_NATIONAL_POSTAL) return null;
-  /**
-   * Solo vale como fuente de valoración el dato NOTARIAL REAL (no estimado).
-   * Los registros `es_estimado = true` se derivaron de este inventario: usarlos
-   * para valorar es circular y producía sobrevaloraciones (o «tapones» falsos).
-   */
-  if (row.es_estimado === true) return null;
   return row;
 }
 

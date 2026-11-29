@@ -1,5 +1,4 @@
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
-import { hasSanePricePerSqm } from "@/lib/listing/listing-data-quality";
 import { listingMatchesOpportunityFilters } from "@/lib/listing/filter-opportunity";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { filterListings } from "@/lib/scan/apply-scan-filters";
@@ -34,7 +33,7 @@ export function applyListingViewPipeline<T extends ViewListingRow>(
       source_portal: r.source_portal ?? r.source,
     })),
     filters
-  ).filter((row) => hasSanePricePerSqm(row));
+  );
 
   const withOpp = base.filter((row) => {
     const summary = summaries[row.id];
@@ -44,21 +43,12 @@ export function applyListingViewPipeline<T extends ViewListingRow>(
         {
           price: row.price,
           sqm: row.sqm,
-          /**
-           * Solo se pasa ROI si la renta tiene respaldo real: el ROI calculado sin
-           * superficie (provincial o inventado) no debe puntuar en el ranking.
-           */
-          roi:
-            summary?.roi.rentBasis === "comparables" || summary?.roi.rentBasis === "cp"
-              ? (summary?.roi.grossRoiPct ?? null)
-              : summary
-                ? null
-                : row.roi,
+          roi: row.roi,
           sourcePortal: row.source_portal ?? row.source,
           title: row.title,
           sourceUrl: row.sourceUrl,
           scrapedAt: row.scrapedAt,
-          rentConfidence: summary?.roi.rentConfidence ?? row.rentConfidence,
+          rentConfidence: row.rentConfidence,
         },
         summary
       );

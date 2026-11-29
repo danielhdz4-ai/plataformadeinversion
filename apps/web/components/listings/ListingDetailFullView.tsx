@@ -15,7 +15,6 @@ import { NotariadoPortalPanel } from "@/components/notariado/NotariadoPortalPane
 import { PriceValuationSlider } from "@/components/listings/PriceValuationSlider";
 import { SaveListingButton } from "@/components/listings/SaveListingButton";
 import { cleanListingTitle } from "@/lib/listing/display-title";
-import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { portalBadge } from "@/lib/portals";
 import Link from "next/link";
@@ -48,9 +47,10 @@ type Tab = "resumen" | "inversion" | "mercado" | "catastro";
 
 function proxiedThumb(url: string | null | undefined) {
   if (!url) return null;
-  if (url.startsWith("/")) return url;
-  // Todos los CDN de portales bloquean hotlinking: pasamos por el proxy propio.
-  return `/api/image-proxy?u=${encodeURIComponent(url)}`;
+  if (url.includes("pisos.com") || url.includes("kelify.com")) {
+    return `/api/image-proxy?u=${encodeURIComponent(url)}`;
+  }
+  return url;
 }
 
 export function ListingDetailFullView({
@@ -76,16 +76,7 @@ export function ListingDetailFullView({
   const portal = portalBadge(listing.source_portal);
   const imgSrc = proxiedThumb(listing.thumbnail_url);
   const price = Number(listing.price);
-  /**
-   * ROI de la ficha: solo si la renta sale de comparables con m² o de la referencia
-   * del propio CP. Con la media provincial no es una rentabilidad, es una suposición.
-   */
-  const roi = grossRoiForDisplay(
-    summary?.roi.grossRoiPct ?? listing.investment?.roi_gross ?? null,
-    summary?.roi.rentConfidence ?? listing.investment?.rent_confidence ?? null,
-    summary?.roi.comparablesCount ?? null,
-    summary?.roi.rentBasis ?? null
-  );
+  const roi = summary?.roi.grossRoiPct ?? listing.investment?.roi_gross ?? null;
   const listingM2 = summary?.pricePerSqm ?? (listing.sqm > 0 ? price / listing.sqm : null);
 
   const specs = [
@@ -106,31 +97,25 @@ export function ListingDetailFullView({
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-void lg:flex-row">
-      <div className="relative flex min-h-[34vh] shrink-0 flex-col overflow-hidden bg-deep lg:min-h-0 lg:w-[min(42vw,720px)] lg:border-r lg:border-line">
-        <div className="absolute inset-0 bg-gradient-to-br from-raised via-deep to-void">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-neutral-100 lg:flex-row">
+      <div className="relative flex min-h-[38vh] shrink-0 flex-col lg:min-h-0 lg:w-[min(44vw,560px)] lg:border-r lg:border-neutral-200">
+        <div className="absolute inset-0 bg-neutral-900">
           {imgSrc ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={imgSrc}
-              alt={cleanListingTitle(listing.title, listing.property_kind ?? null)}
-              referrerPolicy="no-referrer"
-              fetchPriority="high"
-              className="h-full w-full object-cover"
-            />
+            <img src={imgSrc} alt="" className="h-full w-full object-cover opacity-95" />
           ) : (
-            <div className="flex h-full items-center justify-center text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted">
-              Sin foto · {portal.name}
+            <div className="flex h-full items-center justify-center bg-gradient-to-br from-neutral-800 to-neutral-950 text-neutral-500">
+              Sin imagen
             </div>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/10" />
+          <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/40 to-transparent" />
         </div>
 
         <div className="relative z-10 flex flex-1 flex-col justify-between p-4 sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <Link
               href={backHref}
-              className="rounded-full bg-void/70 px-3 py-1.5 text-xs font-semibold text-ink ring-1 ring-white/10 backdrop-blur transition hover:bg-void/85 hover:text-lime"
+              className="rounded-lg bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur hover:bg-black/55"
             >
               ← {backLabel}
             </Link>
@@ -145,14 +130,14 @@ export function ListingDetailFullView({
                   <OpportunityScoreBadge score={summary.opportunity.opportunityScore} />
                 </>
               )}
-              <span className="rounded-full bg-void/70 px-2.5 py-1 text-[10px] font-bold uppercase text-ink ring-1 ring-white/10 backdrop-blur">
+              <span className="rounded-full bg-void/60 px-2.5 py-1 text-[10px] font-bold uppercase text-ink backdrop-blur">
                 {portal.name}
               </span>
             </div>
-            <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow sm:text-3xl">
+            <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-ink sm:text-3xl">
               {cleanListingTitle(listing.title, listing.property_kind ?? null)}
             </h1>
-            <p className="text-sm text-white/80">
+            <p className="text-sm text-ink-muted">
               {listing.city} · CP {listing.postal_code}
               {specs ? ` · ${specs}` : ""}
             </p>
@@ -192,7 +177,7 @@ export function ListingDetailFullView({
                 href={listing.source_url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-xl bg-lime-bright px-4 py-2.5 text-sm font-bold text-lime-ink transition hover:brightness-105"
+                className="rounded-xl bg-lime px-4 py-2.5 text-sm font-bold text-lime-ink transition hover:brightness-105"
               >
                 Ver en {portal.name}
               </a>
@@ -206,22 +191,22 @@ export function ListingDetailFullView({
         </div>
 
         <div className="shrink-0 border-b border-line bg-deep px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap gap-2">
+          <nav className="-mb-px flex gap-1 overflow-x-auto py-2">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition ${
                   tab === t.id
-                    ? "bg-lime-bright text-lime-ink"
-                    : "border border-line bg-surface text-ink-muted hover:border-lime/40 hover:text-ink"
+                    ? "bg-lime text-lime-ink"
+                    : "text-ink-muted hover:bg-raised hover:text-ink"
                 }`}
               >
                 {t.label}
               </button>
             ))}
-          </div>
+          </nav>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
@@ -278,7 +263,7 @@ export function ListingDetailFullView({
               ) : null}
               <Link
                 href={calcHref}
-                className="inline-flex rounded-full bg-lime-bright px-5 py-3 text-sm font-bold text-lime-ink"
+                className="inline-flex rounded-full bg-lime px-5 py-3 text-sm font-bold text-lime-ink"
               >
                 Calculadora completa →
               </Link>
@@ -337,20 +322,9 @@ export function ListingDetailFullView({
                   {listing.enrichment.year_built != null && (
                     <MetricRow label="Año de construcción" value={String(listing.enrichment.year_built)} />
                   )}
-                  {listing.enrichment.catastral_surface != null && listing.sqm != null && (
-                    <MetricRow
-                      label="Diferencia superficie"
-                      value={`${Math.round(
-                        (Number(listing.sqm) - Number(listing.enrichment.catastral_surface)) /
-                          Math.max(1, Number(listing.enrichment.catastral_surface)) *
-                          1000
-                      ) / 10} %`}
-                      hint="Catastral (construida) frente a anuncio (útil)"
-                    />
-                  )}
-                  <p className="mt-2 text-[10px] leading-snug text-ink-muted">
-                    Datos del Catastro (OVC). La superficie catastral es construida, con muros y zonas
-                    comunes; la del anuncio suele ser útil, por lo que puede ser algo menor.
+                  <p className="mt-2 text-[11px] leading-snug text-ink-muted">
+                    Datos oficiales del Catastro (OVC). La superficie catastral es construida; la del
+                    anuncio suele ser útil, por lo que puede ser algo menor.
                   </p>
                   <a
                     className="mt-2 inline-block text-xs font-semibold text-lime hover:underline"

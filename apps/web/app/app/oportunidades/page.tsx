@@ -6,7 +6,6 @@ import {
 } from "@/components/listings/ListingDetailSidePanel";
 import type { ListingSort } from "@/components/filters/ListingFiltersPanel";
 import { OpportunityFeedSkeleton } from "@/components/oportunidades/OpportunityFeedSkeleton";
-import { LiveFeedLoader } from "@/components/oportunidades/LiveFeedLoader";
 import { OpportunityFeedToolbar } from "@/components/oportunidades/OpportunityFeedToolbar";
 import { OpportunityQuickChips } from "@/components/oportunidades/OpportunityQuickChips";
 import { RadarOpportunityCard } from "@/components/oportunidades/RadarOpportunityCard";
@@ -157,34 +156,16 @@ function OportunidadesPageContent() {
     const listing = searchParams.get("listing");
     if (listing) fp.set("listing", listing);
     router.replace(`/app/oportunidades?${fp.toString()}`, { scroll: false });
-  }, [filters, sort, viewMode, activeCp, router]);
-
-  /** Deep link: el CP de la URL debe estar también en la sincronización (si no, se borraba). */
-  useEffect(() => {
-    if (!activeCp) return;
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("cp") === activeCp) return;
-    url.searchParams.set("cp", activeCp);
-    router.replace(`${url.pathname}?${url.searchParams.toString()}`, { scroll: false });
-  }, [activeCp, router]);
-
-  const filtersRef = useRef<ScanRunFilters>(filters);
-  useEffect(() => {
-    filtersRef.current = filters;
-  }, [filters]);
+  }, [filters, sort, viewMode, activeCp, router, searchParams]);
 
   const loadFeed = useCallback(async (cp?: string | null) => {
     setLoading(true);
     setLoadError(null);
     setZoneImporting(false);
     setTotalInZone(null);
-    // Los filtros de precio/habitaciones/m²/portal se piden al servidor: si se recortara
-    // primero a 200 y se filtrara después, un filtro legítimo podía devolver 0 resultados.
-    const fp = filtersToUrlSearchParams(filtersRef.current);
-    if (cp) fp.set("cp", cp);
-    fp.set("limit", "200");
     try {
-      const res = await fetch(`/api/opportunities?${fp.toString()}`, { cache: "no-store" });
+      const q = cp ? `?cp=${cp}&limit=200` : "?limit=200";
+      const res = await fetch(`/api/opportunities${q}`);
       const body = (await res.json()) as {
         items?: OppRow[];
         totalQualified?: number;
@@ -308,28 +289,13 @@ function OportunidadesPageContent() {
   useEffect(() => {
     if (zone) void loadZoneFeed(zone, { live: true, waitScrape: false });
     else if (activeCp) void loadFeed(activeCp);
-    else void loadFeed(null);
+    else {
+      setLoading(false);
+      setItems([]);
+      setFeedSource(null);
+      setTotalQualified(0);
+    }
   }, [zone, activeCp, loadFeed, loadZoneFeed, filters.maxScrapedAgeDays]);
-
-  // Refresco del feed nacional al cambiar filtros que se resuelven en servidor.
-  useEffect(() => {
-    if (!filtersUrlReady.current || zone || activeCp) return;
-    const t = window.setTimeout(() => void loadFeed(null), 320);
-    return () => window.clearTimeout(t);
-  }, [
-    activeCp,
-    zone,
-    loadFeed,
-    filters.priceMin,
-    filters.priceMax,
-    filters.allowedBedrooms,
-    filters.bedroomsMinPlus,
-    filters.sqmMin,
-    filters.sqmMax,
-    filters.sourcePortals,
-    filters.allowedBathrooms,
-    filters.bathroomsMinPlus,
-  ]);
 
   useEffect(() => {
     if (zone || !activeCp) return;
@@ -492,11 +458,11 @@ function OportunidadesPageContent() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <AppPageHeader
         title="Oportunidades"
-        description="Las mejores oportunidades del catálogo nacional, ordenadas por score del radar. Filtra por CP o barrio para afinar."
+        description="Busca un código postal o barrio en España; importamos anuncios en vivo para esa zona."
         meta={
           !loading ? (
             <>
-              <span className="font-semibold tabular-nums text-ink">
+              <span className="font-semibold tabular-nums text-neutral-900">
                 {totalQualified.toLocaleString("es-ES")}
               </span>{" "}
               en catálogo
@@ -553,27 +519,17 @@ function OportunidadesPageContent() {
 
       <AppPageBody wide>
           {loadError && (
-            <p className="mb-4 rounded-xl border border-clay/40 bg-clay/10 px-4 py-3 text-sm text-clay">
+            <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
               {loadError}
             </p>
           )}
 
-          {loading && (
-            <div className="space-y-6">
-              <LiveFeedLoader label={zone?.label ?? (activeCp ? `CP ${activeCp}` : null)} />
-              <OpportunityFeedSkeleton count={10} />
-            </div>
-          )}
+          {loading && <OpportunityFeedSkeleton count={20} />}
 
           {!loading && filtered.length === 0 && !loadError && !zone && !activeCp && (
             <AppEmptyState
-              title="Aún no hay oportunidades que superen el radar"
-              description="El radar revisa todo el inventario nacional cada pocos minutos. Mientras tanto, abre Explorar para ver el catálogo completo por CP o barrio."
-              action={
-                <AppPillButton href="/app/explorar" variant="accent">
-                  Abrir Explorar
-                </AppPillButton>
-              }
+              title="Empieza por una zona"
+              description="Escribe un CP de 5 dígitos (ej. 04638, 33201). El sistema importa portales para esa zona y te muestra solo inventario reciente."
             />
           )}
 
@@ -596,7 +552,7 @@ function OportunidadesPageContent() {
           )}
 
           {!loading && viewMode === "map" && filtered.length > 0 && (
-            <div className="relative mb-6 h-[min(72vh,680px)] overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+            <div className="relative mb-6 h-[min(72vh,680px)] overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
               <RoiScanMap
                 pins={roiPins}
                 selectedId={selected}
@@ -619,9 +575,9 @@ function OportunidadesPageContent() {
             >
               {filtered.map((row) =>
                 viewMode === "grid" ? (
-                  <RadarOpportunityCard key={row.id} {...cardProps(row)} galleryIds={filtered.map((r) => r.id)} />
+                  <RadarOpportunityCard key={row.id} {...cardProps(row)} />
                 ) : (
-                  <RadarOpportunityListRow key={row.id} {...cardProps(row)} galleryIds={filtered.map((r) => r.id)} />
+                  <RadarOpportunityListRow key={row.id} {...cardProps(row)} />
                 )
               )}
             </div>
@@ -667,8 +623,8 @@ export default function OportunidadesPage() {
     <Suspense
       fallback={
         <AppPage>
-          <div className="border-b border-line bg-surface px-8 py-6">
-            <div className="h-8 w-48 animate-pulse rounded bg-raised" />
+          <div className="border-b border-neutral-200 bg-white px-8 py-6">
+            <div className="h-8 w-48 animate-pulse rounded bg-neutral-100" />
           </div>
           <div className="flex-1 p-8">
             <OpportunityFeedSkeleton />

@@ -22,9 +22,6 @@ export function qualifiesAsOpportunity(
 
   /** Entrada accesible con rentabilidad razonable (aunque la valoración notarial sea débil). */
   if (p != null && p <= 60_000 && roi != null && roi >= 5.5) return true;
-  /** Chollo de entrada: piso habitable barato aunque no tenga alquiler estimado. */
-  if (p != null && p >= 15_000 && p <= 55_000 && (score == null || score >= 22)) return true;
-  if (p != null && p <= 85_000 && score != null && score >= 40) return true;
   if (p != null && p <= 80_000 && roi != null && roi >= 6.5) {
     if (disc != null && disc >= 4) return true;
     if (score != null && score >= 50) return true;

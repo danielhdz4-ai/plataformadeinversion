@@ -24,7 +24,7 @@ export type ListingSummary = {
   listingId: string;
   postalCode: string | null;
   pricePerSqm: number | null;
-  /** Superficie fiable: anuncio, o catastral si el anuncio no la trae. */
+  /** Superficie usada en los cálculos (anuncio o catastral). */
   sqm?: number | null;
   sqmSource?: "listing" | "catastro" | null;
   roi: {
@@ -36,12 +36,6 @@ export type ListingSummary = {
     grossRoiPct: number | null;
     rentConfidence: string | null;
     comparablesCount: number;
-    /** €/m²/mes real de la renta (comparables con m² o referencia del CP/provincia). */
-    rentPerM2?: number | null;
-    /** Fuente del alquiler: comparables con m², referencia del CP o provincial. */
-    rentBasis?: "comparables" | "cp" | "province" | "none";
-    /** Horquilla realista del alquiler para este tamaño. */
-    rentRangeMonthly?: { low: number; high: number } | null;
   };
   comparables: RentComparable[];
   roomRent?: RoomRentSummary | null;
@@ -57,8 +51,6 @@ export type ListingSummary = {
   neighborhood: {
     listingPriceM2: number | null;
     cpAvgPriceM2: number | null;
-    /** Mediana €/m² de los anuncios del CP (más robusta que la media). */
-    listingPriceM2Median?: number | null;
     vsCpPct: number | null;
   };
   officialMarket: { source: string; period: string; metrics: Record<string, unknown> }[];

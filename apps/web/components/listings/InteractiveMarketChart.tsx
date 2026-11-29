@@ -179,7 +179,7 @@ export function InteractiveMarketChart({
             }}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               series === t.id
-                ? "bg-lime-bright text-lime-ink"
+                ? "bg-lime text-lime-ink"
                 : "text-ink-muted hover:bg-raised hover:text-ink disabled:opacity-30"
             }`}
           >
@@ -276,7 +276,7 @@ export function InteractiveMarketChart({
               }}
             >
               <p className="font-semibold text-ink">{hoverPoint.px.x}</p>
-              <p className="text-base font-bold tabular-nums text-ink">
+              <p className="text-base font-bold tabular-nums text-white">
                 {fmtEuro(hoverPoint.px.y, series === "rent" ? 1 : 0)}
                 {unit}
               </p>

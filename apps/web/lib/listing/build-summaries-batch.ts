@@ -1,13 +1,8 @@
 import { buildListingSummary } from "@/lib/listing/build-summary";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { notaryRowForListingValuation } from "@/lib/listing/notary-valuation-scope";
-import {
-  loadItpByCcaa,
-  loadListingM2MedianByPostal,
-  loadNotaryByPostal,
-  loadOfficialMarketByPostal,
-  loadRentM2ByPostal,
-} from "@/lib/listing/zone-stats-cache";
+import { fetchOfficialMarketForPostals } from "@/lib/listing/official-market-query";
+import { fetchItpPctForCcaa } from "@/lib/listing/tax-itp";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -36,38 +31,39 @@ export async function buildSummariesBatch(
   rows: ListingRowForSummary[]
 ): Promise<Record<string, ListingSummary>> {
   const postals = [...new Set(rows.map((l) => l.postal_code).filter(Boolean))] as string[];
+  const notaryByPostal = new Map<string, Record<string, unknown>>();
 
-  // Todo lo de referencia (notaría, mercado oficial, ITP) en paralelo y cacheado en memoria.
-  const [notaryRows, officialByPostal, itpByCcaa, medianByPostal] = await Promise.all([
-    loadNotaryByPostal(supabase, postals),
-    loadOfficialMarketByPostal(supabase, rows.map((l) => l.postal_code)),
-    loadItpByCcaa(supabase, rows.map((l) => l.ccaa)),
-    loadListingM2MedianByPostal(supabase, postals),
-  ]);
-
-  /**
-   * €/m²/mes de alquiler del CP: misma RPC para todas las filas del lote (una vez por
-   * CP). Si la migración no está aplicada, el fallback provincial actúa en el resumen.
-   */
-  const rentM2ByPostal = new Map<string, number>();
-  await Promise.all(
-    postals.map(async (pc) => {
-      const v = await loadRentM2ByPostal(supabase, pc, 80);
-      if (v != null) rentM2ByPostal.set(pc, v);
-    })
-  );
-
-  const notaryByPostal = new Map(notaryRows);
+  if (postals.length > 0) {
+    const { data: notaryRows } = await supabase
+      .from("notary_stats")
+      .select("*")
+      .in("postal_code", postals);
+    for (const n of notaryRows ?? []) {
+      const pc = n.postal_code as string;
+      if (!notaryByPostal.has(pc)) notaryByPostal.set(pc, n);
+    }
+  }
 
   function notaryForListing(postal: string | null | undefined) {
     return notaryRowForListingValuation(postal, notaryByPostal);
   }
 
+  const officialByPostal = await fetchOfficialMarketForPostals(
+    supabase,
+    rows.map((l) => l.postal_code)
+  );
+
   const summaries: Record<string, ListingSummary> = {};
+  const ccaaItp = new Map<string, number>();
 
   for (const row of rows) {
     const inv = row.listing_investment;
-    const itpPct = (row.ccaa ? itpByCcaa.get(row.ccaa.trim()) : undefined) ?? 10;
+    const ccaa = row.ccaa;
+    let itpPct = ccaaItp.get(ccaa ?? "");
+    if (itpPct == null) {
+      itpPct = await fetchItpPctForCcaa(supabase, ccaa);
+      if (ccaa) ccaaItp.set(ccaa, itpPct);
+    }
 
     summaries[row.id] = buildListingSummary(
       {
@@ -93,9 +89,7 @@ export async function buildSummariesBatch(
       notaryForListing(row.postal_code),
       row.postal_code ? officialByPostal.get(row.postal_code) ?? [] : [],
       itpPct,
-      null,
-      row.postal_code ? (medianByPostal.get(row.postal_code) ?? null) : null,
-      row.postal_code ? (rentM2ByPostal.get(row.postal_code) ?? null) : null
+      null
     );
   }
 

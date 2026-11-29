@@ -12,13 +12,13 @@ const pill =
   "inline-flex items-center rounded-full px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.06em] leading-none";
 
 export function OpportunityVerifiedBadge() {
-  return <span className={`${pill} bg-lime-bright text-lime-ink`}>Oportunidad</span>;
+  return <span className={`${pill} bg-lime text-lime-ink`}>Oportunidad</span>;
 }
 
 export function DiscountPctBadge({ pct }: { pct: number | null | undefined }) {
   if (pct == null || pct < 5) return null;
   return (
-    <span className={`${pill} bg-lime-bright text-lime-ink tabular-nums normal-case`}>
+    <span className={`${pill} bg-lime text-lime-ink tabular-nums normal-case`}>
       −{Math.round(pct)} %
     </span>
   );
@@ -118,7 +118,7 @@ export function PriceVsValuationHeadline({
         Pagas <span className="tabular-nums">{fmt(price)} €</span> por {propertyLabel} valorada en{" "}
         <span className="tabular-nums text-lime">{fmt(valuationMid)} €</span>
         {under && discountPct != null && (
-          <span className="ml-1.5 rounded-full bg-lime-bright px-2.5 py-0.5 align-middle text-sm font-bold tabular-nums text-lime-ink">
+          <span className="ml-1.5 rounded-full bg-lime px-2.5 py-0.5 align-middle text-sm font-bold tabular-nums text-lime-ink">
             −{Math.round(discountPct)} %
           </span>
         )}

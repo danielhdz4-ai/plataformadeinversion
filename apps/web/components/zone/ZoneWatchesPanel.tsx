@@ -15,9 +15,9 @@ export function ZoneWatchesPanel() {
   if (watches.length === 0) return null;
 
   return (
-    <section className="mt-6 rounded-2xl border border-line/80 bg-raised/40 p-4">
-      <h2 className="text-sm font-semibold text-ink">Zonas vigiladas (este navegador)</h2>
-      <p className="mt-1 text-xs text-ink/80">
+    <section className="mt-6 rounded-2xl border border-violet-200/80 bg-violet-50/40 p-4">
+      <h2 className="text-sm font-semibold text-violet-950">Zonas vigiladas (este navegador)</h2>
+      <p className="mt-1 text-xs text-violet-900/80">
         Atajos a Oportunidades y Explorar con los filtros que guardaste.
       </p>
       <ul className="mt-3 flex flex-col gap-2">
@@ -29,24 +29,24 @@ export function ZoneWatchesPanel() {
           return (
             <li
               key={w.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-100 bg-surface px-3 py-2 text-xs"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-100 bg-white px-3 py-2 text-xs"
             >
               <div>
-                <span className="font-semibold text-ink">CP {w.postalCode}</span>
+                <span className="font-semibold text-neutral-900">CP {w.postalCode}</span>
                 {w.label && (
-                  <span className="ml-2 text-ink-muted">{w.label.replace(/\b\d{5}\b/, "").trim()}</span>
+                  <span className="ml-2 text-neutral-500">{w.label.replace(/\b\d{5}\b/, "").trim()}</span>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link href={opp} className="font-medium text-orange-800 underline">
                   Oportunidades
                 </Link>
-                <Link href={exp} className="font-medium text-ink-muted underline">
+                <Link href={exp} className="font-medium text-neutral-700 underline">
                   Mapa
                 </Link>
                 <button
                   type="button"
-                  className="text-ink-muted hover:text-red-600"
+                  className="text-neutral-400 hover:text-red-600"
                   onClick={() => {
                     removeZoneWatch(w.id);
                     setWatches(listZoneWatches());

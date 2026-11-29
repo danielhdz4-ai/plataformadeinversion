@@ -1,26 +1,14 @@
-/**
- * ROI mostrable en UI — solo con alquiler respaldado.
- *
- * La renta se coteja con €/m²/mes reales. Un ROI con confianza baja (sin referencia
- * del CP) no se presenta como rentabilidad: es una suposición provincial.
- */
+/** ROI mostrable en UI — oculta el techo heurístico 7,8 % sin comparables de alquiler. */
 export function grossRoiForDisplay(
   roiPct: number | null | undefined,
   rentConfidence: string | null | undefined,
-  comparablesCount: number | null | undefined,
-  rentBasis?: "comparables" | "cp" | "province" | "none" | null
+  comparablesCount: number | null | undefined
 ): number | null {
   if (roiPct == null || !Number.isFinite(roiPct)) return null;
   const conf = String(rentConfidence ?? "").toLowerCase();
   const comps = comparablesCount ?? 0;
-  const basis = rentBasis ?? null;
-  if (basis === "comparables") return conf !== "low" ? roiPct : null;
-  /** Referencia del propio CP: defendible. */
-  if (basis === "cp") return roiPct;
-  /** Solo provincial: sin barrio no hay rentabilidad que proclamar. */
-  if (basis === "province" || basis === "none") return null;
-  /** Sin datos de renta nuevos: comportamiento anterior (comparables sólidos). */
-  if (conf === "high" && comps >= 3) return roiPct;
-  if (conf === "medium" && comps >= 6) return roiPct;
-  return null;
+  if (comps < 2 && (conf === "low" || conf === "")) {
+    if (Math.abs(roiPct - 7.8) < 0.2) return null;
+  }
+  return roiPct;
 }

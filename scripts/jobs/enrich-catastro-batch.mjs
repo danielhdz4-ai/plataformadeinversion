@@ -88,7 +88,14 @@ const useRank = (luso) => {
 };
 
 function pickUnit(units, targetSqm) {
-  const list = (Array.isArray(units) ? units : [units]).filter((u) => u?.debi);
+  // Solo inmuebles residenciales de tamaño de vivienda: descarta naves, suelo,
+  // garajes y locales (que daban superficies de 100.000+ m² en la ficha).
+  const list = (Array.isArray(units) ? units : [units]).filter((u) => {
+    if (!u?.debi) return false;
+    if (useRank(u.debi.luso) > 0) return false;
+    const sfc = u.debi.sfc != null ? Number(u.debi.sfc) : null;
+    return sfc != null && sfc >= 18 && sfc <= 1000;
+  });
   if (!list.length) return null;
   let best = null;
   for (const u of list) {
@@ -117,9 +124,12 @@ async function buildingFromRc(rc14, targetSqm = null) {
     if (result.bico?.bi) {
       const bi = result.bico.bi;
       const d = bi.debi ?? {};
+      const sfc = d.sfc != null ? Number(d.sfc) : null;
+      const isHome =
+        useRank(d.luso) === 0 && sfc != null && sfc >= 18 && sfc <= 1000 && d.ant != null;
       return {
         rc: rc14,
-        surfaceM2: d.sfc != null && Number(d.sfc) > 0 ? Number(d.sfc) : null,
+        surfaceM2: isHome ? sfc : null,
         yearBuilt: Number(d.ant) > 1800 ? Number(d.ant) : null,
         address: bi.ldt ?? null,
         use: d.luso ?? null,

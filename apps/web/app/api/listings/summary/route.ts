@@ -5,7 +5,6 @@ import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import { notaryRowForListingValuation } from "@/lib/listing/notary-valuation-scope";
 import { fetchOfficialMarketForPostals } from "@/lib/listing/official-market-query";
 import { fetchItpPctForCcaa } from "@/lib/listing/tax-itp";
-import { loadListingM2MedianByPostal, loadRentM2ByPostal } from "@/lib/listing/zone-stats-cache";
 import type { RentComparable } from "@/lib/listing/summary-types";
 import { getDbClient } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
@@ -147,18 +146,11 @@ export async function POST(req: NextRequest) {
       row.postal_code ? officialByPostal.get(row.postal_code) ?? [] : [],
       itpPct,
       censusById.get(row.id) ?? null,
-      (await loadListingM2MedianByPostal(supabase, row.postal_code ? [row.postal_code] : [])).get(
-        row.postal_code as string
-      ) ?? null,
-      await loadRentM2ByPostal(
-        supabase,
-        row.postal_code as string | null,
-        resolveListingSqm(row.sqm != null ? Number(row.sqm) : null, row.title as string | null)
-      ),
       (() => {
-        const enr = row.listing_enrichment;
-        const e = Array.isArray(enr) ? enr[0] : enr;
-        return e?.catastral_surface != null ? Number(e.catastral_surface) : null;
+        const enr = (row as { listing_enrichment?: unknown }).listing_enrichment;
+        const e = Array.isArray(enr) ? (enr[0] as { catastral_surface?: number | null }) : (enr as { catastral_surface?: number | null } | null);
+        const s = e?.catastral_surface;
+        return s != null && Number(s) > 0 ? Number(s) : null;
       })()
     );
 

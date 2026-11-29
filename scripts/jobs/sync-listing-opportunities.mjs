@@ -149,10 +149,15 @@ async function main() {
   const notaryMap = await loadNotaryMap();
   console.log("notary CPs loaded", notaryMap.size);
 
-  // No se puede resetear a ciegas: las filas *nuevas* que aún no ha visitado este pase
-  // perderían su marca y el feed de Oportunidades se quedaría vacío hasta el siguiente job.
-  // Cada fila visita recibe `opportunity_computed_at = batchStart`; la limpieza final
-  // desmarca solo las filas con marca cuyo sello no coincida con este pase.
+  const { error: resetErr } = await supabase
+    .from("listings")
+    .update({ is_opportunity: false })
+    .eq("operation", "sale")
+    .eq("status", "active")
+    .eq("is_opportunity", true);
+  if (resetErr) throw resetErr;
+  console.log("reset prior is_opportunity flags");
+
   let offset = 0;
   let processed = 0;
   let qualifiedTotal = 0;

@@ -4,7 +4,6 @@ import type { ListingSummary } from "@/lib/listing/summary-types";
 import { DEFAULT_ITP_PCT } from "@/lib/listing/tax-itp";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
-import { computeSanityRent } from "@/lib/listing/rent-sanity";
 
 export type StoredOpportunityListing = {
   id: string;
@@ -57,18 +56,7 @@ export function opportunityMetricsFromStored(row: StoredOpportunityListing): Opp
 export function summaryFromStoredOpportunity(row: StoredOpportunityListing): ListingSummary {
   const price = Number(row.price);
   const inv = row.listing_investment;
-  /**
-   * Misma regla de renta que la ficha: comparables del CP, €/m²/mes del CP o
-   * referencia provincial. Sin esto, la tarjeta mostraba el `rent_est` antiguo
-   * (calculado sin superficie) mientras la ficha mostraba otro ROI.
-   */
-  const rentSanity = computeSanityRent({
-    sqm: row.sqm ?? null,
-    postalCode: row.postal_code ?? null,
-    comps: [],
-  });
-  const storedRent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-  const rent = rentSanity.rentMonthly ?? storedRent;
+  const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
   const grossRoi = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
   const opportunity = opportunityMetricsFromStored(row);
 
@@ -83,11 +71,8 @@ export function summaryFromStoredOpportunity(row: StoredOpportunityListing): Lis
       purchaseTaxAmount: price * (DEFAULT_ITP_PCT / 100),
       totalCashInvested: price * (1 + DEFAULT_ITP_PCT / 100),
       grossRoiPct: grossRoi,
-      rentConfidence: rentSanity.confidence,
+      rentConfidence: inv?.rent_confidence ?? null,
       comparablesCount: 0,
-      rentPerM2: rentSanity.rentPerM2,
-      rentBasis: rentSanity.basis,
-      rentRangeMonthly: rentSanity.rangeMonthly,
     },
     comparables: [],
     notary: null,

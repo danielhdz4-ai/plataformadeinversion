@@ -32,17 +32,17 @@ export function AppSidebar() {
   return (
     <aside
       className={`app-sidebar relative z-30 flex shrink-0 flex-col border-r border-line bg-deep transition-[width] duration-300 ease-out ${
-        collapsed ? "w-[68px]" : "w-[248px]"
+        collapsed ? "w-[68px]" : "w-[232px]"
       }`}
       aria-label="Navegación principal"
     >
-      <div className={`flex items-center gap-2 px-3 ${collapsed ? "h-[54px] justify-center" : "min-h-[76px] justify-between py-3"}`}>
+      <div className="flex h-[54px] items-center justify-between gap-2 px-3">
         <Link
           href="/app/inicio"
           className="min-w-0 overflow-hidden"
           aria-label="Radar Inversión — inicio"
         >
-          {collapsed ? <BrandMark size={32} /> : <BrandLogo size={38} />}
+          {collapsed ? <BrandMark size={30} /> : <BrandLogo size={28} />}
         </Link>
         {!collapsed && (
           <button
@@ -71,7 +71,7 @@ export function AppSidebar() {
 
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2">
         {!collapsed && (
-          <p className="px-2.5 pb-1 text-[9px] font-bold uppercase tracking-[0.22em] text-ink-muted">
+          <p className="px-2.5 pb-1 text-[9px] font-bold uppercase tracking-[0.22em] text-ink-muted/60">
             Explorar
           </p>
         )}
@@ -90,7 +90,7 @@ export function AppSidebar() {
             >
               <span
                 aria-hidden
-                className={`absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-lime-bright transition-opacity ${
+                className={`absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-lime transition-opacity ${
                   active ? "opacity-100" : "opacity-0"
                 }`}
               />

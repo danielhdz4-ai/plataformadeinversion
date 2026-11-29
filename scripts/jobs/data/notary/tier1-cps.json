@@ -1,35 +1,13 @@
 {
-  "description": "CP notariales Tier 1 + top de inventario (sync-notary-tier1.mjs).",
+  "description": "CP representativos Tier 1 para sync notariado (JSON local o PENOTARIADO_FETCH)",
   "postalCodes": [
     "28001",
-    "28004",
-    "28013",
-    "28033",
     "08001",
-    "08013",
-    "08026",
-    "08940",
-    "08950",
-    "08930",
-    "08840",
-    "08830",
-    "07001",
     "46001",
     "41001",
     "29001",
     "48001",
-    "20001",
-    "39001",
-    "33201",
-    "33001",
-    "14001",
-    "02001",
-    "31001",
-    "47001",
-    "32005",
-    "18001",
     "50001",
-    "30001",
-    "07004"
+    "30001"
   ]
 }

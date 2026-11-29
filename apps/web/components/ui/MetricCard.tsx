@@ -108,7 +108,7 @@ export function MetricCard({
       <div className="flex items-start justify-between gap-2">
         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">{label}</p>
         {isButton && (
-          <span className="text-[11px] text-ink-muted transition group-hover:text-lime">›</span>
+          <span className="text-[11px] text-ink-muted/50 transition group-hover:text-lime">›</span>
         )}
       </div>
       <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5">

@@ -54,7 +54,7 @@ export function PriceValuationSlider({
         />
         <div
           className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-void shadow ${
-            belowMid ? "bg-lime-bright" : "bg-clay"
+            belowMid ? "bg-lime" : "bg-clay"
           }`}
           style={{ left: `${pricePct}%` }}
           title="Precio pedido"

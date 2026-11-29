@@ -133,7 +133,7 @@ export function AppPillButton({
 }) {
   const cls =
     variant === "accent"
-      ? "bg-lime-bright text-lime-ink hover:brightness-105"
+      ? "bg-lime text-lime-ink hover:brightness-105"
       : variant === "solid"
         ? "bg-ink text-void hover:opacity-90"
         : "border border-line bg-surface text-ink hover:border-lime/60 hover:text-lime";

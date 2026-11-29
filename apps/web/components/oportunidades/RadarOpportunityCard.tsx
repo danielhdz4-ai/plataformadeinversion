@@ -10,13 +10,19 @@ import { listingDetailHref } from "@/lib/listing/return-navigation";
 import { listingOrigin, LISTING_ORIGIN_LABEL, LISTING_ORIGIN_CLASS } from "@/lib/listing/listing-origin";
 import { valuationDiscountCopy } from "@/lib/listing/valuation-copy";
 import { SaveListingButton } from "@/components/listings/SaveListingButton";
-import { ListingGallery } from "@/components/listings/ListingGallery";
-import { usePropertyGallery } from "@/components/listings/PropertyGalleryProvider";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { formatScrapedAgeEs } from "@/lib/listing/opportunity-metrics";
 import { computeDealNumbers, fmtEur } from "@/lib/listing/deal-numbers";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+function proxiedThumb(url: string | null | undefined) {
+  if (!url) return null;
+  if (url.includes("pisos.com") || url.includes("kelify.com")) {
+    return `/api/image-proxy?u=${encodeURIComponent(url)}`;
+  }
+  return url;
+}
 
 export type RadarOpportunityCardProps = {
   listingId: string;
@@ -39,8 +45,6 @@ export type RadarOpportunityCardProps = {
   returnTo?: string | null;
   /** Posición en el feed: escalona la animación de entrada. */
   index?: number | null;
-  /** Ids visibles: el visor permite pasar de un inmueble a otro. */
-  galleryIds?: string[];
 };
 
 export function RadarOpportunityCard({
@@ -61,29 +65,14 @@ export function RadarOpportunityCard({
   onSelect,
   returnTo,
   index = null,
-  galleryIds,
 }: RadarOpportunityCardProps) {
-  const gallery = usePropertyGallery();
   const fichaHref = listingDetailHref(listingId, returnTo);
-  const openGallery = () => gallery?.open(galleryIds ?? [listingId], listingId);
-
-  // Fotos reales del anuncio (og:image). Se piden al pasar el ratón,
-  // no en el primer render, para no penalizar el tiempo de carga del feed.
-  const [photos, setPhotos] = useState<string[] | null>(null);
-  const prefetchPhotos = () => {
-    if (photos !== null) return;
-    setPhotos([]);
-    fetch(`/api/listings/${listingId}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { images?: string[] | null } | null) => {
-        setPhotos(Array.isArray(d?.images) ? (d!.images as string[]) : []);
-      })
-      .catch(() => setPhotos([]));
-  };
-
-  const cardsWithPhoto = (photos?.length ?? 0) + (thumbnailUrl ? 1 : 0);
   const portal = portalBadge(sourcePortal);
   const cleanTitle = decodeListingTitle(title);
+  const imgSrc = proxiedThumb(thumbnailUrl);
+  const [thumbFailed, setThumbFailed] = useState(false);
+  useEffect(() => setThumbFailed(false), [thumbnailUrl]);
+  const showThumb = Boolean(imgSrc) && !thumbFailed;
 
   const effectiveSqm = resolveListingSqm(sqm, title);
   const displayRoi = grossRoiForDisplay(
@@ -131,8 +120,14 @@ export function RadarOpportunityCard({
   if (bedrooms != null) specParts.push(`${bedrooms} hab.`);
   if (bathrooms != null) specParts.push(`${bathrooms} baño${bathrooms === 1 ? "" : "s"}`);
 
-  const scoreTone =
-    score == null ? "" : score >= 75 ? "text-lime" : score >= 55 ? "text-mint" : "text-ink-muted";
+  const scoreRing =
+    score == null
+      ? ""
+      : score >= 75
+        ? "from-emerald-500 to-emerald-700"
+        : score >= 55
+          ? "from-amber-400 to-amber-600"
+          : "from-neutral-500 to-neutral-700";
 
   return (
     <article
@@ -149,97 +144,72 @@ export function RadarOpportunityCard({
             }
           : undefined
       }
-      className={`brasa-card brasa-rise group/card flex flex-col overflow-hidden ${
+      className={`brasa-card brasa-rise group flex flex-col overflow-hidden ${
         selected ? "!border-lime ring-1 ring-lime/40" : ""
       } ${onSelect ? "cursor-pointer" : ""}`}
       style={index != null ? { animationDelay: `${Math.min(index, 16) * 45}ms` } : undefined}
     >
-      <div
-        className="relative aspect-[5/4] w-full shrink-0 overflow-hidden bg-deep"
-        onMouseEnter={prefetchPhotos}
-        onFocus={prefetchPhotos}
-      >
-        {thumbnailUrl || cardsWithPhoto > 0 ? (
-          <ListingGallery
-            images={thumbnailUrl ? [thumbnailUrl] : []}
-            alt={cleanTitle}
-            sourcePortal={sourcePortal}
-            portalName={portal.name}
-            fallbackName={city ? decodeListingTitle(city) : null}
-            priority={index != null && index < 8}
-            heightClass="absolute inset-0"
-            className="group-hover/card:[&_img]:scale-[1.06]"
-            onOpen={openGallery}
+      <div className="relative aspect-[5/4] w-full shrink-0 overflow-hidden bg-deep">
+        {showThumb ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={imgSrc!}
+            alt=""
+            referrerPolicy="no-referrer"
+            loading="lazy"
+            decoding="async"
+            onError={() => setThumbFailed(true)}
+            className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.06]"
           />
         ) : (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              openGallery();
-            }}
-            className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-deep to-void text-ink-muted transition hover:text-lime"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              className="h-7 w-7 opacity-70"
-              aria-hidden
-            >
-              <rect x="3" y="5" width="18" height="14" rx="2.5" />
-              <circle cx="9" cy="10" r="1.7" />
-              <path d="M21 16.5 16 12l-4 3.6-3-2.1L3 18" />
-            </svg>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.16em]">Ver fotos</span>
-            <span className="text-[10px] text-ink-muted/70">{portal.name}</span>
-          </button>
+          <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-deep to-void text-ink-muted">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.2em]">{portal.name}</span>
+            <span className="text-xs text-ink-muted/70">Imagen no disponible</span>
+          </div>
         )}
 
         <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/35 to-transparent p-3 pb-8">
           <div className="flex flex-wrap gap-1.5">
             {opportunity.sellerKind !== "unknown" && (
-              <span className="rounded-full bg-void/80 px-2 py-0.5 text-[10px] font-semibold text-ink backdrop-blur-sm">
+              <span className="rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-neutral-800 shadow-sm backdrop-blur-sm">
                 {SELLER_KIND_LABEL[opportunity.sellerKind]}
               </span>
             )}
             {isNew && (
-              <span className="rounded-full bg-lime-bright px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lime-ink">
+              <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-900 shadow-sm">
                 Nueva
               </span>
             )}
             {isRecent && (
-              <span className="rounded-full bg-void/70 px-2 py-0.5 text-[10px] font-medium text-ink backdrop-blur-sm">
+              <span className="rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-medium text-neutral-700 shadow-sm">
                 Reciente
               </span>
             )}
           </div>
         </div>
 
+        {score != null && (
+          <div
+            className={`pointer-events-none absolute -right-0.5 top-3 flex h-[3.25rem] w-[3.25rem] flex-col items-center justify-center rounded-full bg-gradient-to-br ${scoreRing} text-white shadow-lg ring-[3px] ring-white`}
+          >
+            <span className="text-[15px] font-bold leading-none tabular-nums tracking-tight">{score}</span>
+            <span className="text-[8px] font-medium uppercase leading-none opacity-90">score</span>
+          </div>
+        )}
+
         <div className="pointer-events-auto absolute bottom-3 left-3 z-10">
-          <SaveListingButton listingId={listingId} compact className="!rounded-full !bg-void/80 !shadow-md backdrop-blur-sm" />
+          <SaveListingButton listingId={listingId} compact className="!rounded-full !bg-white/95 !shadow-md backdrop-blur-sm" />
         </div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3">
-        <div className="flex items-start justify-between gap-2">
-          <Link
-            href={fichaHref}
-            onClick={(e) => e.stopPropagation()}
-            className="line-clamp-2 text-[13px] font-semibold leading-snug text-ink transition hover:text-lime"
-          >
-            {cleanTitle}
-          </Link>
-          {score != null && (
-            <span
-              className={`shrink-0 rounded-lg border border-line bg-raised px-1.5 py-0.5 text-[11px] font-extrabold leading-none tabular-nums ${scoreTone}`}
-              title="Score del radar (0–100)"
-            >
-              {Math.round(score)}
-            </span>
-          )}
-        </div>
+        <Link
+          href={fichaHref}
+          onClick={(e) => e.stopPropagation()}
+          className="line-clamp-2 text-[13px] font-semibold leading-snug text-ink transition hover:text-lime"
+        >
+          {cleanTitle}
+        </Link>
         {(city || ageLabel) && (
           <p className="mt-1 flex flex-wrap items-center gap-1.5 truncate text-xs text-ink-muted">
             <span className="truncate">
@@ -279,7 +249,7 @@ export function RadarOpportunityCard({
               </p>
             </div>
             {opportunity.discountPct != null && opportunity.discountPct > 3 && (
-              <span className="shrink-0 rounded-md bg-lime-bright px-2 py-1 text-[11px] font-extrabold tabular-nums text-lime-ink">
+              <span className="shrink-0 rounded-md bg-lime px-2 py-1 text-[11px] font-extrabold tabular-nums text-lime-ink">
                 −{Math.round(opportunity.discountPct)} %
               </span>
             )}
@@ -307,7 +277,7 @@ export function RadarOpportunityCard({
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="rounded-xl bg-lime-bright py-2.5 text-center text-xs font-bold text-lime-ink transition hover:brightness-105"
+              className="rounded-xl bg-lime py-2.5 text-center text-xs font-bold text-lime-ink transition hover:brightness-105"
             >
               {isAuction ? "Pujar" : "Contactar"}
             </a>

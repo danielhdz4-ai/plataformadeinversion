@@ -13,9 +13,9 @@ export const LISTING_ORIGIN_LABEL: Record<ListingOrigin, string> = {
 };
 
 export const LISTING_ORIGIN_CLASS: Record<ListingOrigin, string> = {
-  live: "bg-lime/15 text-lime",
-  cache: "bg-raised text-ink-muted",
-  stale: "bg-amber/15 text-amber",
+  live: "bg-emerald-100 text-emerald-950",
+  cache: "bg-neutral-100 text-neutral-700",
+  stale: "bg-amber-100 text-amber-950",
 };
 
 /** ≤2 días = recién importado · ≤14 días = última importación · resto = antiguo. */

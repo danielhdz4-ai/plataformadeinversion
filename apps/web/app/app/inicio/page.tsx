@@ -110,17 +110,9 @@ function cardProps(item: FeedItem, index: number) {
   };
 }
 
-const CarouselCard = ({
-  item,
-  index,
-  galleryIds = [],
-}: {
-  item: FeedItem;
-  index: number;
-  galleryIds?: string[];
-}) => (
+const CarouselCard = ({ item, index }: { item: FeedItem; index: number }) => (
   <div className="w-[272px]">
-    <RadarOpportunityCard {...cardProps(item, index)} galleryIds={galleryIds} />
+    <RadarOpportunityCard {...cardProps(item, index)} />
   </div>
 );
 
@@ -129,40 +121,36 @@ export default function InicioPage() {
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState(false);
-  /** Catálogo real de inventario (independiente del lote que se muestra en el feed). */
-  const [catalog, setCatalog] = useState<number | null>(null);
   const [marquee, setMarquee] = useState<HeroDeal[]>([]);
 
   useEffect(() => {
     let cancelled = false;
-
-    // Contador del catálogo: endpoint COUNT, milisegundos, independiente del feed.
-    (async () => {
-      try {
-        const r = await fetch("/api/opportunities/count", {
-          signal: AbortSignal.timeout(12_000),
-        });
-        if (!r.ok || cancelled) return;
-        const body = (await r.json()) as { total?: number };
-        if (cancelled) return;
-        if ((body.total ?? 0) > 0) setCatalog(body.total as number);
-      } catch {
-        /* el titular mantiene su fallback */
-      }
-    })();
-
     (async () => {
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 90_000);
       try {
         const [feedRes, heroRes] = await Promise.all([
-          fetch("/api/opportunities?limit=60", { signal: controller.signal }).catch(() => null),
+          fetch("/api/opportunities?limit=200", { signal: controller.signal }).catch(() => null),
           fetch("/api/public/hero-deals", { signal: controller.signal }).catch(() => null),
         ]);
         if (cancelled) return;
         const body = (feedRes && feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
         const hero = (heroRes && heroRes.ok ? await heroRes.json() : { items: [] }) as { items?: HeroDeal[] };
-        const all = body.items ?? [];
+        const fetched = body.items ?? [];
+        const checked = await Promise.all(
+          fetched.slice(0, 12).map(async (it) => {
+            const thumb = it.thumbnailUrl;
+            if (!thumb) return { ...it, thumbnailUrl: null };
+            try {
+              const r = await fetch(thumb, { method: "HEAD" });
+              if (!r.ok) return { ...it, thumbnailUrl: null };
+            } catch {
+              return { ...it, thumbnailUrl: null };
+            }
+            return it;
+          })
+        );
+        const all = [...checked, ...fetched.slice(12)];
         setItems(all);
         setTotal(Math.max(body.totalQualified ?? 0, all.length));
         setMarquee(hero.items ?? []);
@@ -178,8 +166,6 @@ export default function InicioPage() {
       cancelled = true;
     };
   }, []);
-
-  const galleryIds = useMemo(() => items.map((i) => i.id), [items]);
 
   const { top, cheapest, maxDiscount, avgNet, provinces, newThisWeek } = useMemo(() => {
     const withScore = [...items].sort(
@@ -225,24 +211,21 @@ export default function InicioPage() {
           {/* ── Hero ── */}
           <div className="brasa-glow brasa-rise relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-deep via-deep to-void px-5 pb-7 pt-6 lg:px-7">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
-              <span className="brasa-live-dot inline-block h-1.5 w-1.5 rounded-full bg-lime-bright" />
+              <span className="brasa-live-dot inline-block h-1.5 w-1.5 rounded-full bg-lime" />
               Catálogo en vivo · {provinces || "—"} municipios
             </div>
             <h1 className="mt-3 max-w-3xl text-[32px] font-extrabold leading-[1.06] tracking-[-1.2px] text-ink sm:text-[42px]">
-              {(() => {
-                const shown = Math.max(catalog ?? 0, total ?? 0, items.length);
-                return shown > 0 ? (
-                  <>
-                    Hay <span className="text-lime">{shown.toLocaleString("es-ES")}</span> oportunidades reales.{" "}
-                    <span className="text-ink-muted">Las mejores, primero.</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-lime">Radar</span> encendido.{" "}
-                    <span className="text-ink-muted">Escaneando el mercado ahora.</span>
-                  </>
-                );
-              })()}
+              {total != null && total > 0 ? (
+                <>
+                  Hay <span className="text-lime">{Math.max(total, items.length)}</span> oportunidades reales.{" "}
+                  <span className="text-ink-muted">Las mejores, primero.</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-lime">Radar</span> encendido.{" "}
+                  <span className="text-ink-muted">Escaneando el mercado ahora.</span>
+                </>
+              )}
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted">
               Inmuebles de bancos y particulares con descuento frente a su valoración notarial, rentabilidad
@@ -289,7 +272,7 @@ export default function InicioPage() {
                   }`}
                 >
                   {total == null ? (
-                    <span className="text-ink-muted">—</span>
+                    <span className="text-ink-muted/50">—</span>
                   ) : (
                     <>
                       {k.prefix ?? ""}
@@ -342,19 +325,19 @@ export default function InicioPage() {
                 href="/app/oportunidades?sort=price_asc"
               >
                 {cheapest.map((it, i) => (
-                  <CarouselCard key={it.id} item={it} index={i} galleryIds={galleryIds} />
+                  <CarouselCard key={it.id} item={it} index={i} />
                 ))}
               </Carousel>
 
               <Carousel title="Top 5 por score" hint="Los que mejor puntúan en descuento, rentabilidad y frescura." href="/app/oportunidades">
                 {scoreTop(5).map((it, i) => (
-                  <CarouselCard key={it.id} item={it} index={i} galleryIds={galleryIds} />
+                  <CarouselCard key={it.id} item={it} index={i} />
                 ))}
               </Carousel>
 
               <Carousel title="Top 3 del radar" hint="Lo que un inversor debería mirar hoy." href="/app/oportunidades">
                 {scoreTop(3).map((it, i) => (
-                  <CarouselCard key={it.id} item={it} index={i} galleryIds={galleryIds} />
+                  <CarouselCard key={it.id} item={it} index={i} />
                 ))}
               </Carousel>
 

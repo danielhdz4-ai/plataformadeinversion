@@ -8,7 +8,6 @@ import type { ListingCensusSection } from "@/lib/listing/census-types";
 import { DEFAULT_ITP_PCT } from "@/lib/listing/tax-itp";
 
 import { buildPriceEvolutionFromNotary } from "@/lib/listing/price-evolution-from-notary";
-import { computeSanityRent } from "@/lib/listing/rent-sanity";
 
 /** Desarrollos de referencia Barcelona área metropolitana (roadmap datos en vivo). */
 export const BARCELONA_DEVELOPMENTS = [
@@ -57,35 +56,23 @@ export function buildListingSummary(
   officialMarket: { source: string; period: string; metrics: Record<string, unknown> }[],
   itpPct: number = DEFAULT_ITP_PCT,
   census: ListingCensusSection | null = null,
-  /** Mediana €/m² de los anuncios del CP (referencia robusta para valorar). */
-  listingM2Median: number | null = null,
-  /** €/m²/mes real de alquiler del CP (inventario propio). */
-  rentCpM2: number | null = null,
-  /** Superficie catastral: se usa cuando el anuncio no declara m². */
   catastralSurfaceM2: number | null = null
 ): ListingSummary {
+  const inv = row.listing_investment;
   const price = Number(row.price);
+  // Superficie: la del anuncio manda; si falta, se usa la catastral verificada.
   const listingSqm = row.sqm && row.sqm > 0 ? row.sqm : null;
   const catastralSqm =
-    catastralSurfaceM2 != null && catastralSurfaceM2 >= 18 && catastralSurfaceM2 <= 1200
+    catastralSurfaceM2 != null && catastralSurfaceM2 >= 18 && catastralSurfaceM2 <= 1000
       ? catastralSurfaceM2
       : null;
   const sqmResolved = listingSqm ?? catastralSqm;
-  const sqmSource: "listing" | "catastro" | null = listingSqm ? "listing" : catastralSqm ? "catastro" : null;
-  const inv = row.listing_investment;
-  /**
-   * Rentabilidad real: la del notariado ya no basta. Se coteja el alquiler con los
-   * comparables con m², el €/m²/mes del CP o la referencia provincial. Antes el
-   * `rent_est` de la BD (calculado sin superficie) disparaba ROI de 7,8 % en pisos
-   * que en el mercado no valían ni la mitad.
-   */
-  const rentSanity = computeSanityRent({
-    sqm: sqmResolved,
-    postalCode: row.postal_code,
-    comps: comparables,
-    cpRentM2: rentCpM2,
-  });
-  const rent = rentSanity.rentMonthly ?? resolveRentEstMonthly(price, inv?.rent_est ?? null);
+  const sqmSource: "listing" | "catastro" | null = listingSqm
+    ? "listing"
+    : catastralSqm
+      ? "catastro"
+      : null;
+  const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
   const purchaseTaxAmount = price * (itpPct / 100);
   const totalCashInvested = price + purchaseTaxAmount;
   const grossRoiPct = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
@@ -123,18 +110,14 @@ export function buildListingSummary(
       purchaseTaxAmount,
       totalCashInvested,
       grossRoiPct,
-      rentConfidence: rentSanity.confidence,
-      comparablesCount: comparables.length,
-      rentPerM2: rentSanity.rentPerM2,
-      rentBasis: rentSanity.basis,
-      rentRangeMonthly: rentSanity.rangeMonthly,
+      rentConfidence: inv?.rent_confidence ?? null,
+      comparablesCount: inv?.comparables_count ?? comparables.length,
     },
     comparables,
     notary: notarySummary,
     neighborhood: {
       listingPriceM2,
       cpAvgPriceM2: cpAvg,
-      listingPriceM2Median: listingM2Median,
       vsCpPct,
     },
     officialMarket,
@@ -151,7 +134,7 @@ export function buildListingSummary(
   const opportunity = computeOpportunityMetrics(
     {
       price,
-      sqm: row.sqm,
+      sqm: sqmResolved,
       roi: grossRoiPct,
       sourcePortal: row.source_portal,
       title: row.title,

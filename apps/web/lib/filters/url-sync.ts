@@ -11,7 +11,6 @@ export function filtersToUrlSearchParams(filters: ScanRunFilters): URLSearchPara
     p.set("roi", String(filters.minRoiGross));
   }
   if (filters.onlyWithRoi) p.set("roiOnly", "1");
-  else if (filters.minRoiGross != null && filters.minRoiGross > 0) p.set("roiOnly", "0");
   if (filters.sqmMin != null && filters.sqmMin > 0) p.set("sqmMin", String(filters.sqmMin));
   if (filters.sqmMax != null && filters.sqmMax < 500) p.set("sqmMax", String(filters.sqmMax));
   if (filters.sourcePortals?.length) p.set("portals", filters.sourcePortals.join(","));
@@ -79,7 +78,6 @@ export function filtersFromUrlSearchParams(params: URLSearchParams): Partial<Sca
   if (params.has("pmax")) raw.priceMax = Number(params.get("pmax"));
   if (params.has("roi")) raw.minRoiGross = Number(params.get("roi"));
   if (params.get("roiOnly") === "1") raw.onlyWithRoi = true;
-  else if (params.get("roiOnly") === "0") raw.onlyWithRoi = false;
   if (params.has("sqmMin")) raw.sqmMin = Number(params.get("sqmMin"));
   if (params.has("sqmMax")) raw.sqmMax = Number(params.get("sqmMax"));
   const portals = params.get("portals")?.split(",").filter(Boolean);
@@ -122,13 +120,8 @@ export function mergeUrlFiltersInto(base: ScanRunFilters, params: URLSearchParam
       "score",
       "seller",
       "fresh",
-      "sort",
-      "view",
     ].includes(k)
   );
   if (!hasUrl) return base;
-  if (params.has("roi") && params.get("roiOnly") !== "1") {
-    fromUrl.onlyWithRoi = false;
-  }
   return { ...base, ...fromUrl };
 }

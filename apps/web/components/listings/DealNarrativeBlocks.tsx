@@ -138,7 +138,7 @@ export function BeforeBuyingBlock({ summary, price }: { summary: ListingSummary;
     items: string[];
     tone: "ok" | "warn" | "neutral";
   }) => {
-    const dot = tone === "ok" ? "bg-lime-bright" : tone === "warn" ? "bg-amber" : "bg-ink-muted/50";
+    const dot = tone === "ok" ? "bg-lime" : tone === "warn" ? "bg-amber" : "bg-ink-muted/50";
     return (
       <div>
         <h3 className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">{title}</h3>
