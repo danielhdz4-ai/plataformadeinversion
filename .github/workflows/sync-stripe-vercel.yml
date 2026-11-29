@@ -28,9 +28,9 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           TEAM: team_rHcVB3GSmR2jYuRDbivWbbHu
           PROJECT: prj_xdn7VWISpdrnwhWZmkACtk7nwFwe
-          PK: ${{ inputs.stripe_publishable_key }}
-          SK: ${{ inputs.stripe_secret_key }}
-          WH: ${{ inputs.stripe_webhook_secret }}
+          PK: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.stripe_publishable_key || inputs.stripe_publishable_key }}
+          SK: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.stripe_secret_key || inputs.stripe_secret_key }}
+          WH: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.stripe_webhook_secret || inputs.stripe_webhook_secret }}
         run: |
           set -euo pipefail
           if [ -z "${VERCEL_TOKEN:-}" ]; then
