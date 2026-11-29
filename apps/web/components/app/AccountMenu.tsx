@@ -28,8 +28,8 @@ export function AccountMenu() {
   }
   return (
     <div className="flex items-center gap-1.5">
-      <Link href="/app/premium" className="btn btn-ghost hidden px-2.5 py-1.5 text-xs sm:inline-flex" title="Tu plan">
-        Mi plan
+      <Link href="/app/configuracion" className="btn btn-ghost hidden px-2.5 py-1.5 text-xs sm:inline-flex" title="Cuenta y plan">
+        Cuenta
       </Link>
       {isAdmin ? (
         <span className="rounded-full border border-lime/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-lime">
