@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Radar Inversión">
+  <title>Radar Inversión</title>
+  <circle cx="32" cy="32" r="28" stroke="#FFFFFF" stroke-width="2.4"/>
+  <circle cx="32" cy="32" r="19" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.4"/>
+  <path d="M32 4a28 28 0 0 1 28 28" stroke="#E0FCB9" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="51.8" cy="12.2" r="3" fill="#E0FCB9"/>
+  <path d="M19 33.5 32 21.5l13 12" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M23.5 31.5V44h17V31.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="29.5" y="36.5" width="5" height="7.5" fill="#E0FCB9"/>
+</svg>
