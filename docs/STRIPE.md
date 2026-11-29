@@ -17,6 +17,10 @@ pnpm ops:stripe:vercel
 
 (Requiere `VERCEL_TOKEN` en `.env.local` o sesión `vercel login` como `danielhdz4-ai`.)
 
+Si el secret `VERCEL_TOKEN` de GitHub está caducado, renovarlo en [vercel.com/account/tokens](https://vercel.com/account/tokens)
+(team **danielhdz4-ais-projects**) y ejecutar `pnpm ops:stripe:vercel:dispatch` — el workflow
+**Sync Stripe env to Vercel** usa ese token vía API.
+
 ## Webhook en Stripe Dashboard
 
 URL: `https://radarinversion.com/api/stripe/webhook`
