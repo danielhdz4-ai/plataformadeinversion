@@ -10,6 +10,7 @@ import { OpportunityFeedToolbar } from "@/components/oportunidades/OpportunityFe
 import { OpportunityQuickChips } from "@/components/oportunidades/OpportunityQuickChips";
 import { RadarOpportunityCard } from "@/components/oportunidades/RadarOpportunityCard";
 import { RadarOpportunityListRow } from "@/components/oportunidades/RadarOpportunityListRow";
+import { ListingCompare, type CompareListing } from "@/components/listings/ListingCompare";
 import { RoiScanMap } from "@/components/map/RoiScanMapLazy";
 import type { GeocodeHit } from "@/lib/map/geocode-spain";
 import { radiusFromBbox, ZONE_STOCK_TARGET } from "@/lib/map/cp-zone-stock";
@@ -388,6 +389,16 @@ function OportunidadesPageContent() {
     });
   }, []);
 
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const toggleCompare = useCallback((id: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      if (prev.length >= 4) return prev;
+      return [...prev, id];
+    });
+  }, []);
+
   const returnTo = useMemo(() => {
     const fp = filtersToUrlSearchParams(filters);
     fp.set("sort", sort);
@@ -451,7 +462,29 @@ function OportunidadesPageContent() {
     selected: selected === row.id,
     onSelect: () => setSelected(row.id),
     returnTo,
+    compareSelected: compareIds.includes(row.id),
+    onCompareToggle: () => toggleCompare(row.id),
   });
+
+  const compareListings: CompareListing[] = useMemo(
+    () =>
+      compareIds
+        .map((id) => items.find((x) => x.id === id))
+        .filter((x): x is OppRow => Boolean(x))
+        .map((row) => ({
+          id: row.id,
+          title: row.title,
+          city: row.city,
+          price: row.price,
+          sqm: row.sqm,
+          bedrooms: row.bedrooms,
+          bathrooms: row.bathrooms,
+          thumbnailUrl: row.thumbnailUrl,
+          sourcePortal: row.sourcePortal,
+          summary: summaries[row.id] ?? row.summary ?? null,
+        })),
+    [compareIds, items, summaries]
+  );
 
   return (
     <AppPage>
@@ -459,6 +492,16 @@ function OportunidadesPageContent() {
       <AppPageHeader
         title="Oportunidades"
         description="Busca un código postal o barrio en España; importamos anuncios en vivo para esa zona."
+        actions={
+          <button
+            type="button"
+            onClick={() => setCompareOpen(true)}
+            disabled={compareIds.length < 2}
+            className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink transition hover:border-lime/60 disabled:opacity-40"
+          >
+            Comparar{compareIds.length > 0 ? ` (${compareIds.length})` : ""}
+          </button>
+        }
         meta={
           !loading ? (
             <>
@@ -614,6 +657,14 @@ function OportunidadesPageContent() {
         onClose={() => setSelected(null)}
         showEmptyState={false}
       />
+
+      {compareOpen && compareListings.length >= 2 && (
+        <ListingCompare
+          listings={compareListings}
+          onRemove={(id) => setCompareIds((prev) => prev.filter((x) => x !== id))}
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
     </AppPage>
   );
 }

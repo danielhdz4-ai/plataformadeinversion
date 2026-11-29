@@ -36,6 +36,8 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
     selected,
     onSelect,
     returnTo,
+    compareSelected = false,
+    onCompareToggle,
   } = props;
 
   const fichaHref = listingDetailHref(listingId, returnTo);
@@ -161,6 +163,23 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
         >
           Analizar
         </Link>
+        {onCompareToggle && (
+          <button
+            type="button"
+            aria-pressed={compareSelected}
+            onClick={(e) => {
+              e.stopPropagation();
+              onCompareToggle();
+            }}
+            className={`rounded-lg px-4 py-2 text-center text-xs font-semibold ${
+              compareSelected
+                ? "bg-emerald-600 text-white"
+                : "border border-neutral-300 text-neutral-800 hover:bg-neutral-50"
+            }`}
+          >
+            {compareSelected ? "✓ Comparar" : "Comparar"}
+          </button>
+        )}
       </div>
     </article>
   );

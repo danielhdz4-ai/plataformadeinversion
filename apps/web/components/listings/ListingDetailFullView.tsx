@@ -13,6 +13,7 @@ import { MetricCard, MetricRow } from "@/components/ui/MetricCard";
 import { NeighborhoodGauge } from "@/components/listings/NeighborhoodGauge";
 import { NotariadoPortalPanel } from "@/components/notariado/NotariadoPortalPanel";
 import { PriceValuationSlider } from "@/components/listings/PriceValuationSlider";
+import { FullscreenToggle } from "@/components/listings/FullscreenToggle";
 import { SaveListingButton } from "@/components/listings/SaveListingButton";
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import type { ListingSummary } from "@/lib/listing/summary-types";
@@ -98,7 +99,7 @@ export function ListingDetailFullView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-neutral-100 lg:flex-row">
-      <div className="relative flex min-h-[38vh] shrink-0 flex-col lg:min-h-0 lg:w-[min(44vw,560px)] lg:border-r lg:border-neutral-200">
+      <div className="relative flex min-h-[38vh] shrink-0 flex-col lg:min-h-0 lg:w-[min(46vw,760px)] lg:border-r lg:border-neutral-200">
         <div className="absolute inset-0 bg-neutral-900">
           {imgSrc ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -119,7 +120,10 @@ export function ListingDetailFullView({
             >
               ← {backLabel}
             </Link>
-            <SaveListingButton listingId={listing.id} compact />
+            <div className="flex items-center gap-2">
+              <FullscreenToggle />
+              <SaveListingButton listingId={listing.id} compact />
+            </div>
           </div>
 
           <div className="mt-auto space-y-3">

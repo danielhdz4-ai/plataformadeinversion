@@ -45,6 +45,8 @@ export type RadarOpportunityCardProps = {
   returnTo?: string | null;
   /** Posición en el feed: escalona la animación de entrada. */
   index?: number | null;
+  compareSelected?: boolean;
+  onCompareToggle?: () => void;
 };
 
 export function RadarOpportunityCard({
@@ -65,6 +67,8 @@ export function RadarOpportunityCard({
   onSelect,
   returnTo,
   index = null,
+  compareSelected = false,
+  onCompareToggle,
 }: RadarOpportunityCardProps) {
   const fichaHref = listingDetailHref(listingId, returnTo);
   const portal = portalBadge(sourcePortal);
@@ -198,8 +202,25 @@ export function RadarOpportunityCard({
           </div>
         )}
 
-        <div className="pointer-events-auto absolute bottom-3 left-3 z-10">
+        <div className="pointer-events-auto absolute bottom-3 left-3 z-10 flex items-center gap-2">
           <SaveListingButton listingId={listingId} compact className="!rounded-full !bg-white/95 !shadow-md backdrop-blur-sm" />
+          {onCompareToggle && (
+            <button
+              type="button"
+              aria-pressed={compareSelected}
+              aria-label="Comparar"
+              title="Añadir al comparador"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCompareToggle();
+              }}
+              className={`rounded-full px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide shadow-md backdrop-blur-sm transition ${
+                compareSelected ? "bg-lime text-lime-ink" : "bg-white/95 text-neutral-700 hover:bg-white"
+              }`}
+            >
+              {compareSelected ? "✓ Comparar" : "Comparar"}
+            </button>
+          )}
         </div>
       </div>
 

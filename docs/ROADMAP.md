@@ -38,7 +38,7 @@
 
 | # | Tarea | Estado |
 |---|---|---|
-| P1.1 | Scoring v2: descuento, renta defendible, antigüedad, barrio | 🟡 |
+| P1.1 | Scoring v2: descuento, renta defendible, antigüedad, barrio | 🟢 |
 | P1.2 | Pre-cálculo diario de ranking sobre todo el inventario | 🟡 |
 | P1.3 | Detección de bajadas de precio (histórico por anuncio) | 🟢 |
 | P1.4 | Subastas (BOE / Portal de Subastas) como canal distinto | 🔴 |
@@ -60,7 +60,7 @@
 | P3.1 | Copiloto de inversión por inmueble (Gemini integrado) | 🟡 |
 | P3.1b | Ficha a pantalla completa (full-bleed, sin márgenes laterales) | 🔴 |
 | Copiloto de inversión por inmueble (Gemini integrado) | 🟡 |
-| P3.2 | Comparador de 2–4 inmuebles | 🔴 |
+| P3.2 | Comparador de 2–4 inmuebles | 🟢 |
 | P3.3 | Informe PDF de inversión con branding | 🔴 |
 | P3.4 | Landing pública + SEO (por CP, ciudad, provincia) | 🔴 |
 | P3.5 | Modo mapa con heatmap de rentabilidad por CP | 🔴 |
