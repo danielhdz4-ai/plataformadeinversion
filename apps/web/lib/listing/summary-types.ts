@@ -1,3 +1,5 @@
+import type { ListingCensusSection } from "@/lib/listing/census-types";
+import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import type { RoomRentComparable } from "@/lib/listing/room-rent";
 import type { NotaryPortalStats } from "@/lib/notariado/types";
 
@@ -22,6 +24,9 @@ export type ListingSummary = {
   listingId: string;
   postalCode: string | null;
   pricePerSqm: number | null;
+  /** Superficie fiable: anuncio, o catastral si el anuncio no la trae. */
+  sqm?: number | null;
+  sqmSource?: "listing" | "catastro" | null;
   roi: {
     rentEstMonthly: number | null;
     purchasePrice: number;
@@ -31,6 +36,12 @@ export type ListingSummary = {
     grossRoiPct: number | null;
     rentConfidence: string | null;
     comparablesCount: number;
+    /** €/m²/mes real de la renta (comparables con m² o referencia del CP/provincia). */
+    rentPerM2?: number | null;
+    /** Fuente del alquiler: comparables con m², referencia del CP o provincial. */
+    rentBasis?: "comparables" | "cp" | "province" | "none";
+    /** Horquilla realista del alquiler para este tamaño. */
+    rentRangeMonthly?: { low: number; high: number } | null;
   };
   comparables: RentComparable[];
   roomRent?: RoomRentSummary | null;
@@ -46,6 +57,8 @@ export type ListingSummary = {
   neighborhood: {
     listingPriceM2: number | null;
     cpAvgPriceM2: number | null;
+    /** Mediana €/m² de los anuncios del CP (más robusta que la media). */
+    listingPriceM2Median?: number | null;
     vsCpPct: number | null;
   };
   officialMarket: { source: string; period: string; metrics: Record<string, unknown> }[];
@@ -54,8 +67,10 @@ export type ListingSummary = {
     rentM2: { x: string; y: number }[];
     saleChangePct: number;
     rentChangePct: number;
+    source?: "penotariado" | "estimated";
+    sourceLabel?: string;
   };
-  demographics: { note: string };
+  demographics: ListingCensusSection | { note: string };
   localDevelopments: readonly {
     title: string;
     category: string;
@@ -63,4 +78,5 @@ export type ListingSummary = {
     description: string;
   }[];
   nearbyPlaces: { note: string };
+  opportunity: OpportunityMetrics;
 };
