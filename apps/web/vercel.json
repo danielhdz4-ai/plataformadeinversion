@@ -1,6 +1,7 @@
 {
-  "installCommand": "cd ../.. && pnpm install",
-  "buildCommand": "cd ../.. && pnpm --filter @pi/roi-engine build && pnpm --filter @pi/web build",
+  "installCommand": "pnpm install",
+  "buildCommand": "pnpm --filter @pi/roi-engine build && pnpm --filter @pi/web build",
+  "outputDirectory": "apps/web/.next",
   "crons": [
     { "path": "/api/cron/scrape-bank-portals", "schedule": "0 3 * * *" },
     { "path": "/api/cron/scrape-cp-rotate", "schedule": "15 4 * * *" },
@@ -9,9 +10,7 @@
     { "path": "/api/cron/alerts?freq=weekly", "schedule": "0 8 * * 1" }
   ],
   "functions": {
-    "app/api/cron/alerts/route.ts": {
-      "maxDuration": 300
-    },
+    "app/api/cron/alerts/route.ts": { "maxDuration": 300 },
     "app/api/cron/scrape-cp-rotate/route.ts": {
       "maxDuration": 300,
       "includeFiles": "lib/scraper-runtime/**"

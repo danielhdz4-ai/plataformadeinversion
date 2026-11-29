@@ -1,8 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "cd apps/web && pnpm install",
+  "buildCommand": "cd apps/web && pnpm --filter @pi/roi-engine build && pnpm --filter @pi/web build",
+  "outputDirectory": "apps/web/.next",
   "crons": [
     { "path": "/api/cron/scrape-bank-portals", "schedule": "0 3 * * *" },
     { "path": "/api/cron/scrape-cp-rotate", "schedule": "15 4 * * *" },
+    { "path": "/api/cron/scrape-rent-rotate", "schedule": "45 4 * * *" },
+    { "path": "/api/cron/platform-keepalive", "schedule": "0 5 * * *" },
     { "path": "/api/cron/alerts?freq=instant", "schedule": "0 6 * * *" },
     { "path": "/api/cron/alerts?freq=daily", "schedule": "0 7 * * *" },
     { "path": "/api/cron/alerts?freq=weekly", "schedule": "0 8 * * 1" }
