@@ -1,14 +1,17 @@
 export async function sendResendEmail(params: {
-  to: string;
+  to: string | string[];
   subject: string;
   html: string;
-}): Promise<{ ok: true } | { ok: false; status: number; body: string }> {
+  replyTo?: string;
+  tags?: { name: string; value: string }[];
+}): Promise<{ ok: true; id?: string } | { ok: false; status: number; body: string }> {
   const key = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
+  const from = process.env.EMAIL_FROM ?? "Radar Inversión <alertas@radarinversion.com>";
   if (!key || !from) {
     return { ok: false, status: 0, body: "RESEND not configured" };
   }
 
+  const to = Array.isArray(params.to) ? params.to : [params.to];
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -17,14 +20,17 @@ export async function sendResendEmail(params: {
     },
     body: JSON.stringify({
       from,
-      to: [params.to],
+      to,
       subject: params.subject,
       html: params.html,
+      reply_to: params.replyTo,
+      tags: params.tags,
     }),
   });
 
   if (!res.ok) {
     return { ok: false, status: res.status, body: await res.text() };
   }
-  return { ok: true };
+  const json = (await res.json().catch(() => ({}))) as { id?: string };
+  return { ok: true, id: json.id };
 }

@@ -13,6 +13,7 @@ export const APP_NAV: AppNavItem[] = [
   { href: "/app/scan/nuevo", label: "Scan", icon: "scan" },
   { href: "/app/calculator", label: "Calculadora", icon: "calculator" },
   { href: "/app/guardados", label: "Guardados", icon: "saved" },
+  { href: "/app/alertas", label: "Alertas", icon: "bell" },
 ];
 
 export function navItemActive(pathname: string, href: string) {

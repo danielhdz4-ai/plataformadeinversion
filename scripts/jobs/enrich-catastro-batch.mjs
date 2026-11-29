@@ -298,6 +298,10 @@ for (const cp of cps) {
     if (processed >= LIMIT) break;
     processed++;
     const b = resolved.building;
+    await db
+      .from("listings")
+      .update({ catastral_year_built: b?.yearBuilt ?? null })
+      .eq("id", listing.id);
     await db.from("listing_enrichment").upsert(
       {
         listing_id: listing.id,
