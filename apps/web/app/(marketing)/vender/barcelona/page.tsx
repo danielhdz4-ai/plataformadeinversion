@@ -9,6 +9,7 @@ import {
 import { VENDER_BARCELONA } from "@/content/vender";
 import { LEGAL } from "@/lib/legal-config";
 import { pageMetadata, serviceLd } from "@/lib/seo";
+import { ImageSlot } from "@/components/ui/ImageSlot";
 import { SectionShell } from "@/components/ui/SectionShell";
 
 export const metadata = pageMetadata({
@@ -16,6 +17,7 @@ export const metadata = pageMetadata({
   description: VENDER_BARCELONA.seoDescription,
   path: VENDER_BARCELONA.path,
   absoluteTitle: true,
+  ogImageId: "skyline-tejados",
 });
 
 export default function VenderBarcelonaPage() {
@@ -46,6 +48,9 @@ export default function VenderBarcelonaPage() {
           Trabajamos por zonas, no publicamos listados por municipio. Si tu activo está en el área metropolitana,
           indícalo en el formulario.
         </p>
+        <div className="mt-10">
+          <ImageSlot id="suelo-vista-aerea-viviendas" ratio="16/9" overlay={45} />
+        </div>
         <ul className="mt-8 flex flex-wrap gap-2">
           {VENDER_BARCELONA.municipios.map((m) => (
             <li

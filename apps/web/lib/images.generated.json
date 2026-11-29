@@ -52,5 +52,89 @@
     "width": 2400,
     "height": 1602,
     "blurDataURL": "data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAADwAQCdASoQAAsAA4BaJZQAAn/7kQWqe4AA/vdBX6MKRsQJafhYt8ZLqo+VTXjYUVUZzoTnPSZDw+j/lpDE7wxTDTePlT9mgQpRIOU1S0vRh8hDubNAAA=="
+  },
+  "solar-urbano-grua": {
+    "original": "pexels-jakub-pabis-147246622-20074182.jpg",
+    "width": 2400,
+    "height": 3000,
+    "blurDataURL": "data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAAAQBACdASoQABQAPu1iqU2ppaOiMAgBMB2JYwCo9B7A1lKA0LDG5Y+AAAD+x134vbv2DW5oEks+vd7w8JAQbGqzllbO3YK5xlrKbAAA"
+  },
+  "suelo-urbanizacion-atardecer": {
+    "original": "pexels-eliezer-fernandes-515183518-17861146.jpg",
+    "width": 2316,
+    "height": 2896,
+    "blurDataURL": "data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAADwAwCdASoQABQAPu1iqU2ppaQiMAgBMB2JYgCdACHWFrI/Q0Ldcp+AAP7frCstfWCfcuiYDS4r9gPdKVBg/YO/E8DPwORE7o/zYiyxarLGMVCLTjdbeI/vMsYNn6JdJvMJN8pM02yQqocZajCAAA=="
+  },
+  "suelo-vista-aerea-viviendas": {
+    "original": "pexels-jorge-alvarado-gutierrez-180448202-11201060.jpg",
+    "width": 2400,
+    "height": 1350,
+    "blurDataURL": "data:image/webp;base64,UklGRkAAAABXRUJQVlA4IDQAAADQAQCdASoQAAkAA4BaJQAAT/wwqCICAAD+oNZeEvZZ9qXIJ5KAyIvwzzZC3lqRv5qneAAA"
+  },
+  "nave-industrial-fachada": {
+    "original": "pexels-jan-van-der-wolf-11680885-20170984.jpg",
+    "width": 2400,
+    "height": 1600,
+    "blurDataURL": "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAADwAQCdASoQAAsAA4BaJYgCdAD0XsfOZUAA/dIF230JQBePg8vrReudpwowluqZ0Ja+bL3nwe/yIISlTLaQRxAA"
+  },
+  "nave-estructura-metalica": {
+    "original": "pexels-phatvo76-13261149.jpg",
+    "width": 2400,
+    "height": 3200,
+    "blurDataURL": "data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAABwAwCdASoQABUAPu1iqU2ppaOiMAgBMB2JYwDA3BQuJpFhiegA/sXEbC2DlsXWYS68KTjGxPdiBDgy+WJ1HoWk8hLnH9OfSQf6lGFE8z6hs2VVAl31gVasVIaCoAAA"
+  },
+  "naves-logisticas-aerea": {
+    "original": "pexels-aerodronmx-33804931.jpg",
+    "width": 2400,
+    "height": 1350,
+    "blurDataURL": "data:image/webp;base64,UklGRkQAAABXRUJQVlA4IDgAAADQAQCdASoQAAkAA4BaJZwAAvd4beS7AADLSxaTkuoE+QBmM4PbIBCOG6Gsc687GmhXQr2lusAAAA=="
+  },
+  "locales-soportal": {
+    "original": "pexels-brayan-ramirez-1648892253-37024422.jpg",
+    "width": 2400,
+    "height": 3200,
+    "blurDataURL": "data:image/webp;base64,UklGRngAAABXRUJQVlA4IGwAAACwAwCdASoQABUAPu1iqU2ppaOiMAgBMB2JZQCw7B0gCqJELs09AAD+vAxmjaaW8Iosm1URLtmpxuN3VZN7SoJDVy4pvGU+7F3Vt2zweClEam4uTLm1/rwMeyg+rhpEh/YFU/gUe5Rc/burRgA="
+  },
+  "calle-comercial-peatonal": {
+    "original": "pexels-mert-ocak-1182809874-35639869.jpg",
+    "width": 2400,
+    "height": 1600,
+    "blurDataURL": "data:image/webp;base64,UklGRmAAAABXRUJQVlA4IFQAAAAQAgCdASoQAAsAA4BaJQBOgB0kRrcD9c2gAP6tum/YZ49CVDgn4Fj8KinbPL8CVQvYTL0/7KLRp/RmKDYpYPVHRwXgqBFfLnJkgUgkxS/ocYXAAAA="
+  },
+  "local-restauracion-esquina": {
+    "original": "village-landscape.jpg",
+    "width": 2400,
+    "height": 1601,
+    "blurDataURL": "data:image/webp;base64,UklGRnIAAABXRUJQVlA4IGYAAABQAgCdASoQAAsAA4BaJbACdAYuRWnWKhWnHAAA/b7Td/BIIoyfPFLx3qAJpZ0oqPpdajXaUaY7c9R+SXuz+FOHuBjAWrnDdEjGN8UjP8ItFMlJYdyu6fqoS4ErIek4cpKJ26Vt4AA="
+  },
+  "piso-a-reformar-obra": {
+    "original": "pexels-francesco-ungaro-15798784.jpg",
+    "width": 2400,
+    "height": 1600,
+    "blurDataURL": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAAAQAgCdASoQAAsAA4BaJYwCdADHYeWDeMPAAP7l8OZB7CkQbkDH1rT3t8x+QkEeKcy8ZeIAHL7vVPYZjPqVZ1omLbaIl2jmV0AAAA=="
+  },
+  "piso-a-reformar-salon": {
+    "original": "pexels-francesco-ungaro-15798781.jpg",
+    "width": 2400,
+    "height": 1600,
+    "blurDataURL": "data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAAAwAgCdASoQAAsAA4BaJYwCdAEPDxFYhZPyQAD+8twW+eU1eYvem+vfFGdeEWvKjvAJOWypxZUUWXPXmPp6PsY6I2jAGBgQAAA="
+  },
+  "edificio-ladrillo-balcones": {
+    "original": "pexels-duartefotografia-17919672.jpg",
+    "width": 1687,
+    "height": 3000,
+    "blurDataURL": "data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAADQBACdASoQAB0APu1iqU2ppaOiMAgBMB2JYwCdG1/ttVSxu+kc4wVsixqtGTqKAAD+VcH7Ctl/xzuDj9d3Plhkb2BmdpuVowbH+8ROlwfiy6Rm/n4BdJe2HpPPpZrDMjv9I9JaIwknIijKU42fKOGSoUo0QBJBJ6TmtT1cd0hNmf8sDD8GKOJ+BM2UH5cnVd0C7YNGVTzyIPEVTkTdae+agBCyAAAA"
+  },
+  "edificio-patio-rehabilitar": {
+    "original": "pexels-ciypho-12128818.jpg",
+    "width": 1943,
+    "height": 3660,
+    "blurDataURL": "data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAACQBACdASoQAB4APu1iqU2ppaOiMAgBMB2JZwC2yGtzkigjmjb4lxDxnSt8lwAA/sSdT78KLp5eN5Hhg4DS+VgfZ3hj5DIUfWOOmngqF34Sh3W/6RVavpNyiCyszy3mo2RNJvbJ5upTJH4iAmkmt2Gk4OQu653EyjpqcgMjpY6MsZh7lOyRQxXQrnUEAAAA"
+  },
+  "local-cerrado-bn": {
+    "original": "pexels-aysegul-aytoren-46790226-17634487.jpg",
+    "width": 2400,
+    "height": 4265,
+    "blurDataURL": "data:image/webp;base64,UklGRq4AAABXRUJQVlA4IKIAAAAQBACdASoQABwAPu1iqU2ppaOiMAgBMB2JaQAD5sGUjFmfYA8btNCOgAD2b+i6GNZvYAWaU0cp+iQ3JJ55kXCjU9dLGWUZF+rH6abvBzfZb8PCla841W7/3wC9+mOz0Vc/Rh2ThGl+TJku/ziDw+Z0j4AW8DZvcxlV5W3D9bJc1GGy4gqt7obzLDe8Kk9Wdo4HvAfcYTIWls7nEtAhh45FwAA="
   }
 }

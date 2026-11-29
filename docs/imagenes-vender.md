@@ -1,18 +1,26 @@
-# Imágenes — landings /vender
+# Imágenes — captación `/vender`
 
-| Slot | Página | Ratio | Estado | Imagen actual |
-|------|--------|-------|--------|---------------|
-| Hero hub | `/vender`, `/vender/barcelona` | 21:9 | existente | `skyline-tejados` |
-| Hero solares | `/vender/solares` | 21:9 | provisional | `skyline-tejados` + pictograma |
-| Hero locales | `/vender/locales-comerciales` | 21:9 | existente | `fachada-beige` |
-| Hero naves | `/vender/naves-industriales` | 21:9 | provisional | `torre-oscura` |
-| Hero reforma | `/vender/pisos-a-reformar` | 21:9 | existente | `interior-claro` |
-| Hero inquilinos | `/vender/pisos-con-inquilinos` | 21:9 | existente | `interior-calido` |
-| Hero edificios | `/vender/edificios` | 21:9 | existente | `bloques-arbolado` |
-| Cierre | proceso | 4:3 | existente | `reunion-1` |
+Origen: `imagenes/localesnaves/` (14 fotos). Pipeline: `pnpm --filter @pi/web images:optimize` → `public/img/<id>.webp|avif` + entradas en `lib/images.ts`.
 
-**Pendiente:** carpeta local `imagenes/localesnaves/` (14 fotos Pexels del brief del propietario) y pipeline `ImageSlot` — no presentes en el repo del agente. Registrar en `lib/images.ts` cuando se optimicen a `public/img/vender/*`.
+| Id optimizado | Original | Página / uso | Estado |
+|---------------|----------|--------------|--------|
+| `solar-urbano-grua` | jakub-pabis…20074182 | Hero `/vender/solares` | existente |
+| `suelo-urbanizacion-atardecer` | eliezer-fernandes…17861146 | Sección solares, fondo inversores | existente |
+| `suelo-vista-aerea-viviendas` | jorge-alvarado…11201060 | Solares, `/vender/barcelona` | existente |
+| `nave-industrial-fachada` | jan-van-der-wolf…20170984 | Hero naves | existente |
+| `nave-estructura-metalica` | phatvo76-13261149 | Sección naves | existente |
+| `naves-logisticas-aerea` | aerodronmx-33804931 | Sección naves, inversores | existente |
+| `locales-soportal` | brayan-ramirez…37024422 | Hero locales | existente |
+| `calle-comercial-peatonal` | mert-ocak…35639869 | Sección locales (recorte, no OG) | existente |
+| `local-restauracion-esquina` | village-landscape.jpg | Secundaria hostelería (no hero/OG si hay rótulos) | provisional |
+| `piso-a-reformar-obra` | francesco-ungaro-15798784 | Hero reformas | existente |
+| `piso-a-reformar-salon` | francesco-ungaro-15798781 | Sección reformas | existente |
+| `edificio-ladrillo-balcones` | duartefotografia-17919672 | Hero edificios + inquilinos | existente |
+| `edificio-patio-rehabilitar` | ciypho-12128818 | Sección edificios | existente |
+| `local-cerrado-bn` | aysegul…17634487 | Sección locales cerrados | existente |
 
-**Pictogramas:** `components/vender/AssetPictogram.tsx` (SVG monoline, detalle lima).
+Hub `/vender` y `/vender/barcelona`: hero `skyline-tejados` (registro general). Pisos con inquilinos: sin foto de interior dedicada; `interior-calido` como apoyo + pictograma.
 
-**Pisos con inquilinos:** completar `imagenes/vender/inquilinos/` cuando haya foto propia; mientras `interior-calido` + pictograma.
+**Licencia:** Pexels License. Créditos en nombres de archivo. Alt genéricos sin afirmar ciudad ni inmuebles reales de la plataforma.
+
+**Pendiente:** sustituir `village-landscape.jpg` por el original del propietario si difiere del repo remoto; carpeta `imagenes/vender/inquilinos/` para foto interior cuando exista.

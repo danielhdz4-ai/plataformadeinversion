@@ -22,7 +22,12 @@ export type AssetLandingContent = {
   requirements: string[];
   faqs: VenderFaq[];
   heroImageId: ImageId;
+  /** Overlay del hero en secciones oscuras (0–100). */
+  heroOverlay?: number;
   sectionImageId?: ImageId;
+  sectionImageOverlay?: number;
+  sectionImagePosition?: string;
+  sectionImageId2?: ImageId;
   pictogram: AssetTypeId;
 };
 
@@ -118,8 +123,10 @@ export const ASSET_TYPES: AssetLandingContent[] = [
         legalDraft: true,
       },
     ],
-    heroImageId: "skyline-tejados",
-    sectionImageId: "bloques-arbolado",
+    heroImageId: "solar-urbano-grua",
+    heroOverlay: 58,
+    sectionImageId: "suelo-urbanizacion-atardecer",
+    sectionImageOverlay: 62,
     pictogram: "solares",
   },
   {
@@ -154,8 +161,12 @@ export const ASSET_TYPES: AssetLandingContent[] = [
       { q: "¿Trabajáis con cadenas de retail?", a: "Nos centramos en particulares y pequeños propietarios en la fase inicial." },
       { q: "¿Qué pasa si no hay fotos?", a: "Podemos avanzar con datos básicos; las visitas se coordinan después y siempre con tu consentimiento." },
     ],
-    heroImageId: "fachada-beige",
-    sectionImageId: "edificio-moderno",
+    heroImageId: "locales-soportal",
+    heroOverlay: 58,
+    sectionImageId: "calle-comercial-peatonal",
+    sectionImageOverlay: 45,
+    sectionImagePosition: "72% 38%",
+    sectionImageId2: "local-cerrado-bn",
     pictogram: "locales-comerciales",
   },
   {
@@ -190,8 +201,11 @@ export const ASSET_TYPES: AssetLandingContent[] = [
       { q: "¿Garantizáis confidencialidad?", a: "Sí: no publicamos ni compartimos datos identificativos sin tu autorización." },
       { q: "¿Qué documentación es imprescindible?", a: "Mínimo ubicación, superficie y uso. Nota simple y contratos aceleran la revisión.", legalDraft: true },
     ],
-    heroImageId: "torre-oscura",
-    sectionImageId: "bloques-arbolado",
+    heroImageId: "nave-industrial-fachada",
+    heroOverlay: 58,
+    sectionImageId: "nave-estructura-metalica",
+    sectionImageId2: "naves-logisticas-aerea",
+    sectionImageOverlay: 62,
     pictogram: "naves-industriales",
   },
   {
@@ -226,8 +240,10 @@ export const ASSET_TYPES: AssetLandingContent[] = [
       { q: "¿Cuándo se puede visitar?", a: "Cuando tú lo autorices y haya un inversor con interés serio." },
       { q: "¿Trabajáis con pisos ocupados?", a: "Sí, con información clara del estado legal y contractual.", legalDraft: true },
     ],
-    heroImageId: "interior-claro",
-    sectionImageId: "interior-calido",
+    heroImageId: "piso-a-reformar-obra",
+    heroOverlay: 62,
+    sectionImageId: "piso-a-reformar-salon",
+    sectionImageOverlay: 55,
     pictogram: "pisos-a-reformar",
   },
   {
@@ -262,8 +278,10 @@ export const ASSET_TYPES: AssetLandingContent[] = [
       { q: "¿Puedo vender si el contrato es antiguo?", a: "Habitual en Barcelona; necesitamos copia del contrato o resumen de condiciones.", legalDraft: true },
       { q: "¿Ofrecéis tasación oficial?", a: "No. Solo valoración orientativa con la información facilitada." },
     ],
-    heroImageId: "interior-calido",
-    sectionImageId: "fachada-beige",
+    heroImageId: "edificio-ladrillo-balcones",
+    heroOverlay: 62,
+    sectionImageId: "interior-calido",
+    sectionImageOverlay: 50,
     pictogram: "pisos-con-inquilinos",
   },
   {
@@ -298,8 +316,10 @@ export const ASSET_TYPES: AssetLandingContent[] = [
       { q: "¿Ofrecéis exclusiva?", a: "Lo definimos por escrito si avanzamos juntos; no hay exclusiva automática al enviar el formulario." },
       { q: "¿Qué es una ficha ciega?", a: "Resumen anonimizado con tipo de activo, zona aproximada y datos clave, sin nombre ni dirección exacta." },
     ],
-    heroImageId: "bloques-arbolado",
-    sectionImageId: "reunion-1",
+    heroImageId: "edificio-ladrillo-balcones",
+    heroOverlay: 62,
+    sectionImageId: "edificio-patio-rehabilitar",
+    sectionImageOverlay: 55,
     pictogram: "edificios",
   },
 ];

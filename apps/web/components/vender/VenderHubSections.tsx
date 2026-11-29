@@ -51,12 +51,15 @@ export function VenderTypesGrid() {
           <Reveal key={a.id}>
             <Link
               href={`/vender/${a.slug}`}
-              className="flex h-full flex-col rounded-2xl border border-[var(--ds-line)] p-5 transition hover:border-[var(--ds-fg)]"
+              className="flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--ds-line)] transition hover:border-[var(--ds-fg)]"
             >
-              <AssetPictogram id={a.id} className="text-[var(--ds-fg)]" />
-              <h3 className="mt-4 font-heading text-lg">{a.h1.replace(/^Vende tu /, "")}</h3>
-              <p className="mt-2 flex-1 text-sm text-[var(--ds-mute)]">{a.subtitle.slice(0, 120)}…</p>
-              <span className="mt-4 text-sm font-medium underline underline-offset-4">Ver página</span>
+              <ImageSlot id={a.heroImageId} ratio="16/9" overlay={40} rounded={false} bordered />
+              <div className="flex flex-1 flex-col p-5">
+                <AssetPictogram id={a.id} className="text-[var(--ds-fg)]" />
+                <h3 className="mt-4 font-heading text-lg">{a.h1.replace(/^Vende tu /, "")}</h3>
+                <p className="mt-2 flex-1 text-sm text-[var(--ds-mute)]">{a.subtitle.slice(0, 120)}…</p>
+                <span className="mt-4 text-sm font-medium underline underline-offset-4">Ver página</span>
+              </div>
             </Link>
           </Reveal>
         ))}

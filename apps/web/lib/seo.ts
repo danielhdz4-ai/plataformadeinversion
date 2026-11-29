@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import type { ImageId } from "@/lib/images";
+import { ogImageUrl } from "@/lib/images";
 import { PLAN_LIST } from "@/lib/plans";
 import { SITE_URL } from "@/lib/site";
 
@@ -16,9 +18,11 @@ export function pageMetadata(opts: {
   noindex?: boolean;
   follow?: boolean;
   absoluteTitle?: boolean;
+  ogImageId?: ImageId;
 }): Metadata {
   const url = absoluteUrl(opts.path);
   const title = opts.absoluteTitle ? { absolute: opts.title } : opts.title;
+  const ogImage = opts.ogImageId ? absoluteUrl(ogImageUrl(opts.ogImageId)) : undefined;
   return {
     title,
     description: opts.description,
@@ -33,8 +37,14 @@ export function pageMetadata(opts: {
       locale: "es_ES",
       title: opts.title,
       description: opts.description,
+      ...(ogImage ? { images: [{ url: ogImage }] } : {}),
     },
-    twitter: { card: "summary_large_image", title: opts.title, description: opts.description },
+    twitter: {
+      card: "summary_large_image",
+      title: opts.title,
+      description: opts.description,
+      ...(ogImage ? { images: [ogImage] } : {}),
+    },
   };
 }
 

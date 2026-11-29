@@ -10,6 +10,7 @@ export const metadata = pageMetadata({
   description: VENDER_HUB.seoDescription,
   path: VENDER_HUB.path,
   absoluteTitle: true,
+  ogImageId: "skyline-tejados",
 });
 
 export default function VenderHubPage() {

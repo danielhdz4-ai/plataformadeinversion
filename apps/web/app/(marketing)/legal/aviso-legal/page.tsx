@@ -1,5 +1,5 @@
 import { LegalPage, Pending } from "@/components/marketing/LegalPage";
-import { LEGAL, RISK_NOTICE } from "@/lib/legal-config";
+import { HONORARIOS_FALLBACK, LEGAL, RISK_NOTICE } from "@/lib/legal-config";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
@@ -63,6 +63,14 @@ export default function Page() {
         El sitio contiene enlaces a páginas de terceros. {LEGAL.brand} no controla ni responde de sus contenidos o
         políticas.
       </p>
+      <h2>Captación de inmuebles y honorarios</h2>
+      <p>
+        {LEGAL.brand} puede actuar como canal de presentación confidencial entre propietarios e inversores patrimoniales.
+        {LEGAL.registry
+          ? ` Actividad sujeta a la normativa de intermediación inmobiliaria (registro: ${LEGAL.registry}).`
+          : " Los datos registrales de intermediación se publicarán cuando estén disponibles."}
+      </p>
+      <p>{LEGAL.honorariosCopy ?? HONORARIOS_FALLBACK}</p>
       <h2>Legislación y jurisdicción</h2>
       <p>
         Este aviso se rige por la legislación española. Para cualquier controversia, y salvo norma imperativa en favor del

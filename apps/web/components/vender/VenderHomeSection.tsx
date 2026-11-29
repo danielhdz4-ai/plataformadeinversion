@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SectionShell } from "@/components/ui/SectionShell";
+import { ImageSlot } from "@/components/ui/ImageSlot";
 import { ASSET_TYPES } from "@/content/vender";
 import { Button } from "@/components/ui/Button";
 import { Reveal } from "@/components/marketing/Reveal";
@@ -23,10 +24,13 @@ export function VenderHomeSection() {
           <Reveal key={a.id} delay={i * 0.05}>
             <Link
               href={`/vender/${a.slug}`}
-              className="flex items-center gap-4 rounded-xl border border-[var(--ds-line)] p-4 transition hover:border-[var(--ds-fg)]"
+              className="overflow-hidden rounded-xl border border-[var(--ds-line)] transition hover:border-[var(--ds-fg)]"
             >
-              <AssetPictogram id={a.id} size={40} className="text-[var(--ds-fg)]" />
-              <span className="text-sm font-medium">{a.h1.replace(/^Vende tu /, "").replace(/^Vende /, "")}</span>
+              <ImageSlot id={a.heroImageId} ratio="16/9" overlay={38} rounded={false} />
+              <div className="flex items-center gap-3 p-4">
+                <AssetPictogram id={a.id} size={36} className="text-[var(--ds-fg)]" />
+                <span className="text-sm font-medium">{a.h1.replace(/^Vende tu /, "").replace(/^Vende /, "")}</span>
+              </div>
             </Link>
           </Reveal>
         ))}

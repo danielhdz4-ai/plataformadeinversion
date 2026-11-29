@@ -20,6 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     description: a.seoDescription,
     path: `/vender/${a.slug}`,
     absoluteTitle: true,
+    ogImageId: a.heroImageId,
   });
 }
 

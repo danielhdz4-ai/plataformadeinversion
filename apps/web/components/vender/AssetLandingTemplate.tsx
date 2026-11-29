@@ -26,7 +26,13 @@ export function AssetLandingTemplate({ content }: { content: AssetLandingContent
       <JsonLd data={[service, faqPageLd(content.faqs)]} />
       <section className="ds ds-dark relative overflow-hidden border-b border-white/10">
         <div className="absolute inset-0">
-          <ImageSlot id={content.heroImageId} ratio="21/9" priority overlay={58} className="h-full w-full object-cover" />
+          <ImageSlot
+            id={content.heroImageId}
+            ratio="21/9"
+            priority
+            overlay={content.heroOverlay ?? 58}
+            className="h-full w-full object-cover"
+          />
         </div>
         <div className="relative mx-auto flex max-w-[1180px] flex-col gap-6 px-5 py-24 sm:px-8 lg:py-32">
           <AssetPictogram id={content.pictogram} size={56} className="text-lime-300" />
@@ -68,11 +74,27 @@ export function AssetLandingTemplate({ content }: { content: AssetLandingContent
           </Reveal>
           {content.sectionImageId ? (
             <Reveal delay={0.05}>
-              <ImageSlot id={content.sectionImageId} ratio="4/3" overlay={50} />
+              <ImageSlot
+                id={content.sectionImageId}
+                ratio="4/3"
+                overlay={content.sectionImageOverlay ?? 50}
+                position={content.sectionImagePosition}
+              />
             </Reveal>
           ) : null}
         </div>
       </SectionShell>
+
+      {content.sectionImageId2 ? (
+        <SectionShell variant="light" labelledBy="contexto-activo">
+          <div className="mx-auto max-w-4xl">
+            <h2 id="contexto-activo" className="sr-only">
+              Contexto del activo
+            </h2>
+            <ImageSlot id={content.sectionImageId2} ratio="16/9" overlay={content.sectionImageOverlay ?? 40} />
+          </div>
+        </SectionShell>
+      ) : null}
 
       <SectionShell variant="light" labelledBy="como-funciona" id="como-funciona">
         <h2 id="como-funciona" className="font-heading text-title font-medium">
@@ -86,6 +108,12 @@ export function AssetLandingTemplate({ content }: { content: AssetLandingContent
             </li>
           ))}
         </ol>
+        {content.id === "edificios" || content.id === "pisos-a-reformar" ? (
+          <div className="mt-12 max-w-xl">
+            <ImageSlot id="reunion-1" ratio="4/3" overlay={35} />
+            <p className="mt-3 text-xs text-[var(--ds-mute)]">Cierre acompañado hasta notaría cuando las partes lo desean.</p>
+          </div>
+        ) : null}
       </SectionShell>
 
       <SectionShell variant="dark" labelledBy="requisitos">
