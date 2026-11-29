@@ -25,8 +25,10 @@ function PlansView() {
               </>
             ) : (
               <>
-                Tu cuenta está en el plan <strong>Gratis</strong>. Los planes de pago se activan en cuanto se habilite
-                el cobro; solicita tu plan y te avisaremos el primer día. Sin permanencia.
+                El plan <strong>Gratis</strong> es una <strong>vista previa</strong>: ves la plataforma y hasta 10
+                oportunidades. Para fichas completas, análisis de mercado, enlaces al anuncio original, IA y exportación
+                necesitas <strong>Starter</strong> o <strong>Plus</strong>. El cobro se activará próximamente; puedes
+                solicitar tu plan ya. Sin permanencia.
               </>
             )}
           </p>

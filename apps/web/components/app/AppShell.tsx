@@ -2,17 +2,26 @@
 
 import { AccountMenu } from "@/components/app/AccountMenu";
 import { AppSidebar } from "@/components/app/AppSidebar";
+import { PreviewModeBanner } from "@/components/platform/PaywallCard";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { isFullscreenRequested, useAppFullscreen } from "@/lib/ui/use-app-fullscreen";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const scanMode = pathname.startsWith("/app/scan");
+  const ent = useEntitlements();
+
+  useEffect(() => {
+    document.documentElement.classList.add("app-boutique");
+    return () => document.documentElement.classList.remove("app-boutique");
+  }, []);
   const { fullscreen, toggle } = useAppFullscreen(isFullscreenRequested(searchParams?.toString() ?? null));
 
   return (
-    <div className="app-shell flex h-screen overflow-hidden bg-void text-ink">
+    <div className="app-shell app-boutique flex h-screen overflow-hidden bg-void text-ink">
       <AppSidebar />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="app-header-bar flex shrink-0 items-center justify-between gap-4 border-b border-line bg-void px-4 py-2.5 text-ink md:px-6">
@@ -34,7 +43,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           ? "Ficha del inmueble"
                           : pathname.startsWith("/app/premium")
                             ? "Planes"
-                            : "Inicio"}
+                            : pathname.startsWith("/app/ajustes")
+                              ? "Ajustes"
+                              : "Inicio"}
             </span>
           </div>
 
@@ -52,6 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <AccountMenu />
           </div>
         </header>
+        {!ent.loading && ent.previewMode && <PreviewModeBanner />}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { AffordabilityCard } from "@/components/investment/AffordabilityCard";
 import { RoiScanMap } from "@/components/map/RoiScanMapLazy";
+import { ScanRunProgress } from "@/components/scan/ScanRunProgress";
 import { MapListingDetailModal } from "@/components/map/MapListingDetailModal";
 import { ScanWizardSteps } from "@/components/scan/ScanWizardSteps";
 import { Badge } from "@/components/ui/Badge";
@@ -778,12 +779,7 @@ function NewScanPageContent() {
         />
       </div>
 
-      {loading && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-raised/80">
-          <div className="h-10 w-10 animate-spin rounded-full border-2 border-lime border-t-transparent" />
-          <p className="mt-3 text-sm font-medium">Recopilando anuncios y ROI…</p>
-        </div>
-      )}
+      {loading && <ScanRunProgress />}
 
       <MapListingDetailModal
         listingId={selectedPinId}
