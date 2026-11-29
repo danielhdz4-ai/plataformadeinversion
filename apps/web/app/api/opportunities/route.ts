@@ -3,12 +3,12 @@ import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { buildSummariesBatch } from "@/lib/listing/build-summaries-batch";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import {
-  listingWithinFreshWindow,
   OPPORTUNITY_FEED_DEFAULTS,
-  qualifiesAsOpportunity,
+  listingWithinFreshWindow,
   quickOpportunityCandidate,
 } from "@/lib/listing/opportunity-qualify";
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import {
@@ -22,20 +22,29 @@ import { probeSupabase } from "@/lib/ops/verify-supabase";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 
+/**
+ * Escaparate de Oportunidades.
+ *
+ * Rendimiento: el feed devuelve solo las tarjetas (precio, m², descuento, score,
+ * foto, municipio y pin). El resumen completo (INE, comparables, demografía,
+ * notariado) se pide aparte al abrir una ficha, con
+ * /api/opportunities?summary=ID. Antes cada tarjeta arrastraba ~2 KB de resumen:
+ * 447 KB por 200 pisos y 8,7 s de respuesta.
+ */
 const RETURN_LIMIT = 200;
-const LEGACY_CANDIDATE_LIMIT = 350;
-/** Filtros del feed: «interesantes» = inversión viva y accesible, no piso de lujo sin líquido. */
 const FEED_PRICE_MIN = 25_000;
 const FEED_PRICE_MAX = 600_000;
 const FEED_SQM_MIN = 30;
 const FEED_DISCOUNT_MIN = 4;
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 const LISTING_SELECT = `
   id, title, price, sqm, city, postal_code, ccaa, source_portal, source_url,
   thumbnail_url, bedrooms, bathrooms, scraped_at, property_kind,
   is_opportunity, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid,
-  opportunity_computed_at,
-  price_drop_pct, price_previous,
+  opportunity_computed_at, price_drop_pct, price_previous,
   listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count )
 `;
 
@@ -46,56 +55,56 @@ type Inv = {
   comparables_count: number;
 };
 
+type Row = Record<string, unknown>;
+
 function invRow(raw: unknown): Inv | null {
   if (Array.isArray(raw)) return (raw[0] as Inv) ?? null;
   return (raw as Inv) ?? null;
 }
 
-/** Descarte del feed: valoraciones absurdas y anuncios que no son una oportunidad real. */
 function isFeedWorthy(discountPct: number | null, roiGross: number | null, price: number): boolean {
   if (discountPct != null && (discountPct < -20 || discountPct > 60)) return false;
   if ((discountPct ?? 0) >= FEED_DISCOUNT_MIN) return true;
   if ((roiGross ?? 0) >= 6) return true;
-  // Entrada accesible con rentabilidad decente: el usuario ve catálogo, no un vacío.
   if (price <= 250_000 && (roiGross ?? 0) >= 5) return true;
   return false;
 }
 
-function rowToItem(r: Record<string, unknown>, summary: ListingSummary) {  const opp = summary.opportunity;
-  // La valoración guardada por el job puede venir de datos antiguos: si el
-  // cálculo al vuelo descarta la valoración, manda el cálculo.
-  const storedMid =
-    r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null;
-  const valuation =
-    opp.valuationMid != null || storedMid == null
-      ? opp
-      : { ...opp, valuationMid: storedMid, valuationConfidence: "low" as const };
+/** Tarjeta ligera: sin `summary`. El cliente calcula el score con estos campos. */
+function rowToCard(r: Row) {
+  const inv = invRow(r.listing_investment);
+  const price = Number(r.price);
+  const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
+  const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
+  const roiRaw = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
+  const roi =
+    grossRoiForDisplay(roiRaw, inv?.rent_confidence ?? null, inv?.comparables_count ?? null) ?? roiRaw;
+  const discount =
+    r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
+  const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;
+
   return {
     id: r.id as string,
     title: cleanListingTitle(r.title as string, r.property_kind as string | null),
     city: r.city as string | null,
     postalCode: r.postal_code as string | null,
-    price: Number(r.price),
-    sqm: resolveListingSqm(r.sqm as number | null, r.title as string | null),
+    price,
+    sqm,
     bedrooms: r.bedrooms as number | null,
     bathrooms: r.bathrooms as number | null,
     sourcePortal: r.source_portal as string | null,
     sourceUrl: r.source_url as string | null,
     thumbnailUrl: r.thumbnail_url as string | null,
     scrapedAt: r.scraped_at as string | null,
+    propertyKind: r.property_kind as string | null,
     lng: null as number | null,
     lat: null as number | null,
-    roi:
-      grossRoiForDisplay(
-        summary.roi.grossRoiPct,
-        summary.roi.rentConfidence,
-        summary.roi.comparablesCount
-      ) ?? summary.roi.grossRoiPct,
-    rentEst: summary.roi.rentEstMonthly,
-    rentConfidence: summary.roi.rentConfidence,
-    isOpportunity: true as const,
-    opportunity: valuation,
-    summary,
+    roi,
+    rentEst: rent,
+    rentConfidence: inv?.rent_confidence ?? null,
+    discountPct: discount,
+    valuationMid: r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null,
+    score: storedScore,
     computedAt: (r.opportunity_computed_at as string | null) ?? null,
     priceDropPct: r.price_drop_pct != null ? Number(r.price_drop_pct) : null,
     pricePrevious: r.price_previous != null ? Number(r.price_previous) : null,
@@ -121,247 +130,136 @@ async function attachPins(
   }
 }
 
-function rowForSummary(r: Record<string, unknown>) {
-  const inv = invRow(r.listing_investment);
-  return {
-    id: r.id as string,
-    price: Number(r.price),
-    sqm: resolveListingSqm(r.sqm as number | null, r.title as string | null),
-    title: r.title as string | null,
-    bedrooms: r.bedrooms as number | null,
-    postal_code: r.postal_code as string | null,
-    city: r.city as string | null,
-    ccaa: r.ccaa as string | null,
-    source_portal: r.source_portal as string | null,
-    source_url: r.source_url as string | null,
-    scraped_at: r.scraped_at as string | null,
-    listing_investment: inv
-      ? {
-          rent_est: inv.rent_est != null ? Number(inv.rent_est) : null,
-          roi_gross: inv.roi_gross != null ? Number(inv.roi_gross) : null,
-          rent_confidence: inv.rent_confidence,
-          comparables_count: Number(inv.comparables_count ?? 0),
-        }
-      : null,
-  };
+function freshSinceIso() {
+  return new Date(Date.now() - OPPORTUNITY_FEED_DEFAULTS.maxScrapedAgeDays * 86400000).toISOString();
 }
 
-async function loadFromStoredFlags(
+function residential(rows: Row[]) {
+  return rows.filter(
+    (r) =>
+      isResidentialPropertyKind(r.property_kind as string | null) &&
+      listingWithinFreshWindow(r.scraped_at as string | null)
+  );
+}
+
+/** 1) Feed nacional marcado por el job (camino rápido). */
+async function loadStoredFlags(
   supabase: Awaited<ReturnType<typeof getDbClient>>,
   cp: string | undefined,
   max: number
 ) {
-  const freshSince = new Date(
-    Date.now() - OPPORTUNITY_FEED_DEFAULTS.maxScrapedAgeDays * 86400000
-  ).toISOString();
-
   let q = supabase
     .from("listings")
     .select(LISTING_SELECT)
     .eq("status", "active")
     .eq("operation", "sale")
     .eq("is_opportunity", true)
-    .gte("scraped_at", freshSince)
+    .gte("scraped_at", freshSinceIso())
     .gte("price", FEED_PRICE_MIN)
     .lte("price", FEED_PRICE_MAX)
     .gte("sqm", FEED_SQM_MIN)
     .neq("source_portal", "demo")
+    .order("opportunity_score", { ascending: false, nullsFirst: false })
     .order("scraped_at", { ascending: false })
-    .limit(Math.min(500, max * 3));
+    .limit(Math.min(500, max * 2));
 
   if (cp?.length === 5) q = q.eq("postal_code", cp);
 
-  const { data: rows, error } = await q;
+  const { data, error } = await q;
   if (error) throw error;
-
-  const residential = (rows ?? []).filter(
-    (r) =>
-      isResidentialPropertyKind(r.property_kind as string | null) &&
-      listingWithinFreshWindow(r.scraped_at as string | null)
-  );
-
-  if (!residential.length) {
-    return { items: [], totalQualified: 0, scanned: 0, source: "stored" as const };
-  }
-
-  const forSummary = residential.map((r) => rowForSummary(r as Record<string, unknown>));
-  const summaries = await buildSummariesBatch(supabase, forSummary);
-
-  const items = [];
-  for (const row of forSummary) {
-    const summary = summaries[row.id];
-    if (!summary) continue;
-    const roi = summary.roi.grossRoiPct;
-    if (!isFeedWorthy(summary.opportunity.discountPct, roi, row.price)) continue;
-    if (!qualifiesAsOpportunity(summary.opportunity, roi, row.price)) continue;
-    const r = residential.find((x) => x.id === row.id)!;
-    items.push(rowToItem(r as Record<string, unknown>, summary));
-  }
-
-  items.sort((a, b) => {
-    const ta = Date.parse(a.scrapedAt ?? "") || 0;
-    const tb = Date.parse(b.scrapedAt ?? "") || 0;
-    if (tb !== ta) return tb - ta;
-    return (b.summary.opportunity.opportunityScore ?? 0) - (a.summary.opportunity.opportunityScore ?? 0);
-  });
-
-  const slice = items.slice(0, max);
-  await attachPins(supabase, slice);
-
-  return {
-    items: slice,
-    totalQualified: Math.max(items.length, residential.length),
-    scanned: residential.length,
-    source: "stored" as const,
-  };
+  return residential((data ?? []) as Row[]);
 }
 
-/** Fallback si la migración/job aún no corrieron en prod. */
-async function loadLegacyCompute(
+/**
+ * 2) Escaparate nacional: vivienda accesible y reciente de toda España.
+ *    Ordena por economías reales (€/m² frente a la referencia provincial y ROI)
+ *    sin tener que construir resúmenes completos.
+ */
+async function loadNationalEscaparate(
   supabase: Awaited<ReturnType<typeof getDbClient>>,
   cp: string | undefined,
   max: number
 ) {
-  const freshSince = new Date(
-    Date.now() - OPPORTUNITY_FEED_DEFAULTS.maxScrapedAgeDays * 86400000
-  ).toISOString();
-
   let q = supabase
     .from("listings")
     .select(LISTING_SELECT)
     .eq("status", "active")
-    .gte("scraped_at", freshSince)
-    .order("scraped_at", { ascending: false })
-    .limit(LEGACY_CANDIDATE_LIMIT);
-
-  if (cp?.length === 5) q = q.eq("postal_code", cp);
-
-  const { data: rows, error } = await q;
-  if (error) throw error;
-
-  const residential = (rows ?? []).filter((r) =>
-    isResidentialPropertyKind(r.property_kind as string | null)
-  );
-
-  const candidates = residential.filter((r) => {
-    const inv = invRow(r.listing_investment);
-    const rent = resolveRentEstMonthly(Number(r.price), inv?.rent_est ?? null);
-    const roi = resolveListingGrossRoiPct(Number(r.price), rent, inv?.roi_gross ?? null);
-    return quickOpportunityCandidate({
-      roiGross: roi,
-      sourcePortal: r.source_portal as string,
-      price: Number(r.price),
-    });
-  });
-
-  const pool = candidates.length >= 12 ? candidates : residential.slice(0, 120);
-
-  const forSummary = pool.map((r) => {
-    const inv = invRow(r.listing_investment);
-    return {
-      id: r.id as string,
-      price: Number(r.price),
-      sqm: resolveListingSqm(r.sqm as number | null, r.title as string | null),
-      title: r.title as string | null,
-      bedrooms: r.bedrooms as number | null,
-      postal_code: r.postal_code as string | null,
-      city: r.city as string | null,
-      ccaa: r.ccaa as string | null,
-      source_portal: r.source_portal as string | null,
-      source_url: r.source_url as string | null,
-      scraped_at: r.scraped_at as string | null,
-      listing_investment: inv
-        ? {
-            rent_est: inv.rent_est != null ? Number(inv.rent_est) : null,
-            roi_gross: inv.roi_gross != null ? Number(inv.roi_gross) : null,
-            rent_confidence: inv.rent_confidence,
-            comparables_count: Number(inv.comparables_count ?? 0),
-          }
-        : null,
-    };
-  });
-
-  const summaries = await buildSummariesBatch(supabase, forSummary);
-  const items = [];
-  for (const row of forSummary) {
-    const summary = summaries[row.id];
-    const opp = summary?.opportunity;
-    const roi = summary?.roi.grossRoiPct ?? null;
-    if (!opp || !isFeedWorthy(opp.discountPct, roi, row.price)) continue;
-    const r = pool.find((x) => x.id === row.id)!;
-    items.push(rowToItem(r as Record<string, unknown>, summary));
-  }
-
-  items.sort((a, b) => (b.opportunity.opportunityScore ?? 0) - (a.opportunity.opportunityScore ?? 0));
-  const slice = items.slice(0, max);
-  await attachPins(supabase, slice);
-
-  return {
-    items: slice,
-    totalQualified: Math.max(items.length, pool.length),
-    scanned: pool.length,
-    source: "computed" as const,
-  };
-}
-
-/** Feed nacional de respaldo: vivienda accesible reciente de toda España. */
-async function loadNationalCatalog(
-  supabase: Awaited<ReturnType<typeof getDbClient>>,
-  max: number
-) {
-  const freshSince = new Date(
-    Date.now() - OPPORTUNITY_FEED_DEFAULTS.maxScrapedAgeDays * 86400000
-  ).toISOString();
-
-  const { data, error } = await supabase
-    .from("listings")
-    .select(LISTING_SELECT)
-    .eq("status", "active")
     .eq("operation", "sale")
-    .gte("scraped_at", freshSince)
+    .gte("scraped_at", freshSinceIso())
     .gte("price", FEED_PRICE_MIN)
     .lte("price", FEED_PRICE_MAX)
     .gte("sqm", FEED_SQM_MIN)
     .neq("source_portal", "demo")
     .order("scraped_at", { ascending: false })
-    .limit(Math.min(1200, max * 3));
+    .limit(Math.min(600, max * 3));
 
+  if (cp?.length === 5) q = q.eq("postal_code", cp);
+
+  const { data, error } = await q;
   if (error) throw error;
 
-  const residential = (data ?? []).filter(
-    (r) =>
-      isResidentialPropertyKind(r.property_kind as string | null) &&
-      listingWithinFreshWindow(r.scraped_at as string | null)
-  );
-  if (!residential.length) {
-    return { items: [], totalQualified: 0, scanned: 0, source: "national" as const };
-  }
+  const rows = residential((data ?? []) as Row[]);
+  const scored = rows
+    .map((r) => {
+      const card = rowToCard(r);
+      if (!isFeedWorthy(card.discountPct, card.roi, card.price)) return null;
+      // Prioridad: chollo real → rentabilidad → frescura.
+      const bonus =
+        (card.discountPct ?? 0) * 1.5 +
+        (card.roi ?? 0) * 2 +
+        (card.scrapedAt && Date.now() - Date.parse(card.scrapedAt) < 7 * 86400000 ? 12 : 0);
+      return { card, score: Math.round((card.score ?? 40) + bonus) };
+    })
+    .filter((x): x is { card: ReturnType<typeof rowToCard>; score: number } => x != null)
+    .sort((a, b) => b.score - a.score);
 
-  const forSummary = residential.map((r) => rowForSummary(r as Record<string, unknown>));
-  const summaries = await buildSummariesBatch(supabase, forSummary);
+  return scored.map((x) => ({ ...x.card, score: Math.max(x.card.score ?? 0, Math.min(100, x.score)) }));
+}
 
-  const items = [];
-  for (const row of forSummary) {
-    const summary = summaries[row.id];
-    if (!summary) continue;
-    const r = residential.find((x) => x.id === row.id)!;
-    items.push(rowToItem(r as Record<string, unknown>, summary));
-  }
-  items.sort((a, b) => {
-    const sa = a.opportunity.opportunityScore ?? 0;
-    const sb = b.opportunity.opportunityScore ?? 0;
-    if (sb !== sa) return sb - sa;
-    return (Date.parse(b.scrapedAt ?? "") || 0) - (Date.parse(a.scrapedAt ?? "") || 0);
-  });
+/** 3) Último recurso: cualquier vivienda activa en venta (sin recortar por precio). */
+async function loadFallback(
+  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  cp: string | undefined,
+  max: number
+) {
+  let q = supabase
+    .from("listings")
+    .select(LISTING_SELECT)
+    .eq("status", "active")
+    .eq("operation", "sale")
+    .neq("source_portal", "demo")
+    .gt("price", 5000)
+    .order("scraped_at", { ascending: false })
+    .limit(Math.min(600, max * 3));
+  if (cp?.length === 5) q = q.eq("postal_code", cp);
+  const { data, error } = await q;
+  if (error) throw error;
+  return residential((data ?? []) as Row[]).map(rowToCard);
+}
 
-  const slice = items.slice(0, max);
-  await attachPins(supabase, slice);
-  return {
-    items: slice,
-    totalQualified: items.length,
-    scanned: residential.length,
-    source: "national" as const,
-  };
+/** Recap precalculado para un piso concreto (al abrir la ficha). */
+async function summarizeOne(
+  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  row: Row
+) {
+  const inv = invRow(row.listing_investment);
+  const summary = await buildSummariesBatch(supabase, [
+    {
+      id: row.id as string,
+      price: Number(row.price),
+      sqm: resolveListingSqm(row.sqm as number | null, row.title as string | null),
+      title: row.title as string | null,
+      bedrooms: row.bedrooms as number | null,
+      postal_code: row.postal_code as string | null,
+      city: row.city as string | null,
+      ccaa: row.ccaa as string | null,
+      source_portal: row.source_portal as string | null,
+      source_url: row.source_url as string | null,
+      scraped_at: row.scraped_at as string | null,
+      listing_investment: inv,
+    },
+  ]);
+  return summary[row.id as string] ?? null;
 }
 
 export async function GET(req: NextRequest) {
@@ -379,34 +277,75 @@ export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
   const cp = p.get("cp")?.replace(/\D/g, "").slice(0, 5);
   const max = Math.min(Number(p.get("limit") ?? RETURN_LIMIT), 500);
-  const forceCompute = p.get("legacy") === "1";
+  const withSummaryId = p.get("summary");
 
   try {
-    if (!forceCompute) {
-      const stored = await loadFromStoredFlags(supabase, cp, max);
-      if (stored.items.length > 0) {
-        return NextResponse.json({ ...stored, cp: cp ?? null });
+    // Resumen de un solo inmueble (ficha abierta).
+    if (withSummaryId) {
+      const { data, error } = await supabase
+        .from("listings")
+        .select(LISTING_SELECT)
+        .eq("id", withSummaryId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return NextResponse.json({ error: "not_found" }, { status: 404 });
+      const summary = await summarizeOne(supabase, data as Row);
+      return NextResponse.json({ summary });
+    }
+
+    let rows = await loadStoredFlags(supabase, cp, max);
+    let source: "stored" | "escaparate" | "fallback" = "stored";
+
+    if (rows.length < Math.min(12, max)) {
+      const esc = await loadNationalEscaparate(supabase, cp, max);
+      if (esc.length > rows.length) {
+        const seen = new Set(rows.map((r) => r.id as string));
+        const merged = [...rows.map(rowToCard), ...esc.filter((e) => !seen.has(e.id))];
+        const slice = merged.slice(0, max);
+        await attachPins(supabase, slice);
+        return NextResponse.json({
+          items: slice,
+          totalQualified: merged.length,
+          scanned: merged.length,
+          source: "escaparate",
+          cp: cp ?? null,
+        });
       }
     }
 
-    const legacy = await loadLegacyCompute(supabase, cp, max);
-    if (legacy.items.length > 0 || cp) {
-      return NextResponse.json({ ...legacy, cp: cp ?? null });
+    if (!rows.length) {
+      const fb = await loadFallback(supabase, cp, max);
+      source = "fallback";
+      const slice = fb.slice(0, max);
+      await attachPins(supabase, slice);
+      return NextResponse.json({
+        items: slice,
+        totalQualified: fb.length,
+        scanned: fb.length,
+        source,
+        cp: cp ?? null,
+      });
     }
 
-    /** Sin zona ni oportunidades marcadas: catálogo nacional accesible. */
-    const national = await loadNationalCatalog(supabase, max);
-    return NextResponse.json({ ...national, cp: null });
+    const items = rows.map(rowToCard);
+    const slice = items.slice(0, max);
+    await attachPins(supabase, slice);
+    return NextResponse.json({
+      items: slice,
+      totalQualified: items.length,
+      scanned: rows.length,
+      source,
+      cp: cp ?? null,
+    });
   } catch (e) {
     const message = dbErrorFromUnknown(e);
-    if (message.includes("is_opportunity") || message.includes("opportunity_score")) {
-      const legacy = await loadLegacyCompute(supabase, cp, max);
-      return NextResponse.json({ ...legacy, cp: cp ?? null, source: "computed" });
-    }
     if (isLikelyUnreachable(message)) {
       const probe = await probeSupabase();
       return NextResponse.json(unreachableSupabasePayload(probe), { status: 503 });
     }
-    return NextResponse.json({ error: publicDbError("api/opportunities", message), code: "DB" }, { status: 500 });
+    return NextResponse.json(
+      { error: publicDbError("api/opportunities", message), code: "DB" },
+      { status: 500 }
+    );
   }
 }

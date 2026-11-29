@@ -44,7 +44,11 @@ type OppRow = {
   roi: number | null;
   rentEst: number | null;
   rentConfidence: string | null;
-  summary: ListingSummary;
+  /** Feed ligero: el resumen se pide aparte al abrir la ficha. */
+  score?: number | null;
+  discountPct?: number | null;
+  valuationMid?: number | null;
+  summary?: ListingSummary | null;
 };
 
 type ViewMode = "grid" | "list" | "map";
@@ -82,7 +86,9 @@ function OportunidadesPageContent() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [totalQualified, setTotalQualified] = useState(0);
-  const [feedSource, setFeedSource] = useState<"stored" | "computed" | "zone" | null>(null);
+  const [feedSource, setFeedSource] = useState<
+    "stored" | "computed" | "escaparate" | "fallback" | "national" | "zone" | null
+  >(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [locationQuery, setLocationQuery] = useState("");
   const [activeCp, setActiveCp] = useState<string | null>(null);
@@ -172,7 +178,7 @@ function OportunidadesPageContent() {
       const body = (await res.json()) as {
         items?: OppRow[];
         totalQualified?: number;
-        source?: "stored" | "computed";
+        source?: "stored" | "computed" | "escaparate" | "fallback" | "national" | "zone";
         error?: string;
       };
       if (!res.ok) {
@@ -291,13 +297,7 @@ function OportunidadesPageContent() {
 
   useEffect(() => {
     if (zone) void loadZoneFeed(zone, { live: true, waitScrape: false });
-    else if (activeCp) void loadFeed(activeCp);
-    else {
-      setLoading(false);
-      setItems([]);
-      setFeedSource(null);
-      setTotalQualified(0);
-    }
+    else void loadFeed(activeCp);
   }, [zone, activeCp, loadFeed, loadZoneFeed, filters.maxScrapedAgeDays]);
 
   useEffect(() => {
@@ -331,7 +331,7 @@ function OportunidadesPageContent() {
 
   const feedSummaries = useMemo(() => {
     const m: Record<string, ListingSummary> = {};
-    for (const it of items) m[it.id] = it.summary;
+    for (const it of items) if (it.summary) m[it.id] = it.summary;
     return m;
   }, [items]);
 
@@ -360,7 +360,8 @@ function OportunidadesPageContent() {
       .sort((a, b) => (order.get(a.id)! ?? 0) - (order.get(b.id)! ?? 0));
   }, [items, filters, sort, feedSummaries]);
 
-  const summaryIds = useMemo(() => filtered.map((r) => r.id).slice(0, 60), [filtered]);
+  /** Solo el detalle del piso abierto: el feed ya trae todo lo de la tarjeta. */
+  const summaryIds = useMemo(() => (selected ? [selected] : []), [selected]);
 
   const {
     summaries: fetchedSummaries,
@@ -576,8 +577,8 @@ function OportunidadesPageContent() {
 
           {!loading && filtered.length === 0 && !loadError && !zone && !activeCp && (
             <AppEmptyState
-              title="Empieza por una zona"
-              description="Escribe un CP de 5 dígitos (ej. 04638, 33201). El sistema importa portales para esa zona y te muestra solo inventario reciente."
+              title="No hay escaparate cargado"
+              description="No se pudo precargar el catálogo nacional. Escribe un CP de 5 dígitos (ej. 04638) para importar anuncios de esa zona."
             />
           )}
 

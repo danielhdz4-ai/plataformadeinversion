@@ -25,7 +25,9 @@ type FeedItem = {
   scrapedAt: string | null;
   roi: number | null;
   rentEst: number | null;
-  summary: ListingSummary;
+  discountPct?: number | null;
+  score?: number | null;
+  summary?: ListingSummary | null;
 };
 
 type FeedResponse = {
@@ -104,7 +106,7 @@ function cardProps(item: FeedItem, index: number) {
     rentEst: item.rentEst,
     sourceUrl: item.sourceUrl,
     scrapedAt: item.scrapedAt,
-    summary: item.summary,
+    summary: item.summary ?? null,
     returnTo: "/app/inicio",
     index,
   };
@@ -172,19 +174,13 @@ export default function InicioPage() {
   }, []);
 
   const { top, cheapest, maxDiscount, avgNet, provinces, newThisWeek } = useMemo(() => {
-    const withScore = [...items].sort(
-      (a, b) => (b.summary.opportunity.opportunityScore ?? 0) - (a.summary.opportunity.opportunityScore ?? 0)
-    );
+    const withScore = [...items].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     const cheap = [...items]
       .filter((i) => i.price > 0)
       .sort((a, b) => a.price - b.price)
       .slice(0, 20);
-    const discounts = items
-      .map((i) => i.summary.opportunity.discountPct)
-      .filter((d): d is number => d != null);
-    const nets = items
-      .map((i) => i.summary.roi.grossRoiPct)
-      .filter((d): d is number => d != null);
+    const discounts = items.map((i) => i.discountPct).filter((d): d is number => d != null);
+    const nets = items.map((i) => i.roi).filter((d): d is number => d != null);
     const cities = new Set(items.map((i) => i.city).filter(Boolean));
     const weekAgo = Date.now() - 7 * 86400000;
     const fresh = items.filter((i) => i.scrapedAt && Date.parse(i.scrapedAt) >= weekAgo).length;
@@ -199,8 +195,8 @@ export default function InicioPage() {
   }, [items]);
 
   const bestDeal = items.reduce<FeedItem | null>((best, it) => {
-    const d = it.summary.opportunity.discountPct ?? 0;
-    const bd = best?.summary.opportunity.discountPct ?? 0;
+    const d = it.discountPct ?? 0;
+    const bd = best?.discountPct ?? 0;
     return d > bd ? it : best;
   }, null);
 
@@ -208,11 +204,7 @@ export default function InicioPage() {
   const scoreTop = (n: number) =>
     [...items]
       .filter((it) => it.price >= 60_000 && it.price <= 350_000 && (it.sqm ?? 0) >= 45)
-      .sort(
-        (a, b) =>
-          (b.summary.opportunity.opportunityScore ?? 0) -
-          (a.summary.opportunity.opportunityScore ?? 0)
-      )
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
       .slice(0, n);
 
   return (
@@ -252,8 +244,7 @@ export default function InicioPage() {
                   href={`/app/listings/${bestDeal.id}`}
                   className="ml-1 text-xs font-semibold text-lime underline-offset-4 hover:underline"
                 >
-                  El chollo del día: −
-                  {Math.round(bestDeal.summary.opportunity.discountPct ?? 0)} % en{" "}
+                  El chollo del día: −{Math.round(bestDeal.discountPct ?? 0)} % en{" "}
                   {decodeListingTitle(bestDeal.city ?? "")}
                 </Link>
               )}
@@ -368,8 +359,9 @@ export default function InicioPage() {
                     <span className="text-right">Neta</span>
                   </div>
                   {top.slice(0, 3).map((it, i) => {
-                    const roi = it.summary.roi;
-                    const extra = roi.purchaseTaxAmount + (it.price * 0.01 + 300);
+                    const taxPct = it.summary?.roi.purchaseTaxPct ?? 10;
+                    const extra = it.price * (taxPct / 100) + (it.price * 0.01 + 300);
+                    const grossRoi = it.roi ?? null;
                     return (
                       <Link
                         key={it.id}
@@ -387,7 +379,7 @@ export default function InicioPage() {
                           {(it.price + extra).toLocaleString("es-ES")} €
                         </span>
                         <span className="text-right font-bold tabular-nums text-lime">
-                          {roi.grossRoiPct != null ? `${roi.grossRoiPct.toFixed(1)} %` : "—"}
+                          {grossRoi != null ? `${grossRoi.toFixed(1)} %` : "—"}
                         </span>
                       </Link>
                     );

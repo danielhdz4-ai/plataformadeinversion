@@ -107,10 +107,9 @@ export function RadarOpportunityCard({
   const isRecent = !isNew && opportunity.scrapedAgeDays != null && opportunity.scrapedAgeDays <= 21;
   const ageLabel = formatScrapedAgeEs(opportunity.scrapedAgeDays);
   const origin = listingOrigin(scrapedAt);
-  const valuationLine = valuationDiscountCopy(
-    opportunity.discountPct,
-    opportunity.valuationConfidence
-  );
+  const valuationLine = summary
+    ? valuationDiscountCopy(opportunity.discountPct, opportunity.valuationConfidence)
+    : null;
   const isAuction = opportunity.sellerKind === "auction";
   const deal = computeDealNumbers({
     price,
