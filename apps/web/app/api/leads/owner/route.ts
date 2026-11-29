@@ -55,7 +55,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No se pudo guardar la solicitud." }, { status: 503 });
   }
 
-  await notifyOwnerLead(row, row.email).catch(() => undefined);
+  const mail = await notifyOwnerLead(row, row.email).catch((err) => {
+    console.error("owner_leads email", err);
+    return null;
+  });
+  if (mail && (!mail.toOps?.ok || !mail.toUser?.ok)) {
+    console.error("owner_leads resend", {
+      toUser: mail.toUser?.ok === false ? mail.toUser : undefined,
+      toOps: mail.toOps?.ok === false ? mail.toOps : undefined,
+    });
+  }
 
   return NextResponse.json({ ok: true, id: data.id });
 }

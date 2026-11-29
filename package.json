@@ -27,7 +27,10 @@
     "scrape:rent-tier1": "node --env-file=.env.local scripts/jobs/scrape-rent-batch.mjs",
     "scrape:kelify-tier1": "node --env-file=.env.local scripts/jobs/scrape-kelify-batch.mjs",
     "capture:shots": "node scripts/capture-product-shots.ts",
-    "git:push": "node scripts/ops/git-push-main.mjs"
+    "git:push": "node scripts/ops/git-push-main.mjs",
+    "ops:resend:test": "node scripts/ops/test-resend.mjs",
+    "ops:resend:vercel": "node scripts/ops/vercel-env-resend.mjs",
+    "ops:resend:vercel-api": "node scripts/ops/vercel-env-resend-api.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

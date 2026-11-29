@@ -48,7 +48,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No se pudo guardar." }, { status: 503 });
   }
 
-  await notifyInvestorLead(row, row.email).catch(() => undefined);
+  await notifyInvestorLead(row, row.email).catch((err) => {
+    console.error("investor_leads email", err);
+  });
 
   return NextResponse.json({ ok: true });
 }
