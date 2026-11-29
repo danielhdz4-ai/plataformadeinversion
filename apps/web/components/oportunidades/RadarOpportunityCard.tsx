@@ -4,7 +4,6 @@ import { decodeListingTitle } from "@/lib/decode-html";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
-import { portalBadge } from "@/lib/portals";
 import { SELLER_KIND_LABEL } from "@/lib/listing/seller-kind";
 import { listingDetailHref } from "@/lib/listing/return-navigation";
 import { listingOrigin, LISTING_ORIGIN_LABEL, LISTING_ORIGIN_CLASS } from "@/lib/listing/listing-origin";
@@ -71,7 +70,6 @@ export function RadarOpportunityCard({
   onCompareToggle,
 }: RadarOpportunityCardProps) {
   const fichaHref = listingDetailHref(listingId, returnTo);
-  const portal = portalBadge(sourcePortal);
   const cleanTitle = decodeListingTitle(title);
   const imgSrc = proxiedThumb(thumbnailUrl);
   const [thumbFailed, setThumbFailed] = useState(false);

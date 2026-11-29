@@ -60,6 +60,7 @@ export function ListingDetailSidePanel({
   summaryMode = "whole",
   preferRoomsTab = false,
   showEmptyState = true,
+  returnTo: returnToProp,
 }: {
   listing: SidePanelListing | null;
   summary: ListingSummary | null;
@@ -73,6 +74,8 @@ export function ListingDetailSidePanel({
   preferRoomsTab?: boolean;
   /** En feed ancho: ocultar columna vacía hasta que haya selección. */
   showEmptyState?: boolean;
+  /** Página a la que vuelve «Ficha completa» (por defecto la actual). */
+  returnTo?: string;
 }) {
   const [tab, setTab] = useState<Tab>("resumen");
   const [fetched, setFetched] = useState<SidePanelListing | null>(null);
@@ -81,9 +84,10 @@ export function ListingDetailSidePanel({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const returnTo = useMemo(() => {
+    if (returnToProp !== undefined) return returnToProp;
     const q = searchParams.toString();
     return q ? `${pathname}?${q}` : pathname;
-  }, [pathname, searchParams]);
+  }, [pathname, searchParams, returnToProp]);
 
   useEffect(() => {
     setTab(preferRoomsTab ? "habitaciones" : "resumen");
@@ -193,13 +197,30 @@ export function ListingDetailSidePanel({
     );
 
   return (
-    <aside
-      className={`${panelShell} fixed inset-y-0 right-0 z-50 shadow-2xl xl:static xl:z-auto xl:shadow-none`}
-    >
+    <>
+      {expanded && (
+        <button
+          type="button"
+          aria-label="Salir de pantalla completa"
+          className="fixed inset-0 z-[90] bg-void/85 backdrop-blur-sm"
+          onClick={() => setExpanded(false)}
+        />
+      )}
+      <aside
+        className={
+          expanded
+            ? "fixed inset-2 z-[95] flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-deep shadow-2xl sm:inset-4 lg:inset-8"
+            : `${panelShell} fixed inset-y-0 right-0 z-50 shadow-2xl xl:static xl:z-auto xl:shadow-none`
+        }
+      >
       <div className="shrink-0 border-b border-line bg-deep">
         {imgSrc && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={imgSrc} alt="" className="h-36 w-full object-cover" />
+          <img
+            src={imgSrc}
+            alt=""
+            className={expanded ? "h-[min(30vh,260px)] w-full object-cover" : "h-36 w-full object-cover"}
+          />
         )}
         <div className="p-3">
           <div className="flex items-start justify-between gap-2">
@@ -228,16 +249,38 @@ export function ListingDetailSidePanel({
               )}
               {specs && <p className="text-xs text-ink-muted">{specs}</p>}
             </div>
-            {onClose && (
+            <div className="flex shrink-0 items-start gap-1">
               <button
                 type="button"
-                onClick={onClose}
-                className="rounded-lg p-1 text-ink-muted transition hover:bg-raised hover:text-ink"
-                aria-label="Cerrar detalle"
+                onClick={() => setExpanded((v) => !v)}
+                title={expanded ? "Salir de pantalla completa" : "Pantalla completa"}
+                aria-label={expanded ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+                className="rounded-lg p-1.5 text-ink-muted transition hover:bg-raised hover:text-lime"
               >
-                ×
+                {expanded ? (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4" />
+                  </svg>
+                ) : (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M3 9V5a2 2 0 0 1 2-2h4M21 9V5a2 2 0 0 0-2-2h-4M3 15v4a2 2 0 0 0 2 2h4M21 15v4a2 2 0 0 1-2 2h-4" />
+                  </svg>
+                )}
               </button>
-            )}
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpanded(false);
+                    onClose();
+                  }}
+                  className="rounded-lg p-1 text-ink-muted transition hover:bg-raised hover:text-ink"
+                  aria-label="Cerrar detalle"
+                >
+                  ×
+                </button>
+              )}
+            </div>
           </div>
           <div className="mt-2 space-y-2">
             <ValuationSnippet
@@ -472,7 +515,8 @@ export function ListingDetailSidePanel({
           </div>
         )}
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }
 

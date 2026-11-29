@@ -2,6 +2,7 @@
 
 import { AffordabilityCard } from "@/components/investment/AffordabilityCard";
 import { RoiScanMap } from "@/components/map/RoiScanMapLazy";
+import { MapListingDetailModal } from "@/components/map/MapListingDetailModal";
 import { ScanWizardSteps } from "@/components/scan/ScanWizardSteps";
 import { Badge } from "@/components/ui/Badge";
 import { RangeField } from "@/components/ui/RangeField";
@@ -134,6 +135,7 @@ function NewScanPageContent() {
   useEffect(() => {
     if (!center) return;
     setPolygon(circlePolygon(center.lng, center.lat, radiusKm));
+    setSelectedPinId(null);
   }, [center, radiusKm]);
 
   useEffect(() => {
@@ -782,6 +784,19 @@ function NewScanPageContent() {
           <p className="mt-3 text-sm font-medium">Recopilando anuncios y ROI…</p>
         </div>
       )}
+
+      <MapListingDetailModal
+        listingId={selectedPinId}
+        hint={
+          selectedPinId
+            ? (() => {
+                const p = pins.find((x) => x.id === selectedPinId);
+                return p ? { id: p.id, price: p.price, roi: p.roi } : null;
+              })()
+            : null
+        }
+        onClose={() => setSelectedPinId(null)}
+      />
     </div>
   );
 }

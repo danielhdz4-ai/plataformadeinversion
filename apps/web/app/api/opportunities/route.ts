@@ -1,11 +1,9 @@
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { buildSummariesBatch } from "@/lib/listing/build-summaries-batch";
-import type { ListingSummary } from "@/lib/listing/summary-types";
 import {
   OPPORTUNITY_FEED_DEFAULTS,
   listingWithinFreshWindow,
-  quickOpportunityCandidate,
 } from "@/lib/listing/opportunity-qualify";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
@@ -293,8 +291,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ summary });
     }
 
-    let rows = await loadStoredFlags(supabase, cp, max);
-    let source: "stored" | "escaparate" | "fallback" = "stored";
+    const rows = await loadStoredFlags(supabase, cp, max);
+    const source: "stored" | "fallback" = "stored";
 
     if (rows.length < Math.min(12, max)) {
       const esc = await loadNationalEscaparate(supabase, cp, max);
@@ -315,14 +313,13 @@ export async function GET(req: NextRequest) {
 
     if (!rows.length) {
       const fb = await loadFallback(supabase, cp, max);
-      source = "fallback";
       const slice = fb.slice(0, max);
       await attachPins(supabase, slice);
       return NextResponse.json({
         items: slice,
         totalQualified: fb.length,
         scanned: fb.length,
-        source,
+        source: "fallback",
         cp: cp ?? null,
       });
     }

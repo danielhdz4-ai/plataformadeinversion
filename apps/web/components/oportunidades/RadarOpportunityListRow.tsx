@@ -4,7 +4,6 @@ import type { RadarOpportunityCardProps } from "@/components/oportunidades/Radar
 import { decodeListingTitle } from "@/lib/decode-html";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
-import { portalBadge } from "@/lib/portals";
 import { SELLER_KIND_LABEL } from "@/lib/listing/seller-kind";
 import { listingDetailHref } from "@/lib/listing/return-navigation";
 import Link from "next/link";
@@ -39,7 +38,6 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
   } = props;
 
   const fichaHref = listingDetailHref(listingId, returnTo);
-  const portal = portalBadge(sourcePortal);
   const cleanTitle = decodeListingTitle(title);
   const imgSrc = proxiedThumb(thumbnailUrl);
   const [thumbFailed, setThumbFailed] = useState(false);
