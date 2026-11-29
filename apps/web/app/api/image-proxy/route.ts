@@ -10,6 +10,9 @@ const ALLOW_SUFFIX = [
   "static.fotocasa.es",
   "frtassets.fotocasa.es",
   "assets.gw.habitaclia.com",
+  "altamirainmuebles.com",
+  "servihabitat.com",
+  "idealista.com",
 ];
 
 function allowed(u: URL) {

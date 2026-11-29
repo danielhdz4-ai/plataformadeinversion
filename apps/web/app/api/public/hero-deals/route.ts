@@ -11,8 +11,12 @@ import { NextResponse } from "next/server";
  * fresco y descuento dentro de rango plausible. Un descuento del 99 %
  * es siempre un valoración mal calculada, no un chollo.
  */
-const MAX_CREDIBLE_DISCOUNT = 70;
-const MIN_DISCOUNT = 18;
+const MAX_CREDIBLE_DISCOUNT = 45;
+const MIN_DISCOUNT = 12;
+/** Top de la home: pisos «interesantes» de inversión real, no chalets de lujo. */
+const HERO_PRICE_MIN = 40_000;
+const HERO_PRICE_MAX = 350_000;
+const HERO_SQM_MIN = 45;
 
 export async function GET() {
   const supabase = await createClient();
@@ -28,7 +32,10 @@ export async function GET() {
     .not("opportunity_valuation_mid", "is", null)
     .gte("opportunity_discount_pct", MIN_DISCOUNT)
     .lte("opportunity_discount_pct", MAX_CREDIBLE_DISCOUNT)
-    .gt("price", 3000)
+    .gte("price", HERO_PRICE_MIN)
+    .lte("price", HERO_PRICE_MAX)
+    .gte("sqm", HERO_SQM_MIN)
+    .neq("source_portal", "demo")
     .order("opportunity_discount_pct", { ascending: false })
     .limit(90);
 

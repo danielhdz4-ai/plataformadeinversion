@@ -102,6 +102,8 @@ function OportunidadesPageContent() {
   }, [items.length]);
   const [sort, setSort] = useState<ListingSort>("score_desc");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  /** En móvil el panel va en overlay; necesitamos saber cuándo hay ficha abierta. */
+  const [detailOpen, setDetailOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [summaryMode, setSummaryMode] = useState<"whole" | "rooms">("whole");
   const filtersUrlReady = useRef(false);
@@ -460,7 +462,10 @@ function OportunidadesPageContent() {
     scrapedAt: row.scrapedAt,
     summary: summaries[row.id] ?? row.summary,
     selected: selected === row.id,
-    onSelect: () => setSelected(row.id),
+    onSelect: () => {
+      setSelected(row.id);
+      setDetailOpen(true);
+    },
     returnTo,
     compareSelected: compareIds.includes(row.id),
     onCompareToggle: () => toggleCompare(row.id),

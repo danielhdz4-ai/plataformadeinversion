@@ -60,9 +60,7 @@ const ROWS: Row[] = [
 
 function thumb(url: string | null) {
   if (!url) return null;
-  if (url.includes("pisos.com") || url.includes("kelify.com")) {
-    return `/api/image-proxy?u=${encodeURIComponent(url)}`;
-  }
+  if (/^https?:\/\//i.test(url)) return `/api/image-proxy?u=${encodeURIComponent(url)}`;
   return url;
 }
 

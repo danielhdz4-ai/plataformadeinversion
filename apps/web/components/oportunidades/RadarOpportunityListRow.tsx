@@ -12,9 +12,7 @@ import { useEffect, useState } from "react";
 
 function proxiedThumb(url: string | null | undefined) {
   if (!url) return null;
-  if (url.includes("pisos.com") || url.includes("kelify.com")) {
-    return `/api/image-proxy?u=${encodeURIComponent(url)}`;
-  }
+  if (/^https?:\/\//i.test(url)) return `/api/image-proxy?u=${encodeURIComponent(url)}`;
   return url;
 }
 
@@ -84,7 +82,7 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
             onError={() => setThumbFailed(true)}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-[10px] text-ink-muted">{portal.name}</div>
+          <div className="flex h-full items-center justify-center bg-gradient-to-br from-deep to-void text-[10px] text-ink-muted/60">Sin foto</div>
         )}
         {score != null && (
           <span className="absolute right-1.5 top-1.5 rounded-full bg-raised px-2 py-0.5 text-[10px] font-bold text-white">

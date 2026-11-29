@@ -142,7 +142,11 @@ export default function InicioPage() {
             const thumb = it.thumbnailUrl;
             if (!thumb) return { ...it, thumbnailUrl: null };
             try {
-              const r = await fetch(thumb, { method: "HEAD" });
+              // Siempre por el proxy: los CDN de portal rechazan el hotlink.
+              const proxied = /^https?:\/\//i.test(thumb)
+                ? `/api/image-proxy?u=${encodeURIComponent(thumb)}`
+                : thumb;
+              const r = await fetch(proxied, { method: "HEAD" });
               if (!r.ok) return { ...it, thumbnailUrl: null };
             } catch {
               return { ...it, thumbnailUrl: null };
@@ -200,9 +204,16 @@ export default function InicioPage() {
     return d > bd ? it : best;
   }, null);
 
-  const scoreTop = (n: number) => [...items]
-    .sort((a, b) => (b.summary.opportunity.opportunityScore ?? 0) - (a.summary.opportunity.opportunityScore ?? 0))
-    .slice(0, n);
+  /** Top por score: solo pisos «interesantes» de inversión (100–350k). */
+  const scoreTop = (n: number) =>
+    [...items]
+      .filter((it) => it.price >= 60_000 && it.price <= 350_000 && (it.sqm ?? 0) >= 45)
+      .sort(
+        (a, b) =>
+          (b.summary.opportunity.opportunityScore ?? 0) -
+          (a.summary.opportunity.opportunityScore ?? 0)
+      )
+      .slice(0, n);
 
   return (
     <AppPage>

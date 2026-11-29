@@ -8,8 +8,7 @@ import {
   qualifiesAsOpportunity,
   quickOpportunityCandidate,
 } from "@/lib/listing/opportunity-qualify";
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
-import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import {
@@ -25,6 +24,11 @@ import { NextRequest, NextResponse } from "next/server";
 
 const RETURN_LIMIT = 200;
 const LEGACY_CANDIDATE_LIMIT = 350;
+/** Filtros del feed: «interesantes» = inversión viva y accesible, no piso de lujo sin líquido. */
+const FEED_PRICE_MIN = 25_000;
+const FEED_PRICE_MAX = 600_000;
+const FEED_SQM_MIN = 30;
+const FEED_DISCOUNT_MIN = 4;
 
 const LISTING_SELECT = `
   id, title, price, sqm, city, postal_code, ccaa, source_portal, source_url,
@@ -47,8 +51,17 @@ function invRow(raw: unknown): Inv | null {
   return (raw as Inv) ?? null;
 }
 
-function rowToItem(r: Record<string, unknown>, summary: ListingSummary) {
-  const opp = summary.opportunity;
+/** Descarte del feed: valoraciones absurdas y anuncios que no son una oportunidad real. */
+function isFeedWorthy(discountPct: number | null, roiGross: number | null, price: number): boolean {
+  if (discountPct != null && (discountPct < -20 || discountPct > 60)) return false;
+  if ((discountPct ?? 0) >= FEED_DISCOUNT_MIN) return true;
+  if ((roiGross ?? 0) >= 6) return true;
+  // Entrada accesible con rentabilidad decente: el usuario ve catálogo, no un vacío.
+  if (price <= 250_000 && (roiGross ?? 0) >= 5) return true;
+  return false;
+}
+
+function rowToItem(r: Record<string, unknown>, summary: ListingSummary) {  const opp = summary.opportunity;
   // La valoración guardada por el job puede venir de datos antiguos: si el
   // cálculo al vuelo descarta la valoración, manda el cálculo.
   const storedMid =
@@ -149,6 +162,10 @@ async function loadFromStoredFlags(
     .eq("operation", "sale")
     .eq("is_opportunity", true)
     .gte("scraped_at", freshSince)
+    .gte("price", FEED_PRICE_MIN)
+    .lte("price", FEED_PRICE_MAX)
+    .gte("sqm", FEED_SQM_MIN)
+    .neq("source_portal", "demo")
     .order("scraped_at", { ascending: false })
     .limit(Math.min(500, max * 3));
 
@@ -175,6 +192,7 @@ async function loadFromStoredFlags(
     const summary = summaries[row.id];
     if (!summary) continue;
     const roi = summary.roi.grossRoiPct;
+    if (!isFeedWorthy(summary.opportunity.discountPct, roi, row.price)) continue;
     if (!qualifiesAsOpportunity(summary.opportunity, roi, row.price)) continue;
     const r = residential.find((x) => x.id === row.id)!;
     items.push(rowToItem(r as Record<string, unknown>, summary));
@@ -269,7 +287,7 @@ async function loadLegacyCompute(
     const summary = summaries[row.id];
     const opp = summary?.opportunity;
     const roi = summary?.roi.grossRoiPct ?? null;
-    if (!opp || !qualifiesAsOpportunity(opp, roi, row.price)) continue;
+    if (!opp || !isFeedWorthy(opp.discountPct, roi, row.price)) continue;
     const r = pool.find((x) => x.id === row.id)!;
     items.push(rowToItem(r as Record<string, unknown>, summary));
   }
@@ -283,6 +301,66 @@ async function loadLegacyCompute(
     totalQualified: Math.max(items.length, pool.length),
     scanned: pool.length,
     source: "computed" as const,
+  };
+}
+
+/** Feed nacional de respaldo: vivienda accesible reciente de toda España. */
+async function loadNationalCatalog(
+  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  max: number
+) {
+  const freshSince = new Date(
+    Date.now() - OPPORTUNITY_FEED_DEFAULTS.maxScrapedAgeDays * 86400000
+  ).toISOString();
+
+  const { data, error } = await supabase
+    .from("listings")
+    .select(LISTING_SELECT)
+    .eq("status", "active")
+    .eq("operation", "sale")
+    .gte("scraped_at", freshSince)
+    .gte("price", FEED_PRICE_MIN)
+    .lte("price", FEED_PRICE_MAX)
+    .gte("sqm", FEED_SQM_MIN)
+    .neq("source_portal", "demo")
+    .order("scraped_at", { ascending: false })
+    .limit(Math.min(1200, max * 3));
+
+  if (error) throw error;
+
+  const residential = (data ?? []).filter(
+    (r) =>
+      isResidentialPropertyKind(r.property_kind as string | null) &&
+      listingWithinFreshWindow(r.scraped_at as string | null)
+  );
+  if (!residential.length) {
+    return { items: [], totalQualified: 0, scanned: 0, source: "national" as const };
+  }
+
+  const forSummary = residential.map((r) => rowForSummary(r as Record<string, unknown>));
+  const summaries = await buildSummariesBatch(supabase, forSummary);
+
+  const items = [];
+  for (const row of forSummary) {
+    const summary = summaries[row.id];
+    if (!summary) continue;
+    const r = residential.find((x) => x.id === row.id)!;
+    items.push(rowToItem(r as Record<string, unknown>, summary));
+  }
+  items.sort((a, b) => {
+    const sa = a.opportunity.opportunityScore ?? 0;
+    const sb = b.opportunity.opportunityScore ?? 0;
+    if (sb !== sa) return sb - sa;
+    return (Date.parse(b.scrapedAt ?? "") || 0) - (Date.parse(a.scrapedAt ?? "") || 0);
+  });
+
+  const slice = items.slice(0, max);
+  await attachPins(supabase, slice);
+  return {
+    items: slice,
+    totalQualified: items.length,
+    scanned: residential.length,
+    source: "national" as const,
   };
 }
 
@@ -312,7 +390,13 @@ export async function GET(req: NextRequest) {
     }
 
     const legacy = await loadLegacyCompute(supabase, cp, max);
-    return NextResponse.json({ ...legacy, cp: cp ?? null });
+    if (legacy.items.length > 0 || cp) {
+      return NextResponse.json({ ...legacy, cp: cp ?? null });
+    }
+
+    /** Sin zona ni oportunidades marcadas: catálogo nacional accesible. */
+    const national = await loadNationalCatalog(supabase, max);
+    return NextResponse.json({ ...national, cp: null });
   } catch (e) {
     const message = dbErrorFromUnknown(e);
     if (message.includes("is_opportunity") || message.includes("opportunity_score")) {

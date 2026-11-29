@@ -495,28 +495,82 @@ select option {
 
 /* ── Pines del mapa ── */
 .roi-pin {
-  background: var(--t-surface);
-  border: 2px solid var(--t-lime);
-  color: var(--t-ink);
+  background: var(--t-lime);
+  border: 1.5px solid #04120a;
+  color: var(--t-lime-ink);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   padding: 4px 8px;
   border-radius: 999px;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 45%);
+  box-shadow: 0 0 0 2px rgb(183 255 46 / 22%), 0 3px 10px rgb(0 0 0 / 55%);
   cursor: pointer;
   white-space: nowrap;
+  transition: transform 120ms ease;
 }
 
-.roi-pin.selected {
-  background: var(--t-lime);
-  color: var(--t-lime-ink);
+.roi-pin:hover {
+  transform: scale(1.06);
 }
 
 .roi-pin.compact {
   font-size: 10px;
   padding: 2px 6px;
-  border-width: 1px;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
+  box-shadow: 0 0 0 1.5px rgb(183 255 46 / 20%), 0 2px 6px rgb(0 0 0 / 50%);
+}
+
+.roi-pin.selected {
+  background: var(--t-ink);
+  color: var(--t-void);
+  border-color: var(--t-lime);
+  box-shadow: 0 0 0 3px rgb(183 255 46 / 45%), 0 4px 14px rgb(0 0 0 / 60%);
+}
+
+.roi-pin.conf-high {
+  background: var(--t-mint);
+}
+
+.roi-pin.conf-low {
+  background: var(--t-surface);
+  color: var(--t-ink);
+  border-color: var(--t-lime);
+}
+
+.roi-pin.approx-geo {
+  border-style: dashed;
+}
+
+/* ── Radar de la zona de scan ── */
+.brasa-radar-sweep {
+  animation: brasa-radar-spin 4s linear infinite;
+  transform-origin: center;
+}
+
+.brasa-radar-pulse {
+  animation: brasa-radar-ping 3s ease-out infinite;
+}
+
+@keyframes brasa-radar-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes brasa-radar-ping {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.985);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -17,6 +17,7 @@ import {
   SellerKindBadge,
   ValuationSnippet,
 } from "@/components/listings/OpportunityBadges";
+import { scoreBreakdownFromMetrics } from "@/lib/listing/opportunity-score-breakdown";
 import { PriceValuationSlider } from "@/components/listings/PriceValuationSlider";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { listingDetailHref } from "@/lib/listing/return-navigation";
@@ -45,9 +46,7 @@ type Tab = "resumen" | "habitaciones" | "notariado" | "ia" | "roi";
 
 function proxiedThumb(url: string | null | undefined) {
   if (!url) return null;
-  if (url.includes("pisos.com") || url.includes("kelify.com")) {
-    return `/api/image-proxy?u=${encodeURIComponent(url)}`;
-  }
+  if (/^https?:\/\//i.test(url)) return `/api/image-proxy?u=${encodeURIComponent(url)}`;
   return url;
 }
 
@@ -77,6 +76,8 @@ export function ListingDetailSidePanel({
 }) {
   const [tab, setTab] = useState<Tab>("resumen");
   const [fetched, setFetched] = useState<SidePanelListing | null>(null);
+  /** Pantalla completa: dentro del panel, sin depender del Fullscreen API (iframe/permiso). */
+  const [expanded, setExpanded] = useState(false);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const returnTo = useMemo(() => {
@@ -89,6 +90,16 @@ export function ListingDetailSidePanel({
     setFetched(null);
     if (preferRoomsTab) onSummaryModeChange?.("rooms");
   }, [listing?.id, preferRoomsTab, onSummaryModeChange]);
+
+  /** Escape cierra la vista ampliada, no la ficha. */
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
 
   useEffect(() => {
     if (!listing?.id) return;
@@ -198,8 +209,15 @@ export function ListingDetailSidePanel({
                   En venta
                 </span>
                 <SellerKindBadge kind={opportunity.sellerKind} />
-                <OpportunityScoreBadge score={opportunity.opportunityScore} />
-                <span className="text-[10px] font-bold uppercase tracking-wide text-ink-muted">{portal.name}</span>
+                <OpportunityScoreBadge
+                  score={opportunity.opportunityScore}
+                  breakdown={scoreBreakdownFromMetrics(opportunity, {
+                    roiPct: displayRoi,
+                    vsCpPct: summary?.neighborhood.vsCpPct ?? null,
+                    yearBuilt: summary?.catastralYearBuilt ?? null,
+                    rentConfidence: summary?.roi.rentConfidence ?? null,
+                  })}
+                />
                 {resolved.rank != null && (
                   <span className="text-[10px] text-ink-muted">#{resolved.rank} ranking</span>
                 )}

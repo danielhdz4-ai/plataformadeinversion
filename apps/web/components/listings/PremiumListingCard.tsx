@@ -23,9 +23,7 @@ import { useEffect, useState } from "react";
 
 function proxiedThumb(url: string | null | undefined) {
   if (!url) return null;
-  if (url.includes("pisos.com") || url.includes("kelify.com")) {
-    return `/api/image-proxy?u=${encodeURIComponent(url)}`;
-  }
+  if (/^https?:\/\//i.test(url)) return `/api/image-proxy?u=${encodeURIComponent(url)}`;
   return url;
 }
 
@@ -168,7 +166,6 @@ export function PremiumListingCard({
             />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-1 text-ink-muted">
-              <span className="text-xs uppercase tracking-widest">{portal.name}</span>
               <span className="text-[10px]">Sin foto</span>
             </div>
           )}
@@ -191,9 +188,6 @@ export function PremiumListingCard({
           </Link>
           <div className="flex shrink-0 flex-col items-end gap-1">
             <SaveListingButton listingId={listingId} compact className="!px-1.5 !py-0.5 !text-[10px]" />
-            <span className="rounded-full bg-raised px-2 py-0.5 text-[10px] font-bold uppercase text-ink-muted">
-              {portal.name}
-            </span>
           </div>
         </div>
         {(city || postalCode) && (

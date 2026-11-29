@@ -189,7 +189,7 @@ export function computeOpportunityMetrics(
   const grossRoi = summary?.roi.grossRoiPct ?? listing.roi ?? null;
   const age = scrapedAgeDays(listing.scrapedAt);
   const dropPct = summary?.priceDrop?.pct ?? listing.priceDropPct ?? null;
-  const opportunityScore = computeOpportunityScore({
+  const scoreRaw = computeOpportunityScore({
     discountPct: val.discountPct,
     grossRoiPct: grossRoi,
     vsCpPct: summary?.neighborhood.vsCpPct ?? null,
@@ -198,6 +198,16 @@ export function computeOpportunityMetrics(
     priceDropPct: dropPct,
     yearBuilt: listing.yearBuilt ?? null,
   });
+  /** Entrada accesible (≤ 250k) con alquiler realista: interesa aunque el
+   *  descuento notarial sea débil. Sin esto el feed se queda casi vacío. */
+  const affordableHighRoi =
+    listing.price <= 250_000 &&
+    (grossRoi ?? 0) >= 6 &&
+    (val.discountPct == null || val.discountPct >= -5)
+      ? 58
+      : 0;
+  const opportunityScore =
+    scoreRaw == null ? (affordableHighRoi ? affordableHighRoi : null) : Math.max(scoreRaw, affordableHighRoi);
 
   const yearBuilt = listing.yearBuilt ?? null;
   const renovationPotential =

@@ -67,6 +67,8 @@ function isInSpain(lng: number, lat: number) {
 
 const POLY_SOURCE = "scan-polygon";
 const CENSUS_SOURCE = "census-sections";
+const RADAR_SOURCE = "radar-zone";
+const RADAR_SWEEP_SOURCE = "radar-sweep";
 
 function syncCensusOverlay(map: maplibregl.Map, data: MapFeatureCollection | null | undefined) {
   const empty: MapFeatureCollection = { type: "FeatureCollection", features: [] };
@@ -98,10 +100,91 @@ function syncCensusOverlay(map: maplibregl.Map, data: MapFeatureCollection | nul
   });
 }
 
+function circleFeature(center: [number, number], radiusM: number, segments = 96) {
+  const [lng, lat] = center;
+  const ring: [number, number][] = [];
+  const latDeg = radiusM / 111_320;
+  const lngDeg = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180) || 1);
+  for (let i = 0; i <= segments; i++) {
+    const a = (i / segments) * Math.PI * 2;
+    ring.push([lng + Math.cos(a) * lngDeg, lat + Math.sin(a) * latDeg]);
+  }
+  return {
+    type: "FeatureCollection" as const,
+    features: [{ type: "Feature" as const, geometry: { type: "Polygon" as const, coordinates: [ring] }, properties: {} }],
+  };
+}
+
+/** Capas del radar: halo, relleno, anillo fluorescente y barrido giratorio. */
+function ensureRadarLayers(map: maplibregl.Map) {
+  for (const [id, src] of [
+    ["radar-sweep", RADAR_SWEEP_SOURCE],
+    ["radar-zone", RADAR_SOURCE],
+  ] as const) {
+    if (!map.getSource(src)) map.addSource(src, { type: "geojson", data: emptyFc() });
+  }
+  if (!map.getLayer("radar-fill-glow")) {
+    map.addLayer({
+      id: "radar-fill-glow",
+      type: "fill",
+      source: RADAR_SOURCE,
+      paint: { "fill-color": "#b7ff2e", "fill-opacity": 0.05 },
+    });
+  }
+  if (!map.getLayer("radar-halo")) {
+    map.addLayer({
+      id: "radar-halo",
+      type: "line",
+      source: RADAR_SOURCE,
+      paint: {
+        "line-color": "#b7ff2e",
+        "line-width": 14,
+        "line-opacity": 0.16,
+        "line-blur": 10,
+      },
+    });
+  }
+  if (!map.getLayer("radar-ring")) {
+    map.addLayer({
+      id: "radar-ring",
+      type: "line",
+      source: RADAR_SOURCE,
+      paint: { "line-color": "#b7ff2e", "line-width": 2.4, "line-opacity": 0.95 },
+    });
+  }
+  if (!map.getLayer("radar-sweep-fill")) {
+    map.addLayer({
+      id: "radar-sweep-fill",
+      type: "fill",
+      source: RADAR_SWEEP_SOURCE,
+      paint: { "fill-color": "#b7ff2e", "fill-opacity": 0.2 },
+    });
+  }
+}
+
+function emptyFc(): MapFeatureCollection {
+  return { type: "FeatureCollection", features: [] };
+}
+
+function sweepFeature(center: [number, number], radiusM: number, angleDeg: number, spanDeg = 46) {
+  const [lng, lat] = center;
+  const latDeg = (radiusM / 111_320) * 1.0;
+  const lngDeg = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180) || 1);
+  const pts: [number, number][] = [[lng, lat]];
+  for (let a = angleDeg - spanDeg; a <= angleDeg; a += 4) {
+    const r = (a * Math.PI) / 180;
+    pts.push([lng + Math.cos(r) * lngDeg, lat + Math.sin(r) * latDeg]);
+  }
+  pts.push([lng, lat]);
+  return {
+    type: "FeatureCollection" as const,
+    features: [{ type: "Feature" as const, geometry: { type: "Polygon" as const, coordinates: [pts] }, properties: {} }],
+  };
+}
+
 export function RoiScanMap({
   pins = [],
-  drawMode = false,
-  pickCenterMode = false,
+  drawMode = false,  pickCenterMode = false,
   onMapCenterPick,
   polygon,
   onPolygonChange,
@@ -128,6 +211,7 @@ export function RoiScanMap({
   const centerMarkerRef = useRef<maplibregl.Marker | null>(null);
   const zoneVisualRef = useRef(zoneVisual);
   const drawRingRef = useRef<[number, number][]>([]);
+  const radarRef = useRef<HTMLDivElement | null>(null);
   const polygonRef = useRef(polygon);
   const drawModeRef = useRef(drawMode);
   const pickCenterModeRef = useRef(pickCenterMode);
@@ -430,13 +514,48 @@ export function RoiScanMap({
             };
 
     const radius = zoneVisualRef.current === "radius";
+    // Radio de scan = radar fluorescente animado; polígono dibujado = verde tenue.
+    if (radius) {
+      if (map.getSource(POLY_SOURCE)) {
+        (map.getSource(POLY_SOURCE) as maplibregl.GeoJSONSource).setData({
+          type: "FeatureCollection",
+          features: [],
+        });
+      }
+      ensureRadarLayers(map);
+      const isPoly = geojson.features[0]?.geometry?.type === "Polygon";
+      const coords = geojson.features[0]?.geometry as { coordinates?: number[][][] } | undefined;
+      const ring = isPoly ? (coords?.coordinates?.[0] as number[][]) ?? [] : [];
+      const zone =
+        ring.length > 2
+          ? {
+              type: "FeatureCollection" as const,
+              features: [
+                {
+                  type: "Feature" as const,
+                  geometry: { type: "Polygon" as const, coordinates: [ring] },
+                  properties: {},
+                },
+              ],
+            }
+          : emptyFc();
+      (map.getSource(RADAR_SOURCE) as maplibregl.GeoJSONSource).setData(zone);
+      if (radarRef.current && ring.length > 2) {
+        radarRef.current.hidden = true;
+      }
+      return;
+    }
+    if (map.getSource(RADAR_SOURCE)) {
+      (map.getSource(RADAR_SOURCE) as maplibregl.GeoJSONSource).setData(emptyFc());
+      (map.getSource(RADAR_SWEEP_SOURCE) as maplibregl.GeoJSONSource).setData(emptyFc());
+    }
     if (map.getSource(POLY_SOURCE)) {
       (map.getSource(POLY_SOURCE) as maplibregl.GeoJSONSource).setData(geojson);
       if (map.getLayer(`${POLY_SOURCE}-fill`)) {
-        map.setPaintProperty(`${POLY_SOURCE}-fill`, "fill-color", radius ? "#2563eb" : "#0a0a0a");
-        map.setPaintProperty(`${POLY_SOURCE}-fill`, "fill-opacity", radius ? 0.14 : 0.12);
-        map.setPaintProperty(`${POLY_SOURCE}-line`, "line-color", radius ? "#1d4ed8" : "#0a0a0a");
-        map.setPaintProperty(`${POLY_SOURCE}-line`, "line-width", radius ? 2.5 : 2);
+        map.setPaintProperty(`${POLY_SOURCE}-fill`, "fill-color", "#b7ff2e");
+        map.setPaintProperty(`${POLY_SOURCE}-fill`, "fill-opacity", 0.08);
+        map.setPaintProperty(`${POLY_SOURCE}-line`, "line-color", "#b7ff2e");
+        map.setPaintProperty(`${POLY_SOURCE}-line`, "line-width", 2);
       }
     } else {
       map.addSource(POLY_SOURCE, { type: "geojson", data: geojson });
@@ -444,20 +563,14 @@ export function RoiScanMap({
         id: `${POLY_SOURCE}-fill`,
         type: "fill",
         source: POLY_SOURCE,
-        paint: {
-          "fill-color": radius ? "#2563eb" : "#0a0a0a",
-          "fill-opacity": radius ? 0.14 : 0.12,
-        },
+        paint: { "fill-color": "#b7ff2e", "fill-opacity": 0.08 },
         filter: ["==", ["geometry-type"], "Polygon"],
       });
       map.addLayer({
         id: `${POLY_SOURCE}-line`,
         type: "line",
         source: POLY_SOURCE,
-        paint: {
-          "line-color": radius ? "#1d4ed8" : "#0a0a0a",
-          "line-width": radius ? 2.5 : 2,
-        },
+        paint: { "line-color": "#b7ff2e", "line-width": 2 },
       });
     }
   }
@@ -475,6 +588,54 @@ export function RoiScanMap({
     const ring = polygon.coordinates[0]!.slice(0, -1) as [number, number][];
     drawRingRef.current = ring;
     updateDrawLayer(map, ring, true);
+  }, [polygon, mapReady, zoneVisual]);
+
+  /**
+   * Radar giratorio: barrido fluorescente dentro del círculo de la zona.
+   * Se detiene si el usuario prefiere movimiento reducido.
+   */
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !polygon || zoneVisual !== "radius") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    const ring = polygon.coordinates[0]?.slice(0, -1) as [number, number][] | undefined;
+    if (!ring || ring.length < 3) return;
+    let cx = 0;
+    let cy = 0;
+    for (const [lng, lat] of ring) {
+      cx += lng;
+      cy += lat;
+    }
+    cx /= ring.length;
+    cy /= ring.length;
+    const center: [number, number] = [cx, cy];
+    let radiusM = 0;
+    for (const [lng, lat] of ring) {
+      const dx = (lng - cx) * 111_320 * Math.cos((cy * Math.PI) / 180);
+      const dy = (lat - cy) * 111_320;
+      radiusM = Math.max(radiusM, Math.hypot(dx, dy));
+    }
+    if (!radiusM) return;
+
+    ensureRadarLayers(map);
+    (map.getSource(RADAR_SOURCE) as maplibregl.GeoJSONSource).setData(
+      circleFeature(center, radiusM)
+    );
+
+    let angle = 0;
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = () => {
+      if (!map.getSource(RADAR_SWEEP_SOURCE)) return;
+      angle = ((performance.now() - t0) / 16) % 360; // ~4 s por vuelta
+      (map.getSource(RADAR_SWEEP_SOURCE) as maplibregl.GeoJSONSource).setData(
+        sweepFeature(center, radiusM, angle)
+      );
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, [polygon, mapReady, zoneVisual]);
 
   useEffect(() => {
@@ -534,17 +695,35 @@ export function RoiScanMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    centerMarkerRef.current?.remove();
-    centerMarkerRef.current = null;
+    radarRef.current?.remove();
+    radarRef.current = null;
     if (!centerMarker) return;
+    const size = 200;
     const el = document.createElement("div");
-    el.className = "h-4 w-4 rounded-full border-2 border-white bg-raised shadow-md";
-    centerMarkerRef.current = new maplibregl.Marker({ element: el })
+    el.className = "brasa-radar-marker";
+    el.style.cssText = `width:${size}px;height:${size}px;pointer-events:none;position:relative`;
+    el.innerHTML = `
+      <svg viewBox="0 0 200 200" width="${size}" height="${size}" aria-hidden="true">
+        <g class="brasa-radar-pulse" style="transform-origin:100px 100px">
+          <circle cx="100" cy="100" r="95" fill="none" stroke="#b7ff2e" stroke-width="1" stroke-opacity=".55"/>
+        </g>
+        <circle cx="100" cy="100" r="70" fill="none" stroke="#b7ff2e" stroke-width=".6" stroke-opacity=".22"/>
+        <circle cx="100" cy="100" r="45" fill="none" stroke="#b7ff2e" stroke-width=".6" stroke-opacity=".22"/>
+        <line x1="100" y1="5" x2="100" y2="195" stroke="#b7ff2e" stroke-width=".5" stroke-opacity=".18"/>
+        <line x1="5" y1="100" x2="195" y2="100" stroke="#b7ff2e" stroke-width=".5" stroke-opacity=".18"/>
+        <g class="brasa-radar-sweep" style="transform-origin:100px 100px">
+          <path d="M100 100 L100 5 A95 95 0 0 1 168 32 Z" fill="#b7ff2e" fill-opacity=".16"/>
+          <line x1="100" y1="100" x2="100" y2="5" stroke="#b7ff2e" stroke-width="1.6" stroke-opacity=".95"/>
+        </g>
+        <circle cx="100" cy="100" r="3" fill="#b7ff2e"/>
+      </svg>`;
+    radarRef.current = el;
+    new maplibregl.Marker({ element: el, anchor: "center" })
       .setLngLat([centerMarker.lng, centerMarker.lat])
       .addTo(map);
     return () => {
-      centerMarkerRef.current?.remove();
-      centerMarkerRef.current = null;
+      el.remove();
+      radarRef.current = null;
     };
   }, [centerMarker, mapReady]);
 

@@ -18,9 +18,9 @@ import { useEffect, useState } from "react";
 
 function proxiedThumb(url: string | null | undefined) {
   if (!url) return null;
-  if (url.includes("pisos.com") || url.includes("kelify.com")) {
-    return `/api/image-proxy?u=${encodeURIComponent(url)}`;
-  }
+  // Todo pasa por el proxy: los CDN de portales bloquean por `Referer`
+  // y devuelven 403 si se piden directos desde la plataforma.
+  if (/^https?:\/\//i.test(url)) return `/api/image-proxy?u=${encodeURIComponent(url)}`;
   return url;
 }
 
@@ -168,7 +168,6 @@ export function RadarOpportunityCard({
           />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-deep to-void text-ink-muted">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.2em]">{portal.name}</span>
             <span className="text-xs text-ink-muted/70">Imagen no disponible</span>
           </div>
         )}

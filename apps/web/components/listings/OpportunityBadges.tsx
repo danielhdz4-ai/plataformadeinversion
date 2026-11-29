@@ -2,6 +2,7 @@
 
 import { formatScrapedAgeEs } from "@/lib/listing/opportunity-metrics";
 import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
+import type { ScoreBreakdown } from "@/lib/listing/opportunity-score-breakdown";
 import { SELLER_KIND_LABEL } from "@/lib/listing/seller-kind";
 
 /**
@@ -24,7 +25,14 @@ export function DiscountPctBadge({ pct }: { pct: number | null | undefined }) {
   );
 }
 
-export function OpportunityScoreBadge({ score }: { score: number | null | undefined }) {
+export function OpportunityScoreBadge({
+  score,
+  breakdown,
+}: {
+  score: number | null | undefined;
+  /** Desglose del cálculo: por qué este piso puntúa así. */
+  breakdown?: ScoreBreakdown | null;
+}) {
   if (score == null) return null;
   const tone =
     score >= 75
@@ -32,7 +40,40 @@ export function OpportunityScoreBadge({ score }: { score: number | null | undefi
       : score >= 50
         ? "bg-amber text-lime-ink"
         : "bg-raised text-ink-muted";
-  return <span className={`${pill} tabular-nums normal-case ${tone}`}>{score}/100</span>;
+  const pillEl = <span className={`${pill} tabular-nums normal-case ${tone}`}>{score}/100</span>;
+  if (!breakdown) return pillEl;
+  return (
+    <span className="group relative inline-flex">
+      {pillEl}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute left-0 top-full z-50 mt-1.5 hidden w-60 rounded-xl border border-line bg-deep p-2.5 text-left shadow-2xl group-hover:block group-focus-within:block"
+      >
+        <ScoreBreakdownList breakdown={breakdown} />
+      </span>
+    </span>
+  );
+}
+
+function ScoreBreakdownList({ breakdown }: { breakdown: ScoreBreakdown }) {
+  return (
+    <span className="block space-y-1">
+      <span className="block text-[9px] font-bold uppercase tracking-[0.14em] text-ink-muted">
+        Por qué puntúa {breakdown.total}/100
+      </span>
+      {breakdown.parts.map((p) => (
+        <span key={p.label} className="flex items-baseline justify-between gap-2 text-[11px]">
+          <span className="text-ink-muted">{p.label}</span>
+          <span
+            className={`shrink-0 font-bold tabular-nums ${p.points >= 0 ? "text-lime" : "text-clay"}`}
+          >
+            {p.points > 0 ? "+" : ""}
+            {p.points}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 export function SellerKindBadge({ kind }: { kind: OpportunityMetrics["sellerKind"] }) {
