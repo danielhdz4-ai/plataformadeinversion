@@ -24,18 +24,32 @@
 
 ## Vercel
 
-- Proyecto: **`danielhdz5-ai/plataformadeinversion`**.
+> **Regla crítica (incidente 29/11/2026):** ver `.cursor/rules/vercel-deploy-canonico.mdc`.
+> Cuenta única `danielhdz4-ai`, **un solo proyecto** (`web`), build desde la raíz del monorepo.
+> Nunca `git reset` con cambios sin commitear. Nunca desplegar con otra cuenta.
+
+| Campo | Valor |
+|-------|-------|
+| Cuenta | `danielhdz4-ai` — `administracioninmoalia@gmail.com` |
+| Team | `danielhdz4-ais-projects` (`team_rHcVB3GSmR2jYuRDbivWbbHu`) |
+| Proyecto | **`web`** — `prj_xdn7VWISpdrnwhWZmkACtk7nwFwe` |
+| Producción | `https://web-one-blond-85.vercel.app` (+ alias de dominio) |
+| Repo conectado | `danielhdz4-ai/plataformadeinversion` (`repoId: 1423212216`) |
+| Build | raíz: `pnpm install` → `pnpm --filter @pi/roi-engine build && pnpm --filter @pi/web build` → `apps/web/.next` |
+
+- Proyecto antiguo `plataformadeinversion` (`prj_az4R0dOphlvRXnmHaoXnhU9SOzIP`) **eliminado** el 29/11/2026
+  (estaba conectado al mismo repo y siempre fallaba).
 - **Dominio de producción: `https://radarinversion.com`** (comprado en Namecheap el 26/11/2026, expira 26/11/2027).
-  - DNS: **nameservers → `ns1.vercel-dns.com` / `ns2.vercel-dns.com`** (Namecheap → Domain List → Manage → Nameservers → Custom DNS).
-  - Alternativa sin cambiar NS: `A @ 216.198.79.1`, `A @ 64.29.17.1`, `CNAME www → cname.vercel-dns.com`.
-  - Canónico sin `www`; `www` redirige a apex.
-  - `NEXT_PUBLIC_SITE_URL=https://radarinversion.com` (override opcional; el fallback del código ya usa el dominio).
-- Variables mínimas (cuando exista Next.js): ver `.env.example`.
+  - DNS en Namecheap: `A @ 216.198.79.1`, `A @ 64.29.17.1`, `CNAME www → cname.vercel-dns.com`.
+  - Para marcar el dominio como verificado: TXT `_vercel` con `vc-domain-verify=…` que devuelve la API.
+  - `NEXT_PUBLIC_SITE_URL=https://radarinversion.com`.
+- **Secretos:** los JWT de Supabase en Vercel van con `type: "plain"` (con `"encrypted"` llegan vacíos
+  y la app responde `SUPABASE_UNREACHABLE`).
 
 ## GitHub
 
 - Repo remoto (canónico): https://github.com/danielhdz4-ai/plataformadeinversion (privado).
-- Vercel: **`danielhdz4-ais-projects/plataformadeinversion`** — prod https://plataformadeinversion-three.vercel.app (Git conectado a repo canónico).
+- Vercel: proyecto canónico **`danielhdz4-ais-projects/web`** — prod https://radarinversion.com (Git conectado a repo canónico). No crear más proyectos sobre este repo.
 - Secrets Actions (fase scrapers/enrich): `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, etc.
 
 ## CLI en máquina de desarrollo

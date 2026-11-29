@@ -1,0 +1,51 @@
+---
+description: Vercel — cuenta canónica danielhdz4-ai, proyecto web, monorepo desde raíz. Aplicar siempre.
+globs: ["vercel.json", "apps/web/vercel.json", "next.config.ts", "scripts/ops/**"]
+alwaysApply: true
+---
+
+# Vercel — una sola cuenta, un solo proyecto
+
+## Cuenta única (no negociable)
+
+- **Usuario:** `danielhdz4-ai` — `administracioninmoalia@gmail.com`
+- **Team:** `danielhdz4-ais-projects` (`team_rHcVB3GSmR2jYuRDbivWbbHu`)
+- **Proyecto:** `web` (`prj_xdn7VWISpdrnwhWZmkACtk7nwFwe`)
+- **Repo:** `danielhdz4-ai/plataformadeinversion` (`repoId: 1423212216`)
+- Cuentas prohibidas: `danielhdz5-ai`, `danielhdz3-ai`, `danielhdz-ai`, `Livendia`.
+
+Antes de **cualquier** acción en Vercel: `vercel whoami` debe imprimir `danielhdz4-ai`.
+Si no, `vercel logout` + `vercel login` y reintentar. Nunca cambiar de cuenta por comodidad.
+
+## Reglas de despliegue
+
+1. **Un proyecto por repo.** Nunca crear un segundo proyecto conectado al mismo repo.
+   El único válido ya existe (`web`).
+2. **Root Directory = raíz del monorepo.** En `vercel.json`:
+   `installCommand: pnpm install` y `buildCommand: pnpm --filter @pi/roi-engine build && pnpm --filter @pi/web build`,
+   `outputDirectory: apps/web/.next`. Prohibido `cd ../.. && pnpm install`.
+3. La raíz `package.json` debe declarar `next` para que Vercel detecte el framework.
+4. Deploy siempre con `node scripts/ops/deploy-main.mjs` (gitSource repoId 1423212216) o push a `main`.
+   Verificar con `node scripts/ops/vercel-wait.mjs <id>` hasta `READY`.
+
+## Prohibiciones de Git
+
+- **Nunca** `git reset`, `git checkout -- .` ni `git clean -fd` si `git status` muestra
+  cambios sin commitear (el 29/11/2026 un `git reset` borró trabajo de UI local).
+  Hacer antes `git stash push -u` o commit en rama `wip/...`.
+- Antes de push: `git merge-base --is-ancestor origin/main HEAD` debe ser cierto.
+
+## Variables de entorno
+
+Secretos JWT de Supabase van con `type: "plain"` copiados de `.env.local`.
+Con `"encrypted"` llegan vacíos y la plataforma falla con `SUPABASE_UNREACHABLE`.
+
+## Verificación final obligatoria
+
+```
+https://radarinversion.com/api/health → ok:true · db:true · schemaReady:true · listingsCount > 0
+https://radarinversion.com            → HTTP 200
+```
+
+Si el dominio devuelve `existing_project_domain` / `owned-on-other-team`: hay otra sesión
+de Vercel con el dominio. Parar y pedir al usuario que lo libere; no crear proyectos nuevos.

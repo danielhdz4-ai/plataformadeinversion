@@ -31,7 +31,24 @@ El agente **hace sin preguntar**:
 
 Antes de `gh repo create` o `git push`: usar cuenta **`danielhdz4-ai`**. Push canónico: `node scripts/ops/git-push-main.mjs` (lee `GH_TOKEN` de `.env.local`). No pedir PowerShell al usuario. **Nunca** usar `danielhdz-ai` / `danielhdz3-ai` en remoto.
 
-Antes de `vercel deploy` / `vercel link`: **`vercel teams ls` debe incluir `danielhdz4-ais-projects`** y el proyecto enlazado debe estar en ese scope (no `danielhdz3-ais-projects`). Si `.vercel/project.json` apunta a otro team, borrar `.vercel` y `vercel link --scope danielhdz4-ais-projects`.
+## Vercel: cuenta única, proyecto único (regla crítica)
+
+Detalle completo: **`.cursor/rules/vercel-deploy-canonico.mdc`**.
+
+1. **`vercel whoami` debe devolver `danielhdz4-ai`** antes de cualquier acción. Si no:
+   `vercel logout` → `vercel login` y reintentar. Prohibido desplegar con otra cuenta
+   (`danielhdz5-ai`, `danielhdz3-ai`, `Livendia`…).
+2. **Un solo proyecto:** `web` (`prj_xdn7VWISpdrnwhWZmkACtk7nwFwe`) en
+   `danielhdz4-ais-projects` (`team_rHcVB3GSmR2jYuRDbivWbbHu`). Nunca crear un segundo
+   proyecto conectado al mismo repo.
+3. **Build desde la raíz del monorepo**: `pnpm install` + `pnpm --filter @pi/roi-engine build && pnpm --filter @pi/web build`,
+   salida `apps/web/.next`. Prohibido `cd ../.. && pnpm install`.
+4. **Nunca `git reset` / `git checkout -- .` / `git clean -fd`** con cambios sin commitear.
+   Antes de push: `git merge-base --is-ancestor origin/main HEAD`.
+5. **Secretos en Vercel con `type: "plain"`** (JWT de Supabase). Con `"encrypted"` llegan
+   vacíos → `SUPABASE_UNREACHABLE`.
+6. **Verificar siempre** tras desplegar: `https://radarinversion.com/api/health` →
+   `ok:true`, `db:true`, `listingsCount > 0`.
 
 ## Stack fijo
 
