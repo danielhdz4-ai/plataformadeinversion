@@ -71,21 +71,21 @@
 :root,
 .dark,
 .light {
-  --t-void: #000000;
-  --t-deep: #060b08;
-  --t-surface: #0a1410;
-  --t-raised: #0f1f17;
-  --t-line: #1b3327;
-  --t-ink: #f3f8f4;
-  --t-muted: #93b09f;
-  --t-lime: #b7ff2e;
+  --t-void: #0a0a0a;
+  --t-deep: #0a0a0a;
+  --t-surface: #111111;
+  --t-raised: #181818;
+  --t-line: #2a2a28;
+  --t-ink: #f7f6f2;
+  --t-muted: #a3a29b;
+  --t-lime: #e0fcb9;
   --t-lime-ink: #0a0a0a;
-  --t-mint: #4dfcaa;
-  --t-clay: #ff7a5c;
-  --t-amber: #f7c65a;
-  --t-sand: #d9ffa3;
-  --t-card: #0b1d14;
-  --t-card-hi: #102a1d;
+  --t-mint: #e0fcb9;
+  --t-clay: #c9605b;
+  --t-amber: #cfcabb;
+  --t-sand: #f7f6f2;
+  --t-card: #111111;
+  --t-card-hi: #1a1a1a;
   color-scheme: dark;
 }
 
@@ -186,7 +186,7 @@ svg text {
 }
 
 .brasa-card {
-  background: linear-gradient(180deg, var(--t-card-hi) 0%, var(--t-card) 62%, #07150e 100%);
+  background: linear-gradient(180deg, var(--t-card-hi) 0%, var(--t-card) 62%, #0d0d0d 100%);
   border: 1px solid var(--t-line);
   border-radius: var(--radius-card);
   transition:
@@ -539,7 +539,7 @@ select option {
 /* ── Pines del mapa ── */
 .roi-pin {
   background: var(--t-lime);
-  border: 1.5px solid #04120a;
+  border: 1.5px solid #0a0a0a;
   color: var(--t-lime-ink);
   font-size: 11px;
   font-weight: 800;
@@ -691,6 +691,184 @@ select option {
   padding: 0.1em 0.25em;
   border-radius: 2px;
   align-self: flex-start;
+}
+
+.ds-dots {
+  background-image: radial-gradient(rgb(255 255 255 / 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to left, black 10%, transparent 75%);
+}
+
+.ds-range {
+  appearance: none;
+  height: 2px;
+  background: var(--ds-line-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ds-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ds-fg);
+  border: 0;
+}
+
+.ds-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ds-fg);
+  border: 0;
+}
+
+.ds input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.ds select,
+.ds textarea {
+  background: transparent;
+  border: 1px solid var(--ds-line-strong);
+  color: var(--ds-fg);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.ds input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+.ds select:focus,
+.ds textarea:focus {
+  background: transparent;
+  border-color: var(--ds-fg);
+  box-shadow: none;
+}
+
+.ds input::placeholder,
+.ds textarea::placeholder {
+  color: var(--ds-mute);
+}
+
+.ds select option {
+  background: var(--ds-surface);
+  color: var(--ds-fg);
+}
+
+.ds input[type="checkbox"] {
+  appearance: none;
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1px solid var(--ds-fg);
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ds input[type="checkbox"]:checked {
+  background: var(--ds-fg)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23f7f6f2' stroke-width='2.2'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E")
+    center / 80% no-repeat;
+}
+
+.ds input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--ds-fg);
+  outline-offset: 2px;
+}
+
+.ds-prose {
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+.ds-prose > * + *,
+.ds-prose section > * + * {
+  margin-top: 1.25rem;
+}
+
+.ds-prose h2 {
+  margin-top: 3rem;
+  font-family: var(--font-heading);
+  font-size: var(--text-title);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.ds-prose h3 {
+  margin-top: 2rem;
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+
+.ds-prose p,
+.ds-prose li {
+  color: color-mix(in srgb, var(--ds-fg) 78%, transparent);
+}
+
+.ds-prose ul,
+.ds-prose ol {
+  padding-left: 1.25rem;
+}
+
+.ds-prose ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.ds-prose ul > li {
+  position: relative;
+  padding-left: 1.5rem;
+}
+
+.ds-prose ul > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.9em;
+  width: 0.75rem;
+  height: 1px;
+  background: var(--ds-fg);
+}
+
+.ds-prose ol {
+  list-style: decimal;
+}
+
+.ds-prose li + li {
+  margin-top: 0.5rem;
+}
+
+.ds-prose a {
+  color: var(--ds-fg);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ds-fg) 35%, transparent);
+  text-underline-offset: 4px;
+}
+
+.ds-prose a:hover {
+  text-decoration-color: var(--ds-fg);
+}
+
+.ds-prose strong {
+  color: var(--ds-fg);
+  font-weight: 600;
+}
+
+.ds-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.ds-prose th,
+.ds-prose td {
+  padding: 0.7rem 0.5rem;
+  border-bottom: 1px solid var(--ds-line-strong);
+  text-align: left;
+}
+
+.ds-prose th {
+  font-weight: 500;
+  color: var(--ds-mute);
 }
 
 .ds .tnum,
