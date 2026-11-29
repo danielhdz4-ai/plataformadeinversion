@@ -24,7 +24,10 @@ const paths: Record<IconName, ReactNode> = {
   ),
   opportunities: (
     <>
-      <path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7L12 16.8 5.7 21l2.3-7-6-4.6h7.6L12 2z" />
+      <path d="M3 12a9 9 0 1 1 9 9" strokeOpacity="0.9" />
+      <path d="M12 12l6-6" />
+      <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+      <circle cx="18" cy="6" r="2" strokeOpacity="0.85" />
     </>
   ),
   saved: (

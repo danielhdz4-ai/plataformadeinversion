@@ -275,10 +275,20 @@ export function RadarOpportunityCard({
         {opportunity.valuationMid != null && (
           <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-line bg-deep px-3 py-2">
             <div className="min-w-0">
-              <p className="text-[9px] font-semibold uppercase tracking-wider text-ink-muted">Valoración</p>
+              <p className="text-[9px] font-semibold uppercase tracking-wider text-ink-muted">
+                Valoración
+                {summary?.notary?.esEstimado ? " · est." : ""}
+              </p>
               <p className="truncate text-sm font-bold tabular-nums text-ink">
                 {opportunity.valuationMid.toLocaleString("es-ES")} €
               </p>
+              {summary?.notary && (
+                <p className="truncate text-[9px] text-ink-muted/80">
+                  Notariado {summary.notary.period ?? "—"} · CP {summary.postalCode ?? "—"} ·{" "}
+                  {summary.notary.operationsCount != null ? `${summary.notary.operationsCount} ops` : "sin ops"}
+                  {summary.pricePerSqm != null ? ` · ${Math.round(summary.pricePerSqm).toLocaleString("es-ES")} €/m²` : ""}
+                </p>
+              )}
             </div>
             {opportunity.discountPct != null &&
               opportunity.discountPct > 3 &&
