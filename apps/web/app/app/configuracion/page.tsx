@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AppScrollPage } from "@/components/app/AppScrollPage";
 import { PLAN_LIST } from "@/lib/plans";
 import { authErrorMessage } from "@/lib/auth-helpers";
 import { createClient } from "@/lib/supabase/client";
+import { StripeCheckoutButton } from "@/components/app/StripeCheckoutButton";
 import { useSession } from "@/lib/ui/use-session";
+import type { PlanId } from "@/lib/plans";
 
 type AccountPayload = {
   id: string;
@@ -24,6 +26,7 @@ type AccountPayload = {
     cancel_at_period_end: boolean;
     current_period_end: string | null;
     provider: string | null;
+    provider_customer_id?: string | null;
   };
 };
 
@@ -48,6 +51,7 @@ function SettingsCard({
 export default function ConfiguracionPage() {
   const { loading: sessionLoading, email: sessionEmail } = useSession();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [account, setAccount] = useState<AccountPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [fullName, setFullName] = useState("");
@@ -84,6 +88,21 @@ export default function ConfiguracionPage() {
     if (sessionLoading) return;
     void reload();
   }, [sessionLoading, sessionEmail, reload]);
+
+  useEffect(() => {
+    const checkout = searchParams.get("checkout");
+    const sessionId = searchParams.get("session_id");
+    if (checkout !== "success" || !sessionId) return;
+    void (async () => {
+      await fetch("/api/stripe/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId }),
+      });
+      void reload();
+      router.replace("/app/configuracion", { scroll: false });
+    })();
+  }, [searchParams, reload, router]);
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
@@ -125,6 +144,18 @@ export default function ConfiguracionPage() {
     setNewPassword("");
     setConfirmPassword("");
     setPasswordMsg("Contraseña actualizada.");
+  }
+
+  async function openBillingPortal() {
+    setSubBusy(true);
+    const res = await fetch("/api/stripe/portal", { method: "POST" });
+    const body = (await res.json()) as { url?: string; error?: string };
+    setSubBusy(false);
+    if (!res.ok || !body.url) {
+      alert(body.error ?? "No se pudo abrir el portal");
+      return;
+    }
+    window.location.href = body.url;
   }
 
   async function subscriptionAction(action: "cancel" | "resume" | "downgrade_free") {
@@ -171,8 +202,7 @@ export default function ConfiguracionPage() {
           <p className="text-xs font-semibold uppercase tracking-widest text-ink-muted">Cuenta</p>
           <h1 className="mt-2 text-3xl font-bold text-ink">Configuración</h1>
           <p className="mt-2 text-sm text-ink-muted">
-            Datos de acceso, contraseña, plan y preferencias. El cobro con tarjeta (Stripe) se conecta en la
-            siguiente iteración.
+            Datos de acceso, contraseña, plan con Stripe y preferencias. Puedes contratar o cancelar sin permanencia.
           </p>
         </div>
 
@@ -279,7 +309,7 @@ export default function ConfiguracionPage() {
               </p>
             </SettingsCard>
 
-            <SettingsCard title="Plan y suscripción" description="Tu plan actual y gestión hasta activar Stripe.">
+            <SettingsCard title="Plan y suscripción" description="Tu plan actual, cobro con Stripe y cancelación.">
               <ConnectionBlock account={account} />
               {account.isAdmin ? (
                 <p className="rounded-lg border border-lime/40 bg-lime/10 px-3 py-2 text-sm text-ink">
@@ -310,8 +340,18 @@ export default function ConfiguracionPage() {
                       href="/app/premium"
                       className="rounded-lg bg-lime px-4 py-2 text-sm font-semibold text-lime-ink"
                     >
-                      Ver planes y solicitar upgrade
+                      Ver todos los planes
                     </Link>
+                    {account.subscription.provider_customer_id && (
+                      <button
+                        type="button"
+                        disabled={subBusy}
+                        onClick={() => void openBillingPortal()}
+                        className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink"
+                      >
+                        Portal de facturación
+                      </button>
+                    )}
                     {account.subscription.plan !== "free" && !account.subscription.cancel_at_period_end && (
                       <button
                         type="button"
@@ -344,17 +384,28 @@ export default function ConfiguracionPage() {
                     )}
                   </div>
                   <div className="grid gap-2 sm:grid-cols-3">
-                    {PLAN_LIST.map((p) => (
-                      <Link
-                        key={p.id}
-                        href={`/app/premium?plan=${p.id}`}
-                        className={`rounded-xl border px-3 py-2 text-center text-xs font-semibold ${
-                          account.subscription.plan === p.id ? "border-lime text-lime" : "border-line text-ink-muted"
-                        }`}
-                      >
-                        {p.name}
-                      </Link>
-                    ))}
+                    {PLAN_LIST.map((p) =>
+                      p.id === "free" || account.subscription.plan === p.id ? (
+                        <Link
+                          key={p.id}
+                          href={`/app/premium?plan=${p.id}`}
+                          className={`rounded-xl border px-3 py-2 text-center text-xs font-semibold ${
+                            account.subscription.plan === p.id ? "border-lime text-lime" : "border-line text-ink-muted"
+                          }`}
+                        >
+                          {p.name}
+                        </Link>
+                      ) : (
+                        <div key={p.id} className="rounded-xl border border-line px-2 py-2">
+                          <p className="text-center text-xs font-semibold text-ink-muted">{p.name}</p>
+                          <StripeCheckoutButton
+                            planId={p.id as PlanId}
+                            label="Contratar"
+                            className="mt-2 w-full rounded-lg bg-lime py-1.5 text-center text-xs font-semibold text-lime-ink disabled:opacity-50"
+                          />
+                        </div>
+                      )
+                    )}
                   </div>
                 </div>
               )}
@@ -401,14 +452,19 @@ export default function ConfiguracionPage() {
 }
 
 function ConnectionBlock({ account }: { account: AccountPayload }) {
-  if (account.subscription.provider) {
+  if (account.subscription.provider === "stripe") {
     return (
-      <p className="mb-3 text-xs text-ink-muted">Proveedor de cobro: {account.subscription.provider}</p>
+      <p className="mb-3 text-xs text-ink-muted">
+        Cobro con <strong>Stripe</strong>
+        {account.subscription.current_period_end
+          ? ` · próximo ciclo ${new Date(account.subscription.current_period_end).toLocaleDateString("es-ES")}`
+          : ""}
+      </p>
     );
   }
   return (
     <p className="mb-3 rounded-lg border border-line bg-deep px-3 py-2 text-xs text-ink-muted">
-      Cobro con tarjeta (Stripe) se activará mañana. Hasta entonces puedes solicitar plan por email desde{" "}
+      Sin suscripción de pago activa. Contrata Starter o Plus desde{" "}
       <Link href="/app/premium" className="text-lime underline">
         Planes
       </Link>

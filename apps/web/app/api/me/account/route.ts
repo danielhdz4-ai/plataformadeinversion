@@ -8,6 +8,7 @@ type SubscriptionRow = {
   cancel_at_period_end: boolean;
   current_period_end: string | null;
   provider: string | null;
+  provider_customer_id: string | null;
 };
 
 export async function GET() {
@@ -24,7 +25,7 @@ export async function GET() {
   const u = authUser.user;
   const { data: sub, error: subErr } = await auth.supabase
     .from("subscriptions")
-    .select("plan, status, cancel_at_period_end, current_period_end, provider")
+    .select("plan, status, cancel_at_period_end, current_period_end, provider, provider_customer_id")
     .eq("user_id", u.id)
     .maybeSingle();
 
@@ -34,6 +35,7 @@ export async function GET() {
     cancel_at_period_end: false,
     current_period_end: null,
     provider: null,
+    provider_customer_id: null,
   };
 
   const planMeta = PLAN_LIST.find((p) => p.id === subscription.plan) ?? PLAN_LIST[0]!;

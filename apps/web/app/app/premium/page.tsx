@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { AppScrollPage } from "@/components/app/AppScrollPage";
-import { LEGAL } from "@/lib/legal-config";
-import { PLAN_LIST, PLAN_ROW_LABELS, PLAN_ROW_ORDER, parsePlanParam } from "@/lib/plans";
+import { StripeCheckoutButton } from "@/components/app/StripeCheckoutButton";
+import { PLAN_LIST, PLAN_ROW_LABELS, PLAN_ROW_ORDER, parsePlanParam, type PlanId } from "@/lib/plans";
 import { useSession } from "@/lib/ui/use-session";
 
 function PlansView() {
@@ -25,8 +25,8 @@ function PlansView() {
               </>
             ) : (
               <>
-                Tu cuenta está en el plan <strong>Gratis</strong>. Los planes de pago se activan en cuanto se habilite
-                el cobro; solicita tu plan y te avisaremos el primer día. Sin permanencia.
+                Elige <strong>Starter</strong> o <strong>Plus</strong> y paga con tarjeta (Stripe). Sin permanencia:
+                puedes cancelar desde Configuración.
               </>
             )}
           </p>
@@ -34,8 +34,6 @@ function PlansView() {
         <div className="grid gap-4 md:grid-cols-3">
           {PLAN_LIST.map((p) => {
             const highlight = wanted === p.id;
-            const subject = encodeURIComponent(`Solicitud de plan ${p.name}`);
-            const body = encodeURIComponent(`Quiero activar el plan ${p.name}.${email ? `\nCuenta: ${email}` : ""}`);
             return (
               <article
                 key={p.id}
@@ -68,12 +66,7 @@ function PlansView() {
                     Plan actual
                   </p>
                 ) : (
-                  <a
-                    href={`mailto:${LEGAL.email}?subject=${subject}&body=${body}`}
-                    className="mt-5 block rounded-lg bg-lime py-2.5 text-center text-sm font-semibold text-lime-ink"
-                  >
-                    Solicitar {p.name}
-                  </a>
+                  <StripeCheckoutButton planId={p.id as PlanId} label={`Contratar ${p.name}`} />
                 )}
               </article>
             );

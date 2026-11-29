@@ -30,7 +30,8 @@
     "git:push": "node scripts/ops/git-push-main.mjs",
     "ops:resend:test": "node scripts/ops/test-resend.mjs",
     "ops:resend:vercel": "node scripts/ops/vercel-env-resend.mjs",
-    "ops:resend:vercel-api": "node scripts/ops/vercel-env-resend-api.mjs"
+    "ops:resend:vercel-api": "node scripts/ops/vercel-env-resend-api.mjs",
+    "ops:stripe:vercel": "node scripts/ops/vercel-env-stripe-api.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
