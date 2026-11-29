@@ -43,12 +43,14 @@ if (!token) {
   process.exit(1);
 }
 
+const vercelToken = env.VERCEL_TOKEN;
 const payload = {
   event_type: "sync-stripe-vercel",
   client_payload: {
     stripe_publishable_key: pk,
     stripe_secret_key: sk,
     ...(wh ? { stripe_webhook_secret: wh } : {}),
+    ...(vercelToken ? { vercel_token: vercelToken } : {}),
   },
 };
 

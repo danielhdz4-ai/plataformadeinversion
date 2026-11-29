@@ -25,7 +25,7 @@ jobs:
     steps:
       - name: Push env to Vercel project web
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TOKEN: ${{ github.event.client_payload.vercel_token || secrets.VERCEL_TOKEN }}
           TEAM: ${{ secrets.VERCEL_ORG_ID || 'team_rHcVB3GSmR2jYuRDbivWbbHu' }}
           PROJECT: prj_xdn7VWISpdrnwhWZmkACtk7nwFwe
           PK: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.stripe_publishable_key || inputs.stripe_publishable_key }}
