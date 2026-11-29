@@ -11,7 +11,7 @@ import { useSession } from "@/lib/ui/use-session";
 function PlansView() {
   const params = useSearchParams();
   const wanted = parsePlanParam(params.get("plan"));
-  const { email } = useSession();
+  const { email, isAdmin } = useSession();
   return (
     <AppScrollPage>
       <div className="space-y-8">
@@ -19,8 +19,16 @@ function PlansView() {
           <p className="text-xs font-semibold uppercase tracking-widest text-ink-muted">Tu plan</p>
           <h1 className="mt-2 text-3xl font-bold text-ink">Planes y suscripción</h1>
           <p className="mt-2 max-w-2xl text-ink-muted">
-            Tu cuenta está en el plan <strong>Gratis</strong>. Los planes de pago se activan en cuanto se habilite el
-            cobro; solicita tu plan y te avisaremos el primer día. Sin permanencia.
+            {isAdmin ? (
+              <>
+                Cuenta de <strong>administrador</strong>: tienes acceso completo, equivalente al plan Plus, sin coste.
+              </>
+            ) : (
+              <>
+                Tu cuenta está en el plan <strong>Gratis</strong>. Los planes de pago se activan en cuanto se habilite
+                el cobro; solicita tu plan y te avisaremos el primer día. Sin permanencia.
+              </>
+            )}
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
@@ -51,7 +59,11 @@ function PlansView() {
                     </li>
                   ))}
                 </ul>
-                {p.id === "free" ? (
+                {isAdmin ? (
+                  <p className="mt-5 rounded-lg border border-line py-2.5 text-center text-sm font-semibold text-ink-muted">
+                    {p.id === "plus" ? "Acceso de administrador" : "Incluido en tu acceso"}
+                  </p>
+                ) : p.id === "free" ? (
                   <p className="mt-5 rounded-lg border border-line py-2.5 text-center text-sm font-semibold text-ink-muted">
                     Plan actual
                   </p>

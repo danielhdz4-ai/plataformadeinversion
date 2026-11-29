@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useSession } from "@/lib/ui/use-session";
 
 export function AccountMenu() {
-  const { loading, email } = useSession();
+  const { loading, email, isAdmin } = useSession();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -31,6 +31,11 @@ export function AccountMenu() {
       <Link href="/app/premium" className="btn btn-ghost hidden px-2.5 py-1.5 text-xs sm:inline-flex" title="Tu plan">
         Mi plan
       </Link>
+      {isAdmin ? (
+        <span className="rounded-full border border-lime/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-lime">
+          Admin
+        </span>
+      ) : null}
       <span className="hidden max-w-[10rem] truncate text-xs text-ink-muted md:inline" title={email}>
         {email}
       </span>
