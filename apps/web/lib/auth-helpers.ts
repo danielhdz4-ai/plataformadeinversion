@@ -23,5 +23,5 @@ export function authErrorMessage(message: string | undefined | null): string {
   return "No hemos podido completar la acción. Inténtalo de nuevo.";
 }
 
-/** El botón de Google solo se muestra cuando el proveedor está activado en Supabase. */
-export const GOOGLE_AUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1";
+/** Google está activado en Supabase; `NEXT_PUBLIC_GOOGLE_AUTH=0` oculta el botón. */
+export const GOOGLE_AUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH !== "0";
