@@ -35,22 +35,22 @@ export function resolveValuationFromNotary(price, sqm, notary) {
   const avgSurface = notary.avg_surface != null ? Number(notary.avg_surface) : null;
   const ops = notary.operations_count != null ? Number(notary.operations_count) : null;
   const esEstimado = Boolean(notary.es_estimado);
+  const hasSqm = sqm != null && sqm > 0;
 
   let valuationMid = null;
   let confidence = "low";
 
-  if (avgPrice > 0 && sqm != null && sqm > 0 && avgSurface > 0) {
+  if (hasSqm && avgPrice > 0 && avgSurface > 0) {
     valuationMid = avgPrice * (sqm / avgSurface);
     confidence = esEstimado ? "medium" : "high";
-  } else if (cpM2 != null && sqm != null && sqm > 0) {
+  } else if (hasSqm && cpM2 != null) {
     valuationMid = cpM2 * sqm;
     confidence = ops != null && ops >= 20 ? "medium" : "low";
-  } else if (avgPrice > 0) {
-    valuationMid = avgPrice;
-    confidence = "low";
   }
+  // Sin superficie no hay valoración posible: usar el precio medio del CP
+  // convertía cualquier piso pequeño en un "chollo" del 40 %.
 
-  let listingPriceM2 = sqm != null && sqm > 0 ? price / sqm : null;
+  let listingPriceM2 = hasSqm ? price / sqm : null;
   let vsCpPct =
     listingPriceM2 != null && cpM2 != null && cpM2 > 0
       ? ((listingPriceM2 - cpM2) / cpM2) * 100
@@ -61,10 +61,14 @@ export function resolveValuationFromNotary(price, sqm, notary) {
   }
 
   let discountPct = Math.round(((valuationMid - price) / valuationMid) * 1000) / 10;
-  if (confidence === "low" && (discountPct > 28 || valuationMid > price * 1.75)) {
+
+  // Guardas de cordura: una valoración solo vale si es creíble frente al precio.
+  const implausible =
+    valuationMid > price * 1.6 || valuationMid < price * 0.45;
+  if (implausible || (confidence === "low" && discountPct > 25)) {
     return { valuationMid: null, discountPct: null, vsCpPct, confidence: "low" };
   }
-  if (confidence !== "high" && discountPct > 42) {
+  if (confidence !== "high" && discountPct > 38) {
     return { valuationMid: null, discountPct: null, vsCpPct, confidence };
   }
 

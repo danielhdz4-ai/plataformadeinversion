@@ -44,7 +44,8 @@ function scrapedAgeDays(scrapedAt: string | null | undefined): number | null {
   return Math.max(0, Math.floor((Date.now() - t) / (86400 * 1000)));
 }
 
-/** Valoración orientativa a partir de notariado / €/m² del CP. */export function resolveValuation(input: {
+/** Valoración orientativa a partir de notariado / €/m² del CP. */
+export function resolveValuation(input: {
   price: number;
   sqm: number | null;
   summary: ListingSummary | null | undefined;
@@ -55,24 +56,30 @@ function scrapedAgeDays(scrapedAt: string | null | undefined): number | null {
   const { price, sqm, summary } = input;
   const notary = summary?.notary;
   const cpM2 = summary?.neighborhood.cpAvgPriceM2 ?? notary?.priceM2 ?? null;
+  const hasSqm = sqm != null && sqm > 0;
 
   let valuationMid: number | null = null;
   let confidence: ValuationConfidence = "low";
 
-  if (notary?.avgPrice != null && notary.avgPrice > 0 && sqm != null && notary.avgSurface != null && notary.avgSurface > 0) {
+  if (
+    hasSqm &&
+    notary?.avgPrice != null &&
+    notary.avgPrice > 0 &&
+    notary.avgSurface != null &&
+    notary.avgSurface > 0
+  ) {
     valuationMid = notary.avgPrice * (sqm / notary.avgSurface);
     confidence = notary.esEstimado ? "medium" : "high";
-  } else if (cpM2 != null && sqm != null && sqm > 0) {
+  } else if (cpM2 != null && hasSqm) {
     valuationMid = cpM2 * sqm;
     // Sin operaciones reales en el CP, el €/m² sale de los propios anuncios: no
     // puede elevar la confianza lo suficiente para publicar un descuento.
     const realOps =
       notary?.operationsCount != null && !notary.esEstimado ? notary.operationsCount : 0;
     confidence = realOps >= 20 ? "medium" : "low";
-  } else if (cpM2 != null && summary?.notary?.avgPrice != null) {
-    valuationMid = Number(summary.notary.avgPrice);
-    confidence = "low";
   }
+  // Sin superficie no hay valoración: usar el precio medio del CP convertía
+  // cualquier piso pequeño en un «chollo» del 40 %.
 
   if (valuationMid == null || !Number.isFinite(valuationMid) || valuationMid <= 0) {
     return {
@@ -86,8 +93,9 @@ function scrapedAgeDays(scrapedAt: string | null | undefined): number | null {
 
   const discountPct = ((valuationMid - price) / valuationMid) * 100;
 
-  /** CP notarial ausente o m² dudosos → descuentos >30 % suelen ser artefacto. */
-  if (confidence === "low" && (discountPct > 28 || valuationMid > price * 1.75)) {
+  /** Guardas de cordura: la valoración debe ser creíble frente al precio. */
+  const implausible = valuationMid > price * 1.6 || valuationMid < price * 0.45;
+  if (implausible || (confidence === "low" && discountPct > 25)) {
     return {
       valuationMid: null,
       valuationLow: null,
@@ -96,7 +104,7 @@ function scrapedAgeDays(scrapedAt: string | null | undefined): number | null {
       valuationConfidence: "low",
     };
   }
-  if (confidence !== "high" && discountPct > 42) {
+  if (confidence !== "high" && discountPct > 38) {
     return {
       valuationMid: null,
       valuationLow: null,

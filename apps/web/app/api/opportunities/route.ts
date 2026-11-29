@@ -48,6 +48,15 @@ function invRow(raw: unknown): Inv | null {
 }
 
 function rowToItem(r: Record<string, unknown>, summary: ListingSummary) {
+  const opp = summary.opportunity;
+  // La valoración guardada por el job puede venir de datos antiguos: si el
+  // cálculo al vuelo descarta la valoración, manda el cálculo.
+  const storedMid =
+    r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null;
+  const valuation =
+    opp.valuationMid != null || storedMid == null
+      ? opp
+      : { ...opp, valuationMid: storedMid, valuationConfidence: "low" as const };
   return {
     id: r.id as string,
     title: cleanListingTitle(r.title as string, r.property_kind as string | null),
@@ -72,7 +81,7 @@ function rowToItem(r: Record<string, unknown>, summary: ListingSummary) {
     rentEst: summary.roi.rentEstMonthly,
     rentConfidence: summary.roi.rentConfidence,
     isOpportunity: true as const,
-    opportunity: summary.opportunity,
+    opportunity: valuation,
     summary,
     computedAt: (r.opportunity_computed_at as string | null) ?? null,
     priceDropPct: r.price_drop_pct != null ? Number(r.price_drop_pct) : null,
