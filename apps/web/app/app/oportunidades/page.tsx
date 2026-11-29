@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  ListingDetailSidePanel,
-  type SidePanelListing,
-} from "@/components/listings/ListingDetailSidePanel";
+import { ListingQuickView } from "@/components/listings/ListingQuickView";
+import type { SidePanelListing } from "@/components/listings/ListingDetailSidePanel";
 import type { ListingSort } from "@/components/filters/ListingFiltersPanel";
 import { OpportunityFeedSkeleton } from "@/components/oportunidades/OpportunityFeedSkeleton";
 import { OpportunityFeedToolbar } from "@/components/oportunidades/OpportunityFeedToolbar";
@@ -408,6 +406,11 @@ function OportunidadesPageContent() {
     return `/app/oportunidades?${fp.toString()}`;
   }, [filters, sort, activeCp, selected]);
 
+  const selectedIndex = useMemo(
+    () => (selected ? filtered.findIndex((r) => r.id === selected) : -1),
+    [selected, filtered]
+  );
+
   const selectedListing = useMemo((): SidePanelListing | null => {
     if (!selected) return null;
     const it = items.find((x) => x.id === selected);
@@ -643,25 +646,22 @@ function OportunidadesPageContent() {
       </div>
 
       {selected && selectedListing && (
-        <button
-          type="button"
-          aria-label="Cerrar panel"
-          className="fixed inset-0 z-30 bg-black/25 xl:hidden"
-          onClick={() => setSelected(null)}
+        <ListingQuickView
+          listing={selectedListing}
+          summary={summaries[selected] ?? null}
+          summaryLoading={Boolean(
+            (!summaries[selected] || !summaries[selected]?.roi) && summariesLoading
+          )}
+          onClose={() => setSelected(null)}
+          onPrev={selectedIndex > 0 ? () => setSelected(filtered[selectedIndex - 1]!.id) : undefined}
+          onNext={
+            selectedIndex >= 0 && selectedIndex < filtered.length - 1
+              ? () => setSelected(filtered[selectedIndex + 1]!.id)
+              : undefined
+          }
+          position={selectedIndex >= 0 ? `${selectedIndex + 1} de ${filtered.length}` : null}
         />
       )}
-      <ListingDetailSidePanel
-        listing={selectedListing}
-        summary={selected ? summaries[selected] ?? null : null}
-      summaryLoading={Boolean(
-        selected && (!summaries[selected] || !summaries[selected]?.roi) && summariesLoading
-      )}
-        detailLoading={detailLoading}
-        summaryMode={summaryMode}
-        onSummaryModeChange={setSummaryMode}
-        onClose={() => setSelected(null)}
-        showEmptyState={false}
-      />
 
       {compareOpen && compareListings.length >= 2 && (
         <ListingCompare

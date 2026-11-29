@@ -60,6 +60,7 @@ export function ListingDetailFullView({
   summaryLoading,
   backHref,
   backLabel,
+  onBack,
   onEnrichCatastro,
   enriching,
   enrichError,
@@ -69,6 +70,8 @@ export function ListingDetailFullView({
   summaryLoading?: boolean;
   backHref: string;
   backLabel: string;
+  /** Si se indica, «volver» cierra el overlay en vez de navegar. */
+  onBack?: () => void;
   onEnrichCatastro: () => void;
   enriching: boolean;
   enrichError: string | null;
@@ -114,12 +117,22 @@ export function ListingDetailFullView({
 
         <div className="relative z-10 flex flex-1 flex-col justify-between p-4 sm:p-6">
           <div className="flex items-start justify-between gap-3">
-            <Link
-              href={backHref}
-              className="rounded-lg bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur hover:bg-black/55"
-            >
-              ← {backLabel}
-            </Link>
+            {onBack ? (
+              <button
+                type="button"
+                onClick={onBack}
+                className="rounded-lg bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur hover:bg-black/55"
+              >
+                ← {backLabel}
+              </button>
+            ) : (
+              <Link
+                href={backHref}
+                className="rounded-lg bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur hover:bg-black/55"
+              >
+                ← {backLabel}
+              </Link>
+            )}
             <div className="flex items-center gap-2">
               <FullscreenToggle />
               <SaveListingButton listingId={listing.id} compact />

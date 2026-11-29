@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  ListingDetailSidePanel,
-  type SidePanelListing,
-} from "@/components/listings/ListingDetailSidePanel";
+import { ListingQuickView } from "@/components/listings/ListingQuickView";
+import type { SidePanelListing } from "@/components/listings/ListingDetailSidePanel";
 import { PremiumListingCard } from "@/components/listings/PremiumListingCard";
 import { pinFallbackListing } from "@/lib/listing/resolve-side-panel-listing";
 import { useListingSummaries } from "@/lib/listing/use-listing-summaries";
@@ -723,21 +721,13 @@ function ExplorarPageContent() {
         />
       </div>
       {selected && selectedListing && (
-        <button
-          type="button"
-          aria-label="Cerrar panel"
-          className="fixed inset-0 z-30 bg-black/25 xl:hidden"
-          onClick={() => setSelected(null)}
+        <ListingQuickView
+          listing={selectedListing}
+          summary={summaries[selected] ?? null}
+          summaryLoading={summariesLoading}
+          onClose={() => setSelected(null)}
         />
       )}
-      <ListingDetailSidePanel
-        summaryMode={summaryMode}
-        onSummaryModeChange={setSummaryMode}
-        listing={selectedListing}
-        summary={selected ? (summaries[selected] ?? null) : null}
-        summaryLoading={summariesLoading}
-        onClose={() => setSelected(null)}
-      />
     </div>
   );
 }

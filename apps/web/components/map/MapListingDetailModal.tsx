@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { ListingDetailSidePanel, type SidePanelListing } from "@/components/listings/ListingDetailSidePanel";
+import { useEffect, useState } from "react";
+import type { SidePanelListing } from "@/components/listings/ListingDetailSidePanel";
+import { ListingQuickView } from "@/components/listings/ListingQuickView";
 import { useListingSummaries } from "@/lib/listing/use-listing-summaries";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 
@@ -35,14 +35,11 @@ export function MapListingDetailModal({
   listingId,
   hint,
   onClose,
-  returnTo,
 }: {
   listingId: string | null;
   hint?: PinListingHint | null;
   onClose: () => void;
-  returnTo?: string;
 }) {
-  const searchParams = useSearchParams();
   const [apiListing, setApiListing] = useState<ApiListing | null>(null);
   const [loading, setLoading] = useState(false);
   const [summaryMode, setSummaryMode] = useState<"whole" | "rooms">("whole");
@@ -77,12 +74,6 @@ export function MapListingDetailModal({
     detailId: listingId,
   });
 
-  const resolveReturnTo = useCallback(() => {
-    if (returnTo) return returnTo;
-    const q = searchParams.toString();
-    return q ? `?${q}` : "/app/scan";
-  }, [returnTo, searchParams]);
-
   const listing: SidePanelListing | null = listingId
     ? {
         id: listingId,
@@ -105,26 +96,11 @@ export function MapListingDetailModal({
     : null;
 
   return (
-    <>
-      {listing && (
-        <button
-          type="button"
-          aria-label="Cerrar ficha"
-          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]"
-          onClick={onClose}
-        />
-      )}
-      <ListingDetailSidePanel
-        listing={listing}
-        summary={listingId ? summaries[listingId] ?? null : null}
-        summaryLoading={Boolean(listingId && !summaries[listingId] && (listLoading || loading))}
-        detailLoading={detailLoading}
-        summaryMode={summaryMode}
-        onSummaryModeChange={setSummaryMode}
-        onClose={onClose}
-        showEmptyState={false}
-        returnTo={resolveReturnTo()}
-      />
-    </>
+    <ListingQuickView
+      listing={listing}
+      summary={listingId ? summaries[listingId] ?? null : null}
+      summaryLoading={Boolean(listingId && !summaries[listingId] && (listLoading || loading || detailLoading))}
+      onClose={onClose}
+    />
   );
 }
