@@ -1,0 +1,94 @@
+# Roadmap vivo — Radar Inversión
+
+> Documento operativo. Se actualiza con cada bloque de trabajo.
+> Última revisión: 2026-11-29.
+
+## Estado actual (resumen)
+
+| Área | Estado | Notas |
+|---|---|---|
+| Inventario nacional | 🟢 33.900 anuncios | Solvia, Hipoges, Fotocasa, Pisos.com, Habitaclia, Kelify |
+| Mapa / PostGIS | 🟢 | Polígonos CP y zona con índice GiST, clusters, layouts split/map/list |
+| Ficha de inmueble | 🟢 | Resumen, inversión, mercado, Catastro; comparables de alquiler |
+| Valoración | 🟢 corregida | Mediana €/m² del CP + notariado real; descartes >35 % |
+| Renta / ROI | 🟢 corregido | €/m²/mes por comparables con m², CP o provincia; ROI solo con respaldo |
+| Alquiler con CP | 🟢 1.024/1.500 | Extraído del slug de pisos.com + scraper corregido |
+| Catastro | 🟢 nuevo job masivo | OVC abierto: RC + superficie + año por anuncio con CP |
+| INE | 🟡 parcial | Mapa de censo piloto (4 secciones); API IPV/IPVA inventariada |
+| Notariado | 🟡 108 CPs | 30 CPs Tier 1 activos; portal reescrito, falta adaptar scraper |
+| Dark / light | 🟢 | Auditoría de contraste: opacidades < 60 % eliminadas |
+| Imágenes | 🟢 | Proxy con fallback, 52/56 OK; resto son anuncios sin foto |
+
+---
+
+## P0 — Datos fiables (en curso)
+
+| # | Tarea | Estado |
+|---|---|---|
+| P0.1 | Job masivo de Catastro (`scripts/jobs/enrich-catastro-batch.mjs`) | 🟢 en ejecución |
+| P0.2 | Usar superficie catastral cuando el anuncio no declara m² | 🟢 |
+| P0.3 | Aplicar `rent_reference_for_cp` (SQL manual) | 🟡 pendiente usuario |
+| P0.4 | Importar notariado real para los top-30 CPs con inventario | 🟡 |
+| P0.5 | Rehacer scraper penotariado (portal nuevo) | 🔴 |
+| P0.6 | Cobertura de censo INE: pasar de 4 a ~3.000 secciones | 🔴 |
+| P0.7 | Marcar anuncios con superficie incoherente (catastral vs anuncio) | 🔴 |
+
+## P1 — Detección de oportunidades
+
+| # | Tarea | Estado |
+|---|---|---|
+| P1.1 | Scoring v2: descuento, renta defendible, antigüedad, barrio | 🟡 |
+| P1.2 | Pre-cálculo diario de ranking sobre todo el inventario | 🟡 |
+| P1.3 | Detección de bajadas de precio (histórico por anuncio) | 🔴 |
+| P1.4 | Subastas (BOE / Portal de Subastas) como canal distinto | 🔴 |
+| P1.5 | Alertas por email (Resend) y push de oportunidades | 🔴 |
+
+## P2 — Cobertura de inventario
+
+| # | Tarea | Estado |
+|---|---|---|
+| P2.1 | Nuevos portales: Altamira, Servihabitat, Casaktua, Aliseda, Anida | 🔴 |
+| P2.2 | Alquiler: portales con CP y m² para completar el cotejo por barrio | 🔴 |
+| P2.3 | Cobertura provincial completa (actual: 630 CPs, 30.000 activos) | 🟡 |
+| P2.4 | Deduplicación cross-portal (mismo inmueble en 2 portales) | 🟡 |
+
+## P3 — Producto / UX
+
+| # | Tarea | Estado |
+|---|---|---|
+| P3.1 | Copiloto de inversión por inmueble (Gemini integrado) | 🟡 |
+| P3.2 | Comparador de 2–4 inmuebles | 🔴 |
+| P3.3 | Informe PDF de inversión con branding | 🔴 |
+| P3.4 | Landing pública + SEO (por CP, ciudad, provincia) | 🔴 |
+| P3.5 | Modo mapa con heatmap de rentabilidad por CP | 🔴 |
+| P3.6 | Calculadora de reforma y costes de compra por CCAA | 🟡 |
+
+## P4 — Negocio
+
+| # | Tarea | Estado |
+|---|---|---|
+| P4.1 | Plan de precios (free / pro), límites de scan | 🔴 |
+| P4.2 | Onboarding guiado con primer scan en < 60 s | 🔴 |
+| P4.3 | Métricas de producto (activación, retención, scans/semana) | 🔴 |
+| P4.4 | Términos, privacidad y avisos legales de datos oficiales | 🟡 |
+
+---
+
+## Fuentes gratuitas verificadas
+
+| Fuente | Qué aporta | Acceso |
+|---|---|---|
+| Catastro OVC (`ovc.catastro.meh.es`) | RC, superficie, uso y año por coordenadas | JSON abierto, sin clave |
+| Catastro descarga masiva (CAT) | Anuncios/edificios por provincia | Requiere Cl@ve/certificado |
+| INE API (`servicios.ine.es/wstempus`) | IPV, IPVA, censo, renta media | JSON abierto, sin clave |
+| MIVAU VDP006 | €/m² de vivienda libre por provincia | CSV abierto |
+| Notariado (penotariado.com) | Precios de escrituras por CP | Público sin API; scraper en revisión |
+| OpenStreetMap / Overpass | Vivienda y equipamientos por zona | Abierto con límite de uso |
+
+## Criterios de calidad (gates)
+
+1. Ningún ROI visible sin fuente de renta (comparables con m² o CP).
+2. Ninguna valoración con desviación > 35 % respecto al precio del anuncio.
+3. Ningún anuncio a < 380 €/m² o con superficie < 20 m² en el feed residencial.
+4. Contraste mínimo AA en claro y oscuro.
+5. Ningún error técnico visible al usuario.
