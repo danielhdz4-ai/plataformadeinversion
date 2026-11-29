@@ -2,19 +2,28 @@ name: Enrich Catastro batch
 on:
   schedule:
     - cron: "0 3 * * *"
+    - cron: "0 15 * * *"
   workflow_dispatch:
+    inputs:
+      max_enrich:
+        description: "Anuncios a enriquecer en esta pasada"
+        default: "1500"
+
+concurrency:
+  group: enrich-catastro
+  cancel-in-progress: false
 
 jobs:
   enrich:
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install @supabase/supabase-js
-      - run: node scripts/jobs/enrich-catastro-batch.mjs
+      - run: node scripts/jobs/enrich-catastro-batch.mjs --limit=${{ github.event.inputs.max_enrich || '1500' }} --pause=150 --per-cp=3
         env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          MAX_ENRICH: "40"
