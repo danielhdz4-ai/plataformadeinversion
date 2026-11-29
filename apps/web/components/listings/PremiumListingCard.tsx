@@ -308,7 +308,7 @@ export function PremiumListingCard({
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="flex-1 rounded-full bg-lime py-2 text-center text-xs font-bold text-lime-ink transition hover:brightness-105"
+              className="btn-cta flex-1 rounded-full py-2 text-center text-xs font-black uppercase tracking-wide text-lime-ink transition"
             >
               Contactar
             </a>

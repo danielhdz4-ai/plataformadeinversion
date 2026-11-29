@@ -6,38 +6,44 @@ export type Theme = "dark" | "light";
 
 const KEY = "brasa-theme";
 
-function apply(theme: Theme) {
+/**
+ * La plataforma es negra por diseño. El tema queda fijado en `dark`;
+ * se conserva el tipo y el toggle (no-op) para no romper el shell.
+ */
+function apply() {
   const root = document.documentElement;
-  root.classList.remove("dark", "light");
-  root.classList.add(theme);
-  root.style.colorScheme = theme;
+  root.classList.remove("light");
+  root.classList.add("dark");
+  root.style.colorScheme = "dark";
+  try {
+    window.localStorage.setItem(KEY, "dark");
+  } catch {
+    /* almacenamiento no disponible */
+  }
 }
 
 /** Script inline para aplicar el tema antes del primer paint (evita flash). */
-export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("${KEY}");if(t!=="dark"&&t!=="light"){t="dark"}var r=document.documentElement;r.classList.remove("dark","light");r.classList.add(t);r.style.colorScheme=t;}catch(e){document.documentElement.classList.add("dark")}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var r=document.documentElement;r.classList.remove("light");r.classList.add("dark");r.style.colorScheme="dark";try{localStorage.setItem("${KEY}","dark")}catch(e){}}catch(e){}})();`;
 
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>("dark");
+  const [theme, setThemeState] = useState<Theme>("dark");
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(KEY);
-    const initial: Theme = stored === "light" ? "light" : "dark";
-    setTheme(initial);
-    apply(initial);
+    apply();
+    setThemeState("dark");
   }, []);
 
   const toggle = useCallback(() => {
-    setTheme((prev) => {
-      const next: Theme = prev === "dark" ? "light" : "dark";
-      window.localStorage.setItem(KEY, next);
-      apply(next);
-      return next;
-    });
+    apply();
+    setThemeState("dark");
   }, []);
 
-  return { theme, setTheme: (t: Theme) => {
-    window.localStorage.setItem(KEY, t);
-    apply(t);
-    setTheme(t);
-  }, toggle };
+  return {
+    theme,
+    setTheme: (_t: Theme) => {
+      apply();
+      setThemeState("dark");
+    },
+    toggle,
+  };
 }

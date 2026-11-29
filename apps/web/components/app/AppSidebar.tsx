@@ -36,13 +36,13 @@ export function AppSidebar() {
       }`}
       aria-label="Navegación principal"
     >
-      <div className="flex h-[54px] items-center justify-between gap-2 px-3">
+      <div className="flex h-[76px] items-center justify-between gap-2 px-3">
         <Link
           href="/app/inicio"
           className="min-w-0 overflow-hidden"
           aria-label="Radar Inversión — inicio"
         >
-          {collapsed ? <BrandMark size={30} /> : <BrandLogo size={28} />}
+          {collapsed ? <BrandMark size={34} /> : <BrandLogo size={40} />}
         </Link>
         {!collapsed && (
           <button

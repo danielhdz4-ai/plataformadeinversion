@@ -88,7 +88,7 @@ function ListingDetailPageContent() {
 
   if (loadError) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center bg-[#f4f3f0] p-8">
+      <div className="flex min-h-0 flex-1 items-center justify-center bg-deep p-8">
         <div className="max-w-md space-y-4 rounded-xl border border-neutral-200 bg-white p-8 shadow-sm">
           <p className="text-neutral-800">{loadError}</p>
           <Link href={backHref} className="text-sm font-medium text-neutral-950 underline">
@@ -101,7 +101,7 @@ function ListingDetailPageContent() {
 
   if (!data) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center bg-[#f4f3f0] p-8 text-neutral-600">
+      <div className="flex min-h-0 flex-1 items-center justify-center bg-deep p-8 text-neutral-600">
         Cargando ficha…
       </div>
     );
@@ -125,7 +125,7 @@ export default function ListingDetailPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-0 flex-1 items-center justify-center bg-[#f4f3f0] p-8 text-sm text-neutral-600">
+        <div className="flex min-h-0 flex-1 items-center justify-center bg-deep p-8 text-sm text-neutral-600">
           Cargando ficha…
         </div>
       }

@@ -2,7 +2,6 @@
 
 import { AppSidebar } from "@/components/app/AppSidebar";
 import { isFullscreenRequested, useAppFullscreen } from "@/lib/ui/use-app-fullscreen";
-import { useTheme } from "@/lib/ui/use-theme";
 import { usePathname, useSearchParams } from "next/navigation";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -10,7 +9,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const scanMode = pathname.startsWith("/app/scan");
   const { fullscreen, toggle } = useAppFullscreen(isFullscreenRequested(searchParams?.toString() ?? null));
-  const { theme, toggle: toggleTheme } = useTheme();
 
   return (
     <div className="app-shell flex h-screen overflow-hidden bg-void text-ink">
@@ -38,15 +36,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
-              aria-label="Cambiar tema"
-              className="grid h-8 w-8 place-items-center rounded-lg border border-line text-ink-muted transition hover:border-lime/50 hover:text-lime"
-            >
-              {theme === "dark" ? "☾" : "☀"}
-            </button>
             <button
               type="button"
               onClick={toggle}

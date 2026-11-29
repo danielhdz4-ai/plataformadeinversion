@@ -1,0 +1,19 @@
+pendientes 24797 · CPs 714 · límite 25000
+  …100 · rc 34 · superficie 34
+  …200 · rc 67 · superficie 67
+  …300 · rc 100 · superficie 98
+  …400 · rc 134 · superficie 132
+  …500 · rc 167 · superficie 164
+  …600 · rc 200 · superficie 196
+  …700 · rc 234 · superficie 228
+  …800 · rc 267 · superficie 259
+  …900 · rc 300 · superficie 291
+  …1000 · rc 334 · superficie 324
+  …1100 · rc 367 · superficie 356
+  …1200 · rc 400 · superficie 389
+  …1300 · rc 434 · superficie 422
+  …1400 · rc 467 · superficie 453
+  …1500 · rc 500 · superficie 484
+  …1600 · rc 547 · superficie 529
+  …1700 · rc 621 · superficie 589
+{"ok":true,"processed":1757,"okRc":678,"okSurface":640,"errors":{"PARA ESAS COORDENADAS NO HAY REFERENCIA DISPONIBLE":456}}

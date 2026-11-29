@@ -309,7 +309,7 @@ export function RadarOpportunityCard({
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="rounded-xl bg-lime py-2.5 text-center text-xs font-bold text-lime-ink transition hover:brightness-105"
+              className="btn-cta rounded-xl py-2.5 text-center text-xs font-black uppercase tracking-wide text-lime-ink transition"
             >
               {isAuction ? "Pujar" : "Contactar"}
             </a>

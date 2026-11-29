@@ -1,0 +1,82 @@
+import type { ListingCensusSection } from "@/lib/listing/census-types";
+import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
+import type { RoomRentComparable } from "@/lib/listing/room-rent";
+import type { NotaryPortalStats } from "@/lib/notariado/types";
+
+export type RentComparable = {
+  id: string;
+  title: string | null;
+  price: number;
+  sqm: number | null;
+  bedrooms: number | null;
+  distanceM: number;
+};
+
+export type RoomRentSummary = {
+  comparables: RoomRentComparable[];
+  estimatePerRoom: number | null;
+  conservativePerRoom: number | null;
+  totalEstimateMonthly: number | null;
+  bedrooms: number;
+};
+
+export type ListingSummary = {
+  listingId: string;
+  postalCode: string | null;
+  pricePerSqm: number | null;
+  /** Superficie fiable: anuncio, o catastral si el anuncio no la trae. */
+  sqm?: number | null;
+  sqmSource?: "listing" | "catastro" | null;
+  roi: {
+    rentEstMonthly: number | null;
+    purchasePrice: number;
+    purchaseTaxPct: number;
+    purchaseTaxAmount: number;
+    totalCashInvested: number;
+    grossRoiPct: number | null;
+    rentConfidence: string | null;
+    comparablesCount: number;
+    /** €/m²/mes real de la renta (comparables con m² o referencia del CP/provincia). */
+    rentPerM2?: number | null;
+    /** Fuente del alquiler: comparables con m², referencia del CP o provincial. */
+    rentBasis?: "comparables" | "cp" | "province" | "none";
+    /** Horquilla realista del alquiler para este tamaño. */
+    rentRangeMonthly?: { low: number; high: number } | null;
+  };
+  comparables: RentComparable[];
+  roomRent?: RoomRentSummary | null;
+  notary: {
+    priceM2: number | null;
+    avgPrice: number | null;
+    avgSurface: number | null;
+    operationsCount: number | null;
+    period: string | null;
+    esEstimado: boolean;
+    portal: NotaryPortalStats | null;
+  } | null;
+  neighborhood: {
+    listingPriceM2: number | null;
+    cpAvgPriceM2: number | null;
+    /** Mediana €/m² de los anuncios del CP (más robusta que la media). */
+    listingPriceM2Median?: number | null;
+    vsCpPct: number | null;
+  };
+  officialMarket: { source: string; period: string; metrics: Record<string, unknown> }[];
+  priceEvolution: {
+    saleM2: { x: string; y: number }[];
+    rentM2: { x: string; y: number }[];
+    saleChangePct: number;
+    rentChangePct: number;
+    source?: "penotariado" | "estimated";
+    sourceLabel?: string;
+  };
+  demographics: ListingCensusSection | { note: string };
+  localDevelopments: readonly {
+    title: string;
+    category: string;
+    year: string;
+    description: string;
+  }[];
+  nearbyPlaces: { note: string };
+  opportunity: OpportunityMetrics;
+};

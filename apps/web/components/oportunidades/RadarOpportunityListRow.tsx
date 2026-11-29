@@ -151,7 +151,7 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
             target="_blank"
             rel="noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="rounded-lg bg-neutral-900 px-4 py-2 text-center text-xs font-semibold text-white hover:bg-neutral-800"
+            className="btn-cta rounded-lg px-4 py-2 text-center text-xs font-black uppercase tracking-wide text-lime-ink transition"
           >
             Contactar
           </a>

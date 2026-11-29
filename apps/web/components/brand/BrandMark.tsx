@@ -89,11 +89,8 @@ export function BrandLogo({
       </span>
       {!compact && (
         <span className="flex flex-col leading-none">
-          <span className="text-[15px] font-black tracking-[-0.02em] text-ink">
+          <span className="text-[22px] font-black leading-none tracking-[-0.03em] text-ink">
             radar<span className="text-lime">inversión</span>
-          </span>
-          <span className="mt-[3px] text-[8.5px] font-bold uppercase tracking-[0.28em] text-ink-muted/80">
-            Radar de oportunidades
           </span>
         </span>
       )}

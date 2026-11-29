@@ -22,44 +22,31 @@
   --color-clay: var(--t-clay);
   --color-amber: var(--t-amber);
   --color-sand: var(--t-sand);
+  --color-card: var(--t-card);
   --font-display: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
-/* ── Tema oscuro (por defecto: la app se abre en Brasa) ── */
+/* ── Tema negro (único: plataforma negra, tarjetas verdes, acento flúor) ── */
 :root,
-.dark {
-  --t-void: #07100f;
-  --t-deep: #0d2421;
-  --t-surface: #132e2a;
-  --t-raised: #1a3a35;
-  --t-line: #1f4440;
-  --t-ink: #f2efe6;
-  --t-muted: #8fa9a2;
-  --t-lime: #c6f24e;
-  --t-lime-ink: #08150f;
-  --t-mint: #5fe3b4;
+.dark,
+.light {
+  --t-void: #000000;
+  --t-deep: #050a06;
+  --t-surface: #0b1710;
+  --t-raised: #102318;
+  --t-line: #1d3b28;
+  --t-ink: #f4f7f2;
+  --t-muted: #8fae99;
+  --t-lime: #b6ff1a;
+  --t-lime-ink: #06120a;
+  --t-mint: #43f5a3;
   --t-clay: #ff6b4a;
   --t-amber: #f5b93f;
-  --t-sand: #e4ffa8;
+  --t-sand: #d8ff9e;
+  /* tarjetas verdes */
+  --t-card: #0d2517;
+  --t-card-hi: #123120;
   color-scheme: dark;
-}
-
-/* ── Tema claro ── */
-.light {
-  --t-void: #f7f6f1;
-  --t-deep: #efeee8;
-  --t-surface: #ffffff;
-  --t-raised: #fbfaf7;
-  --t-line: #dedbd1;
-  --t-ink: #0e1a17;
-  --t-muted: #5d6f69;
-  --t-lime: #7fae12;
-  --t-lime-ink: #ffffff;
-  --t-mint: #0f9c78;
-  --t-clay: #d8492a;
-  --t-amber: #b47b0b;
-  --t-sand: #23402f;
-  color-scheme: light;
 }
 
 body {
@@ -96,16 +83,32 @@ svg text {
 }
 
 .brasa-card {
-  background: var(--t-surface);
+  background:
+    linear-gradient(180deg, var(--t-card-hi) 0%, var(--t-card) 58%, #081a10 100%);
   border: 1px solid var(--t-line);
   border-radius: 1rem;
   transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
 .brasa-card:hover {
-  border-color: color-mix(in srgb, var(--t-lime) 45%, var(--t-line));
+  border-color: color-mix(in srgb, var(--t-lime) 60%, var(--t-line));
   transform: translateY(-2px);
-  box-shadow: 0 18px 40px -24px rgb(0 0 0 / 55%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--t-lime) 22%, transparent),
+    0 22px 48px -26px rgb(182 255 26 / 38%);
+}
+
+/* Botón de acción principal (Contactar / Pujar): verde fluorescente */
+.btn-cta {
+  background: var(--t-lime);
+  color: var(--t-lime-ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--t-lime) 40%, transparent),
+    0 8px 24px -10px rgb(182 255 26 / 55%);
+}
+
+.btn-cta:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 0 0 1px var(--t-lime), 0 10px 30px -8px rgb(182 255 26 / 70%);
 }
 
 /* Controles nativos con la piel Brasa (inputs, selects) */
