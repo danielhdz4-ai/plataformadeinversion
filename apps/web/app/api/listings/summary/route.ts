@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
       id, price, sqm, title, bedrooms, postal_code, city, ccaa,
       source_portal, source_url, scraped_at,
       listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count ),
-      listing_enrichment ( catastral_surface )
+      listing_enrichment ( catastral_surface, year_built )
     `
     )
     .in("id", ids);
@@ -148,11 +148,22 @@ export async function POST(req: NextRequest) {
       censusById.get(row.id) ?? null,
       (() => {
         const enr = (row as { listing_enrichment?: unknown }).listing_enrichment;
-        const e = Array.isArray(enr) ? (enr[0] as { catastral_surface?: number | null }) : (enr as { catastral_surface?: number | null } | null);
+        const e = Array.isArray(enr)
+          ? (enr[0] as { catastral_surface?: number | null; year_built?: number | null })
+          : (enr as { catastral_surface?: number | null; year_built?: number | null } | null);
         const s = e?.catastral_surface;
         return s != null && Number(s) > 0 ? Number(s) : null;
       })()
     );
+
+    {
+      const enr = (row as { listing_enrichment?: unknown }).listing_enrichment;
+      const e = Array.isArray(enr)
+        ? (enr[0] as { year_built?: number | null })
+        : (enr as { year_built?: number | null } | null);
+      const yb = e?.year_built != null ? Number(e.year_built) : null;
+      summary.catastralYearBuilt = yb != null && yb > 1800 && yb <= 2030 ? yb : null;
+    }
 
     if (roomMode) {
       const roomComps = allComps.filter(isRoomRentComparable).slice(0, 16);
@@ -191,6 +202,27 @@ export async function POST(req: NextRequest) {
     }
 
     summaries[row.id] = summary;
+  }
+
+  // Bajadas de precio verificadas (si el historial ya existe en la base de datos).
+  try {
+    const { data: drops, error: dropErr } = await supabase.rpc("listing_price_drops", { p_listing_ids: ids });
+    if (!dropErr) {
+      for (const d of drops ?? []) {
+        const s = summaries[d.listing_id];
+        if (!s) continue;
+        const pct = Number(d.dropped_pct);
+        if (!Number.isFinite(pct) || pct <= 0) continue;
+        s.priceDrop = {
+          from: Number(d.price_previous),
+          to: Number(d.price_current),
+          pct: Math.round(pct * 10) / 10,
+          at: d.previous_at,
+        };
+      }
+    }
+  } catch {
+    // Sin tabla de historial: la app funciona igual, solo no muestra bajadas.
   }
 
   return NextResponse.json({ summaries });

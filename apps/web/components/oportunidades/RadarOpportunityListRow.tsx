@@ -59,6 +59,7 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
         sourceUrl: sourceUrl ?? undefined,
         scrapedAt,
         rentConfidence: summary?.roi.rentConfidence ?? null,
+        yearBuilt: summary?.catastralYearBuilt ?? null,
       },
       summary
     );
@@ -101,6 +102,16 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
             {opportunity.discountPct != null && opportunity.discountPct >= 5 && (
               <span className="text-[10px] font-semibold text-emerald-700">
                 −{Math.round(opportunity.discountPct)} % vs valoración
+              </span>
+            )}
+            {summary?.priceDrop && summary.priceDrop.pct > 0 && (
+              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                ↓ {summary.priceDrop.pct.toFixed(1)} %
+              </span>
+            )}
+            {opportunity.renovationPotential && summary?.catastralYearBuilt != null && (
+              <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                Reforma · {summary.catastralYearBuilt}
               </span>
             )}
           </div>

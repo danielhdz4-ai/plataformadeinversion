@@ -92,6 +92,7 @@ export function RadarOpportunityCard({
         sourceUrl: sourceUrl ?? undefined,
         scrapedAt,
         rentConfidence: summary?.roi.rentConfidence ?? null,
+        yearBuilt: summary?.catastralYearBuilt ?? null,
       },
       summary
     );
@@ -224,9 +225,14 @@ export function RadarOpportunityCard({
             </span>
           </p>
         )}
-        {specParts.length > 0 && (
-          <p className="mt-1.5 text-[11px] font-medium text-ink-muted">{specParts.join(" · ")}</p>
-        )}
+          {specParts.length > 0 && (
+            <p className="mt-1.5 text-[11px] font-medium text-ink-muted">{specParts.join(" · ")}</p>
+          )}
+          {opportunity.renovationPotential && summary?.catastralYearBuilt != null && (
+            <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-500">
+              Reforma · {summary.catastralYearBuilt}
+            </p>
+          )}
 
         <div className="mt-3">
           <p className="text-[22px] font-extrabold leading-none tabular-nums tracking-tight text-ink">

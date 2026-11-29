@@ -31,6 +31,8 @@ export type ListingSummary = {
   sqmMismatchPct?: number | null;
   /** Bajada de precio verificada frente al anuncio anterior. */
   priceDrop?: { from: number; to: number; pct: number; at: string | null } | null;
+  /** Año de construcción según Catastro. */
+  catastralYearBuilt?: number | null;
   roi: {
     rentEstMonthly: number | null;
     purchasePrice: number;
