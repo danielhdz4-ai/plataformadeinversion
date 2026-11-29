@@ -1,0 +1,54 @@
+name: Sync Stripe env to Vercel
+
+on:
+  workflow_dispatch:
+    inputs:
+      stripe_publishable_key:
+        description: "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (pk_live_…)"
+        required: true
+        type: string
+      stripe_secret_key:
+        description: "STRIPE_SECRET_KEY (sk_live_… o rk_live_…)"
+        required: true
+        type: string
+      stripe_webhook_secret:
+        description: "STRIPE_WEBHOOK_SECRET (opcional, whsec_…)"
+        required: false
+        type: string
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Push env to Vercel project web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          TEAM: team_rHcVB3GSmR2jYuRDbivWbbHu
+          PROJECT: prj_xdn7VWISpdrnwhWZmkACtk7nwFwe
+          PK: ${{ inputs.stripe_publishable_key }}
+          SK: ${{ inputs.stripe_secret_key }}
+          WH: ${{ inputs.stripe_webhook_secret }}
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            echo "Falta secret VERCEL_TOKEN en el repo"
+            exit 1
+          fi
+          upsert_env() {
+            key="$1"
+            value="$2"
+            type="$3"
+            curl -fsS -X POST \
+              "https://api.vercel.com/v10/projects/${PROJECT}/env?teamId=${TEAM}&upsert=true" \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "$(jq -nc --arg k "$key" --arg v "$value" --arg t "$type" \
+                '{key:$k,value:$v,type:$t,target:["production","preview","development"]}')"
+            echo "ok $key"
+          }
+          upsert_env "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY" "$PK" "plain"
+          upsert_env "STRIPE_SECRET_KEY" "$SK" "encrypted"
+          if [ -n "${WH:-}" ]; then
+            upsert_env "STRIPE_WEBHOOK_SECRET" "$WH" "encrypted"
+          fi
