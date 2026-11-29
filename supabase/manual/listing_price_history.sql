@@ -1,5 +1,6 @@
--- Historial de precios por anuncio (detección de bajadas) — Radar Inversión
--- Pega este bloque completo en el SQL Editor del proyecto bwxyskymbgyaidhubhnt.
+-- HISTÓRICO DE PRECIOS POR ANUNCIO
+-- Necesario para detectar "bajada de precio verificada" (price_drop_pct / price_previous).
+-- Pega este bloque completo en el SQL Editor de Supabase (idempotente).
 
 create table if not exists public.listing_price_history (
   id bigserial primary key,
@@ -11,66 +12,69 @@ create table if not exists public.listing_price_history (
 create index if not exists listing_price_history_listing_idx
   on public.listing_price_history (listing_id, recorded_at desc);
 
--- Comparaciones de igualdad usan el índice por defecto; listOrdering pide el compuesto.
-create index if not exists listing_price_history_created_idx
-  on public.listing_price_history (recorded_at desc);
-
 alter table public.listing_price_history enable row level security;
 
-drop policy if exists "price history readable by app users" on public.listing_price_history;
-create policy "price history readable by app users"
-  on public.listing_price_history for select
-  to authenticated, anon
-  using (true);
+drop policy if exists "price history service only" on public.listing_price_history;
+create policy "price history service only" on public.listing_price_history
+  for all to service_role using (true) with check (true);
 
-grant select on public.listing_price_history to authenticated, anon, service_role;
-grant insert, update, delete on public.listing_price_history to service_role;
+-- Solo un punto por anuncio y día (idempotente en múltiples pasadas de scraper).
+create unique index if not exists listing_price_history_daily_idx
+  on public.listing_price_history (listing_id, (recorded_at::date));
 
--- Último cambio de precio por anuncio (para tarjetas, sin N+1 desde la app).
+-- RPC: dos últimos precios por anuncio → % de bajada verificada.
 create or replace function public.listing_price_drops(p_listing_ids uuid[])
-returns table (
-  listing_id uuid,
-  price_previous numeric,
-  price_current numeric,
-  dropped_pct numeric,
-  previous_at timestamptz
-)
+returns table (listing_id uuid, price_previous numeric, dropped_pct numeric)
 language sql stable security definer set search_path = public as $$
   with ranked as (
     select
       h.listing_id,
       h.price,
-      h.recorded_at,
       row_number() over (partition by h.listing_id order by h.recorded_at desc, h.id desc) as rn
     from public.listing_price_history h
     where h.listing_id = any(p_listing_ids)
   ),
-  latest as (select * from ranked where rn = 1),
-  prev as (select * from ranked where rn = 2)
+  last2 as (
+    select
+      listing_id,
+      max(case when rn = 1 then price end) as current_price,
+      max(case when rn = 2 then price end) as previous_price
+    from ranked
+    where rn <= 2
+    group by listing_id
+  )
   select
-    l.listing_id,
-    round(p.price, 0) as price_previous,
-    round(l.price, 0) as price_current,
-    round(((p.price - l.price) / nullif(p.price, 0)) * 100, 1) as dropped_pct,
-    p.recorded_at as previous_at
-  from latest l
-  join prev p on p.listing_id = l.listing_id
-  where p.price > l.price
+    listing_id,
+    previous_price::numeric,
+    round(((previous_price - current_price) / nullif(previous_price, 0)) * 100, 2)::numeric
+  from last2
+  where previous_price is not null and previous_price > current_price;
 $$;
 
-grant execute on function public.listing_price_drops(uuid[]) to authenticated, anon, service_role;
+grant execute on function public.listing_price_drops(uuid[]) to authenticated, anon;
 
--- Siembra inicial: primer punto de historial para anuncios que aún no lo tienen.
-insert into public.listing_price_history (listing_id, price, recorded_at)
-select l.id, l.price, coalesce(l.scraped_at, now())
-from public.listings l
-where l.status = 'active'
-  and l.price > 0
+-- Precalcula bajadas ya conocidas +limpia las obsoletas.
+alter table public.listings add column if not exists price_drop_pct numeric;
+alter table public.listings add column if not exists price_previous numeric;
+
+with ranked as (
+  select h.listing_id, h.price,
+    row_number() over (partition by h.listing_id order by h.recorded_at desc, h.id desc) as rn
+  from public.listing_price_history h
+),
+last2 as (
+  select listing_id,
+    max(case when rn = 1 then price end) as current_price,
+    max(case when rn = 2 then price end) as previous_price
+  from ranked where rn <= 2 group by listing_id
+)
+update public.listings l
+set price_previous = round(s.previous_price, 0),
+    price_drop_pct = round(((s.previous_price - s.current_price) / nullif(s.previous_price, 0)) * 100, 1)
+from last2 s
+where l.id = s.listing_id and s.previous_price is not null and s.previous_price > s.current_price;
+
+update public.listings l
+set price_previous = null, price_drop_pct = null
+where l.price_drop_pct is not null
   and not exists (select 1 from public.listing_price_history h where h.listing_id = l.id);
-
-analyze public.listing_price_history;
-
--- Índice para el ranking precalculado (feed ordenado por score).
-create index if not exists listings_opportunity_rank_idx
-  on public.listings (is_opportunity, opportunity_score desc nulls last, price asc)
-  where operation = 'sale' and status = 'active';
