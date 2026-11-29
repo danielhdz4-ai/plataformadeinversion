@@ -232,12 +232,26 @@ let okSurface = 0;
 const errors = {};
 
 /** Resuelve un inmueble catastral real para un CP probando varios puntos. */
-async function resolveForCp(points, targetSqm) {
-  const tries = [];
+const DEG = 0.0045; // ≈ 500 m
+function spreadPoints(points, max = 6) {
+  const out = [];
+  const push = (p) => {
+    if (!out.some((q) => Math.abs(q.lng - p.lng) < 1e-5 && Math.abs(q.lat - p.lat) < 1e-5)) out.push(p);
+  };
   for (const p of points) {
-    if (!tries.some((t) => t.lng === p.lng && t.lat === p.lat)) tries.push(p);
-    if (tries.length >= 4) break;
+    push(p);
+    push({ lng: p.lng + DEG, lat: p.lat });
+    push({ lng: p.lng - DEG, lat: p.lat });
+    push({ lng: p.lng, lat: p.lat + DEG * 0.8 });
+    push({ lng: p.lng, lat: p.lat - DEG * 0.8 });
+    push({ lng: p.lng + DEG * 0.7, lat: p.lat + DEG * 0.7 });
+    if (out.length >= max) break;
   }
+  return out.slice(0, max);
+}
+
+async function resolveForCp(points, targetSqm) {
+  const tries = spreadPoints(points, 6);
   let lastRc = null;
   for (const pt of tries) {
     const rc = await rcFromCoords(pt.lng, pt.lat);
