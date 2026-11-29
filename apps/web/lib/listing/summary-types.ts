@@ -24,9 +24,11 @@ export type ListingSummary = {
   listingId: string;
   postalCode: string | null;
   pricePerSqm: number | null;
-  /** Superficie usada en los cálculos (anuncio o catastral). */
+  /** Superficie en los cálculos (anuncio o catastral si hay incoherencia). */
   sqm?: number | null;
   sqmSource?: "listing" | "catastro" | null;
+  /** Desviación del m² del anuncio frente al catastral. */
+  sqmMismatchPct?: number | null;
   roi: {
     rentEstMonthly: number | null;
     purchasePrice: number;

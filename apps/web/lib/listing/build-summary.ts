@@ -1,4 +1,5 @@
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveCoherentSqm } from "@/lib/listing/listing-data-quality";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import type { ListingSummary, RentComparable } from "@/lib/listing/summary-types";
@@ -66,12 +67,9 @@ export function buildListingSummary(
     catastralSurfaceM2 != null && catastralSurfaceM2 >= 18 && catastralSurfaceM2 <= 1000
       ? catastralSurfaceM2
       : null;
-  const sqmResolved = listingSqm ?? catastralSqm;
-  const sqmSource: "listing" | "catastro" | null = listingSqm
-    ? "listing"
-    : catastralSqm
-      ? "catastro"
-      : null;
+  const sqmVerdict = resolveCoherentSqm(listingSqm, catastralSqm);
+  const sqmResolved = sqmVerdict?.sqm ?? null;
+  const sqmSource: "listing" | "catastro" | null = sqmVerdict?.source ?? null;
   const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
   const purchaseTaxAmount = price * (itpPct / 100);
   const totalCashInvested = price + purchaseTaxAmount;
@@ -103,6 +101,7 @@ export function buildListingSummary(
     pricePerSqm: listingPriceM2,
     sqm: sqmResolved,
     sqmSource,
+    sqmMismatchPct: sqmVerdict?.mismatchPct ?? null,
     roi: {
       rentEstMonthly: rent,
       purchasePrice: price,

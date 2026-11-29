@@ -322,6 +322,14 @@ export function ListingDetailFullView({
                   {listing.enrichment.year_built != null && (
                     <MetricRow label="Año de construcción" value={String(listing.enrichment.year_built)} />
                   )}
+                  {summary?.sqmMismatchPct != null && Math.abs(summary.sqmMismatchPct) > 40 && (
+                    <MetricRow
+                      label="Superficie del anuncio"
+                      value={`${Math.round(summary.sqmMismatchPct)} %`}
+                      tone="bad"
+                      hint="No cuadra con el Catastro: para la valoración se usa la catastral"
+                    />
+                  )}
                   <p className="mt-2 text-[11px] leading-snug text-ink-muted">
                     Datos oficiales del Catastro (OVC). La superficie catastral es construida; la del
                     anuncio suele ser útil, por lo que puede ser algo menor.
