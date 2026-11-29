@@ -260,12 +260,12 @@ export async function loadZoneOpportunityFeed(
     const summary = summaries[row.id];
     if (!summary) continue;
     const roiRaw = resolveListingGrossRoiPct(row.price, rent, inv?.roi_gross ?? null);
-    const roi =
-      grossRoiForDisplay(
-        roiRaw,
-        summary.roi.rentConfidence ?? inv?.rent_confidence ?? null,
-        summary.roi.comparablesCount ?? inv?.comparables_count ?? null
-      ) ?? roiRaw;
+    const roi = grossRoiForDisplay(
+      roiRaw,
+      summary.roi.rentConfidence ?? inv?.rent_confidence ?? null,
+      summary.roi.comparablesCount ?? inv?.comparables_count ?? null,
+      { salePrice: row.price, rentEstMonthly: rent }
+    );
     const opp = summary.opportunity;
     const isOpp =
       Boolean(r.is_opportunity) ||

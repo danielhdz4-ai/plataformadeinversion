@@ -1,4 +1,4 @@
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveCoherentSqm } from "@/lib/listing/listing-data-quality";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
@@ -73,7 +73,10 @@ export function buildListingSummary(
   const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
   const purchaseTaxAmount = price * (itpPct / 100);
   const totalCashInvested = price + purchaseTaxAmount;
-  const grossRoiPct = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
+  const grossRoiPct = resolveDisplayGrossRoiPct(price, rent, inv?.roi_gross ?? null, {
+    rent_confidence: inv?.rent_confidence ?? null,
+    comparables_count: inv?.comparables_count ?? null,
+  });
 
   const listingPriceM2 = sqmResolved != null ? price / sqmResolved : null;
   const cpAvg = notary?.price_m2 != null ? Number(notary.price_m2) : null;

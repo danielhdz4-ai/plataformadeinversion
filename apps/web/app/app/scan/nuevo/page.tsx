@@ -31,7 +31,22 @@ import { SpainLocationSearch } from "@/components/location/SpainLocationSearch";
 import { filtersFromUrlSearchParams } from "@/lib/filters/url-sync";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-type Pin = { id: string; lng: number; lat: number; roi: number | null; price: number };
+type MapListingPin = {
+  id: string;
+  lng: number;
+  lat: number;
+  roi: number | null;
+  price: number;
+  title?: string | null;
+  city?: string | null;
+  source?: string | null;
+  sourceUrl?: string | null;
+  thumbnailUrl?: string | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  sqm?: number | null;
+  rentEst?: number | null;
+};
 type GeocodeHit = { label: string; lat: number; lng: number; bbox: [number, number, number, number] | null };
 
 function cpFromGeocodeLabel(label: string | null | undefined): string | null {
@@ -60,7 +75,7 @@ function NewScanPageContent() {
   const searchParams = useSearchParams();
   const urlFiltersReady = useRef(false);
   const [step, setStep] = useState(0);
-  const [pins, setPins] = useState<Pin[]>([]);
+  const [pins, setPins] = useState<MapListingPin[]>([]);
   const [polygon, setPolygon] = useState<ScanPolygon | null>(null);
   const [query, setQuery] = useState("");
   const [placeLabel, setPlaceLabel] = useState<string | null>(null);
@@ -135,7 +150,6 @@ function NewScanPageContent() {
   useEffect(() => {
     if (!center) return;
     setPolygon(circlePolygon(center.lng, center.lat, radiusKm));
-    setSelectedPinId(null);
   }, [center, radiusKm]);
 
   useEffect(() => {
@@ -180,7 +194,7 @@ function NewScanPageContent() {
       `/api/map/listings?minLng=${minLng}&minLat=${minLat}&maxLng=${maxLng}&maxLat=${maxLat}`
     );
     if (!res.ok) return;
-    const data = (await res.json()) as { features: Pin[] };
+    const data = (await res.json()) as { features: MapListingPin[] };
     const next = data.features ?? [];
     setPins((prev) => {
       if (prev.length === next.length && prev.every((p, i) => p.id === next[i]?.id)) return prev;
@@ -299,7 +313,7 @@ function NewScanPageContent() {
               )}
               {selectedPinId && (
                 <p className="rounded-lg border border-mint/40 bg-mint/12 px-3 py-2 text-xs text-mint">
-                  Centro en el piso seleccionado — puedes mover la zona con otro clic en el mapa.
+                  Ficha abierta en el mapa — clic en el mapa para mover el centro del scan.
                 </p>
               )}
               {radiusKm < 2 && (
@@ -762,13 +776,6 @@ function NewScanPageContent() {
             setSelectedPinId(id);
             const pin = pins.find((x) => x.id === id);
             if (!pin) return;
-            applyScanCenter(
-              pin.lng,
-              pin.lat,
-              `Inmueble · ${pin.price.toLocaleString("es-ES")} €${
-                pin.roi != null ? ` · ${pin.roi.toFixed(1)}% ROI` : ""
-              }`
-            );
             setFlyTo({ center: [pin.lng, pin.lat], zoom: 15 });
           }}
           onBboxChange={loadMap}
@@ -791,7 +798,21 @@ function NewScanPageContent() {
           selectedPinId
             ? (() => {
                 const p = pins.find((x) => x.id === selectedPinId);
-                return p ? { id: p.id, price: p.price, roi: p.roi } : null;
+                if (!p) return null;
+                return {
+                  id: p.id,
+                  price: p.price,
+                  roi: p.roi,
+                  title: p.title,
+                  city: p.city,
+                  thumbnailUrl: p.thumbnailUrl,
+                  bedrooms: p.bedrooms,
+                  bathrooms: p.bathrooms,
+                  sqm: p.sqm,
+                  rentEst: p.rentEst,
+                  sourcePortal: p.source,
+                  sourceUrl: p.sourceUrl,
+                };
               })()
             : null
         }

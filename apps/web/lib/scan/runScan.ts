@@ -1,4 +1,4 @@
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { scanOperationUsesRoi } from "@/lib/investment/operations";
@@ -64,11 +64,19 @@ export async function runScanForPolygon(
   const listingIds = (listings ?? []).map((l) => l.id as string);
   const { data: investments } = await admin
     .from("listing_investment")
-    .select("listing_id, rent_est, roi_gross")
+    .select("listing_id, rent_est, roi_gross, rent_confidence, comparables_count")
     .in("listing_id", listingIds);
 
   const invMap = new Map(
-    (investments ?? []).map((i) => [i.listing_id as string, i as { rent_est: number | null; roi_gross: number | null }])
+    (investments ?? []).map((i) => [
+      i.listing_id as string,
+      i as {
+        rent_est: number | null;
+        roi_gross: number | null;
+        rent_confidence: string | null;
+        comparables_count: number | null;
+      },
+    ])
   );
 
   const useRoi = scanOperationUsesRoi(operation);
@@ -94,7 +102,10 @@ export async function runScanForPolygon(
     const inv = invMap.get(l.id as string);
     const price = Number(l.price);
     const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-    const roi = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
+    const roi = resolveDisplayGrossRoiPct(price, rent, inv?.roi_gross ?? null, {
+      rent_confidence: inv?.rent_confidence ?? null,
+      comparables_count: inv?.comparables_count ?? null,
+    });
     if (norm.onlyWithRoi && (roi == null || roi <= 0)) return false;
     if (minRoi > 0 && (roi == null || roi < minRoi)) return false;
     return true;
@@ -108,7 +119,11 @@ export async function runScanForPolygon(
         return { listing_id: l.id as string, roi_gross: 0, price };
       }
       const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-      const roi = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null) ?? 0;
+      const roi =
+        resolveDisplayGrossRoiPct(price, rent, inv?.roi_gross ?? null, {
+          rent_confidence: inv?.rent_confidence ?? null,
+          comparables_count: inv?.comparables_count ?? null,
+        }) ?? 0;
       return { listing_id: l.id as string, roi_gross: roi, price };
     })
     .sort((a, b) =>

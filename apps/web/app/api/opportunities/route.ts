@@ -74,9 +74,12 @@ function rowToCard(r: Row) {
   const price = Number(r.price);
   const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
   const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-  const roiRaw = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
-  const roi =
-    grossRoiForDisplay(roiRaw, inv?.rent_confidence ?? null, inv?.comparables_count ?? null) ?? roiRaw;
+  const roi = grossRoiForDisplay(
+    resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null),
+    inv?.rent_confidence ?? null,
+    inv?.comparables_count ?? null,
+    { salePrice: price, rentEstMonthly: rent }
+  );
   const discount =
     r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
   const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;

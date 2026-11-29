@@ -77,10 +77,12 @@ export function RadarOpportunityCard({
   const showThumb = Boolean(imgSrc) && !thumbFailed;
 
   const effectiveSqm = resolveListingSqm(sqm, title);
+  const rentEst = summary?.roi.rentEstMonthly ?? null;
   const displayRoi = grossRoiForDisplay(
     summary?.roi.grossRoiPct ?? roi ?? null,
     summary?.roi.rentConfidence ?? null,
-    summary?.roi.comparablesCount ?? 0
+    summary?.roi.comparablesCount ?? 0,
+    { salePrice: price, rentEstMonthly: rentEst }
   );
   const opportunity =
     summary?.opportunity ??

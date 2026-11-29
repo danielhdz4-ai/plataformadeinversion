@@ -9,6 +9,15 @@ export type PinListingHint = {
   id: string;
   price?: number | null;
   roi?: number | null;
+  title?: string | null;
+  city?: string | null;
+  sourcePortal?: string | null;
+  sourceUrl?: string | null;
+  thumbnailUrl?: string | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  sqm?: number | null;
+  rentEst?: number | null;
 };
 
 type ApiListing = {
@@ -77,21 +86,26 @@ export function MapListingDetailModal({
   const listing: SidePanelListing | null = listingId
     ? {
         id: listingId,
-        title: apiListing?.title ?? (loading ? null : "Inmueble seleccionado"),
+        title:
+          apiListing?.title ??
+          hint?.title ??
+          (loading && !hint?.title ? null : "Inmueble seleccionado"),
         propertyKind: apiListing?.property_kind ?? null,
         price: apiListing?.price ?? hint?.price ?? 0,
-        city: apiListing?.city ?? null,
-        sourcePortal: apiListing?.source_portal ?? null,
-        thumbnailUrl: apiListing?.thumbnail_url ?? null,
-        bedrooms: apiListing?.bedrooms ?? null,
-        bathrooms: apiListing?.bathrooms ?? null,
+        city: apiListing?.city ?? hint?.city ?? null,
+        sourcePortal: apiListing?.source_portal ?? hint?.sourcePortal ?? null,
+        thumbnailUrl: apiListing?.thumbnail_url ?? hint?.thumbnailUrl ?? null,
+        bedrooms: apiListing?.bedrooms ?? hint?.bedrooms ?? null,
+        bathrooms: apiListing?.bathrooms ?? hint?.bathrooms ?? null,
         sqm:
           apiListing?.sqm != null
             ? resolveListingSqm(apiListing.sqm, apiListing.title)
-            : undefined,
+            : hint?.sqm != null
+              ? resolveListingSqm(hint.sqm, hint.title ?? null)
+              : undefined,
         roi: apiListing?.investment?.roi_gross ?? hint?.roi ?? null,
-        rentEst: apiListing?.investment?.rent_est ?? null,
-        sourceUrl: apiListing?.source_url ?? null,
+        rentEst: apiListing?.investment?.rent_est ?? hint?.rentEst ?? null,
+        sourceUrl: apiListing?.source_url ?? hint?.sourceUrl ?? null,
       }
     : null;
 

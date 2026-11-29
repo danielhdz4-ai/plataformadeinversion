@@ -1,4 +1,4 @@
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { fetchOfficialMarketForPostal } from "@/lib/listing/official-market-query";
 import { fetchNotaryForListing } from "@/lib/notariado/resolve-notary";
@@ -46,10 +46,14 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     ? {
         ...inv,
         rent_est: rentResolved,
-        roi_gross: resolveListingGrossRoiPct(
+        roi_gross: resolveDisplayGrossRoiPct(
           price,
           rentResolved,
-          inv.roi_gross != null ? Number(inv.roi_gross) : null
+          inv.roi_gross != null ? Number(inv.roi_gross) : null,
+          {
+            rent_confidence: inv.rent_confidence as string | null,
+            comparables_count: inv.comparables_count as number | null,
+          }
         ),
       }
     : null;

@@ -9,6 +9,8 @@ import {
   listingMatchesScanFilters,
   normalizeScanFilters,
 } from "@/lib/scan/apply-scan-filters";
+import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextResponse } from "next/server";
@@ -154,12 +156,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
           const inv = Array.isArray(l.listing_investment)
             ? l.listing_investment[0]
             : l.listing_investment;
+          const price = Number(l.price);
+          const rent = resolveRentEstMonthly(price, inv?.rent_est != null ? Number(inv.rent_est) : null);
           const roi =
-            inv?.roi_gross != null
-              ? Number(inv.roi_gross)
-              : inv?.rent_est && l.price
-                ? ((Number(inv.rent_est) * 12) / Number(l.price)) * 100
-                : 0;
+            resolveDisplayGrossRoiPct(price, rent, inv?.roi_gross != null ? Number(inv.roi_gross) : null, {
+              rent_confidence: (inv?.rent_confidence as string | null) ?? null,
+              comparables_count: (inv as { comparables_count?: number | null })?.comparables_count ?? null,
+            }) ?? 0;
           return {
             rank: 0,
             roi_gross: Number(roi),
