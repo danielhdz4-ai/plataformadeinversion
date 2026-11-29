@@ -1,79 +1,64 @@
-import { probeSupabase, supabaseHostFromEnv } from "@/lib/ops/verify-supabase";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { fetchOfficialMarketForPostal } from "@/lib/listing/official-market-query";
+import { fetchNotaryForListing } from "@/lib/notariado/resolve-notary";
+import { getDbClient } from "@/lib/supabase/request-client";
 import { NextResponse } from "next/server";
+import { publicDbError } from "@/lib/ops/db-api-errors";
 
-export const dynamic = "force-dynamic";
+export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const { id } = await ctx.params;
+  const supabase = await getDbClient();
+  const { data, error } = await supabase
+    .from("listings")
+    .select(
+      `
+      *,
+      listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count ),
+      listing_enrichment ( rc, catastral_surface, year_built )
+    `
+    )
+    .eq("id", id)
+    .single();
 
-/** Estado plataforma — monitor externo debe esperar HTTP 200 y `ok: true`. */
-export async function GET() {
-  const host = supabaseHostFromEnv();
-  const probe = await probeSupabase();
+  if (error) {
+    return NextResponse.json(
+      { error: publicDbError("api/listings/id", error.message, { userMessage: "No encontramos esta vivienda." }) },
+      { status: 404 }
+    );
+  }
 
-  let spatialRpcReady = false;
-  let lastScrapeRun: { started_at: string; status: string } | null = null;
-  let schemaError: string | null = probe.error;
+  const inv = Array.isArray(data.listing_investment)
+    ? data.listing_investment[0]
+    : data.listing_investment;
+  const enrich = Array.isArray(data.listing_enrichment)
+    ? data.listing_enrichment[0]
+    : data.listing_enrichment;
 
-  if (probe.reachable) {
-    try {
-      const admin = createAdminClient();
-      const { data: runs } = await admin
-        .from("scrape_runs")
-        .select("started_at, status")
-        .order("started_at", { ascending: false })
-        .limit(1);
-      lastScrapeRun = runs?.[0] ?? null;
+  const postal = (data as { postal_code?: string }).postal_code;
+  const { row: notary } = await fetchNotaryForListing(supabase, postal ?? null);
+  let official = null;
+  official = postal ? await fetchOfficialMarketForPostal(supabase, postal) : [];
 
-      if ((probe.listingsCount ?? 0) > 0) {
-        const { data: sample } = await admin
-          .from("listings")
-          .select("id")
-          .eq("operation", "sale")
-          .not("geom", "is", null)
-          .limit(1)
-          .maybeSingle();
-        if (sample?.id) {
-          const { error: rpcErr } = await admin.rpc("rent_comparables_near", {
-            p_listing_id: sample.id,
-            max_m: 1200,
-            lim: 1,
-          });
-          spatialRpcReady = !rpcErr;
-        }
+  const price = Number((data as { price?: number }).price);
+  const rentResolved = resolveRentEstMonthly(price, inv?.rent_est ?? null);
+  const investment = inv
+    ? {
+        ...inv,
+        rent_est: rentResolved,
+        roi_gross: resolveListingGrossRoiPct(
+          price,
+          rentResolved,
+          inv.roi_gross != null ? Number(inv.roi_gross) : null
+        ),
       }
-    } catch (e) {
-      schemaError = e instanceof Error ? e.message : String(e);
-    }
-  }
+    : null;
 
-  const schemaReady = probe.listingsOk && (probe.listingsCount ?? 0) > 0;
-  const platformOk = probe.configured && probe.reachable && probe.listingsOk;
-
-  const payload = {
-    ok: platformOk && schemaReady,
-    db: probe.reachable && probe.listingsOk,
-    reachable: probe.reachable,
-    configured: probe.configured,
-    supabaseHost: host,
-    schemaReady,
-    spatialRpcReady,
-    schemaError,
-    error: probe.error,
-    version: "0.1.0",
-    listingsCount: probe.listingsCount,
-    lastScrapeRun,
-    openAccess: process.env.OPEN_ACCESS === "1" || process.env.NEXT_PUBLIC_OPEN_ACCESS === "1",
-    at: new Date().toISOString(),
-  };
-
-  if (!probe.configured || !probe.reachable) {
-    return NextResponse.json(payload, {
-      status: 503,
-      headers: { "Cache-Control": "no-store" },
-    });
-  }
-
-  return NextResponse.json(payload, {
-    status: schemaReady ? 200 : 503,
-    headers: { "Cache-Control": "no-store" },
+  return NextResponse.json({
+    ...data,
+    investment,
+    enrichment: enrich,
+    notary,
+    officialMarket: official,
   });
 }

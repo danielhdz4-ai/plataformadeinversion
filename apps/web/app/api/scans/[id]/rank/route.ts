@@ -1,89 +1,77 @@
-import { createClient } from "@/lib/supabase/server";
+import { isOpenAccess } from "@/lib/open-access";
 import { publicDbError } from "@/lib/ops/db-api-errors";
-import { NextRequest, NextResponse } from "next/server";
+import { completeScanAfterIngest } from "@/lib/scan/complete-scan-after-ingest";
+import type { ScanPolygon } from "@/lib/scan/types";
+import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
+import type { ScanZoneIngestResult } from "@/lib/scrape/prefetch-scan-zone.server";
+import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export const maxDuration = 120;
 
-  const { data, error } = await supabase
-    .from("saved_deals")
-    .select(
-      "id, listing:listings(id, title, price, source_url, source_portal, bedrooms, bathrooms, sqm, city, listing_investment(rent_est, rent_confidence, roi_gross))"
-    )
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
+const bodySchema = z.object({
+  ingest: z
+    .object({
+      ok: z.boolean().optional(),
+      error: z.string().optional(),
+      inPolygonAfter: z.number().optional(),
+      target: z.number().optional(),
+      meetsTarget: z.boolean().optional(),
+    })
+    .optional(),
+});
 
-  if (error) {
+/** Ranking ROI tras ingest (GitHub Actions o reintento manual). */
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const { id } = await ctx.params;
+  const authHeader = req.headers.get("authorization");
+  const cronSecret = process.env.CRON_SECRET;
+  const isCron = cronSecret && authHeader === `Bearer ${cronSecret}`;
+
+  const supabase = await getDbClient();
+  if (!isCron && !isOpenAccess()) {
+    const auth = await requireAppUser();
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    const { data: scan } = await supabase.from("scans").select("user_id").eq("id", id).single();
+    if (!scan || scan.user_id !== auth.user.id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
+
+  const { data: scanRow, error } = await supabase
+    .from("scans")
+    .select("polygon, filters, operation")
+    .eq("id", id)
+    .single();
+  if (error || !scanRow) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  let ingestMeta: Pick<
+    ScanZoneIngestResult,
+    "ok" | "error" | "inPolygonAfter" | "target" | "meetsTarget"
+  > = {};
+  const raw = await req.json().catch(() => ({}));
+  const parsed = bodySchema.safeParse(raw);
+  if (parsed.success && parsed.data.ingest) ingestMeta = parsed.data.ingest;
+
+  try {
+    await completeScanAfterIngest(
+      id,
+      scanRow.polygon as ScanPolygon,
+      (scanRow.filters ?? {}) as ScanRunFilters,
+      scanRow.operation ?? "buy_to_rent",
+      ingestMeta
+    );
+    return NextResponse.json({ ok: true, status: "completed" });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
     return NextResponse.json(
-      { error: publicDbError("api/saved GET", error.message) },
+      {
+        error: publicDbError("api/scans/rank", msg, {
+          userMessage: "No se pudo completar el ranking. Inténtalo de nuevo.",
+        }),
+      },
       { status: 500 }
     );
   }
-  const items = (data ?? []).map((row) => ({
-    id: row.id,
-    listing: Array.isArray(row.listing) ? row.listing[0] : row.listing,
-  }));
-  return NextResponse.json({ items });
-}
-
-const postSchema = z.object({ listingId: z.string().uuid() });
-
-export async function POST(req: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const parsed = postSchema.safeParse(await req.json());
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Solicitud no válida." }, { status: 400 });
-  }
-
-  const { error } = await supabase.from("saved_deals").insert({
-    user_id: user.id,
-    listing_id: parsed.data.listingId,
-  });
-
-  if (error) {
-    if (error.code === "23505") return NextResponse.json({ ok: true, saved: true });
-    return NextResponse.json(
-      { error: publicDbError("api/saved POST", error.message, { userMessage: "No se pudo guardar la vivienda." }) },
-      { status: 500 }
-    );
-  }
-  return NextResponse.json({ ok: true, saved: true });
-}
-
-export async function DELETE(req: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const listingId = req.nextUrl.searchParams.get("listingId");
-  const parsed = postSchema.safeParse({ listingId });
-  if (!parsed.success) {
-    return NextResponse.json({ error: "listingId required" }, { status: 400 });
-  }
-
-  const { error } = await supabase
-    .from("saved_deals")
-    .delete()
-    .eq("user_id", user.id)
-    .eq("listing_id", parsed.data.listingId);
-
-  if (error) {
-    return NextResponse.json(
-      { error: publicDbError("api/saved DELETE", error.message, { userMessage: "No se pudo quitar la vivienda de guardados." }) },
-      { status: 500 }
-    );
-  }
-  return NextResponse.json({ ok: true, saved: false });
 }
