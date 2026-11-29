@@ -1,0 +1,42 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { useSession } from "@/lib/ui/use-session";
+
+export function AccountMenu() {
+  const { loading, email } = useSession();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  async function signOut() {
+    setBusy(true);
+    await createClient().auth.signOut();
+    router.replace("/");
+    router.refresh();
+  }
+
+  if (loading) return null;
+  if (!email) {
+    return (
+      <Link href="/iniciar-sesion?next=/app/inicio" className="btn btn-ghost px-2.5 py-1.5 text-xs">
+        Iniciar sesión
+      </Link>
+    );
+  }
+  return (
+    <div className="flex items-center gap-1.5">
+      <Link href="/app/premium" className="btn btn-ghost hidden px-2.5 py-1.5 text-xs sm:inline-flex" title="Tu plan">
+        Mi plan
+      </Link>
+      <span className="hidden max-w-[10rem] truncate text-xs text-ink-muted md:inline" title={email}>
+        {email}
+      </span>
+      <button type="button" onClick={signOut} disabled={busy} className="btn btn-ghost px-2.5 py-1.5 text-xs">
+        {busy ? "Saliendo…" : "Cerrar sesión"}
+      </button>
+    </div>
+  );
+}

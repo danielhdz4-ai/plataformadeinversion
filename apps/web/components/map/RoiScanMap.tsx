@@ -128,7 +128,7 @@ function ensureRadarLayers(map: maplibregl.Map) {
       id: "radar-fill-glow",
       type: "fill",
       source: RADAR_SOURCE,
-      paint: { "fill-color": "#b7ff2e", "fill-opacity": 0.05 },
+      paint: { "fill-color": "#e0fcb9", "fill-opacity": 0.05 },
     });
   }
   if (!map.getLayer("radar-halo")) {
@@ -137,7 +137,7 @@ function ensureRadarLayers(map: maplibregl.Map) {
       type: "line",
       source: RADAR_SOURCE,
       paint: {
-        "line-color": "#b7ff2e",
+        "line-color": "#e0fcb9",
         "line-width": 14,
         "line-opacity": 0.16,
         "line-blur": 10,
@@ -149,7 +149,7 @@ function ensureRadarLayers(map: maplibregl.Map) {
       id: "radar-ring",
       type: "line",
       source: RADAR_SOURCE,
-      paint: { "line-color": "#b7ff2e", "line-width": 2.4, "line-opacity": 0.95 },
+      paint: { "line-color": "#e0fcb9", "line-width": 2.4, "line-opacity": 0.95 },
     });
   }
   if (!map.getLayer("radar-sweep-fill")) {
@@ -157,7 +157,7 @@ function ensureRadarLayers(map: maplibregl.Map) {
       id: "radar-sweep-fill",
       type: "fill",
       source: RADAR_SWEEP_SOURCE,
-      paint: { "fill-color": "#b7ff2e", "fill-opacity": 0.2 },
+      paint: { "fill-color": "#e0fcb9", "fill-opacity": 0.2 },
     });
   }
 }
@@ -552,9 +552,9 @@ export function RoiScanMap({
     if (map.getSource(POLY_SOURCE)) {
       (map.getSource(POLY_SOURCE) as maplibregl.GeoJSONSource).setData(geojson);
       if (map.getLayer(`${POLY_SOURCE}-fill`)) {
-        map.setPaintProperty(`${POLY_SOURCE}-fill`, "fill-color", "#b7ff2e");
+        map.setPaintProperty(`${POLY_SOURCE}-fill`, "fill-color", "#e0fcb9");
         map.setPaintProperty(`${POLY_SOURCE}-fill`, "fill-opacity", 0.08);
-        map.setPaintProperty(`${POLY_SOURCE}-line`, "line-color", "#b7ff2e");
+        map.setPaintProperty(`${POLY_SOURCE}-line`, "line-color", "#e0fcb9");
         map.setPaintProperty(`${POLY_SOURCE}-line`, "line-width", 2);
       }
     } else {
@@ -563,14 +563,14 @@ export function RoiScanMap({
         id: `${POLY_SOURCE}-fill`,
         type: "fill",
         source: POLY_SOURCE,
-        paint: { "fill-color": "#b7ff2e", "fill-opacity": 0.08 },
+        paint: { "fill-color": "#e0fcb9", "fill-opacity": 0.08 },
         filter: ["==", ["geometry-type"], "Polygon"],
       });
       map.addLayer({
         id: `${POLY_SOURCE}-line`,
         type: "line",
         source: POLY_SOURCE,
-        paint: { "line-color": "#b7ff2e", "line-width": 2 },
+        paint: { "line-color": "#e0fcb9", "line-width": 2 },
       });
     }
   }
@@ -705,17 +705,17 @@ export function RoiScanMap({
     el.innerHTML = `
       <svg viewBox="0 0 200 200" width="${size}" height="${size}" aria-hidden="true">
         <g class="brasa-radar-pulse" style="transform-origin:100px 100px">
-          <circle cx="100" cy="100" r="95" fill="none" stroke="#b7ff2e" stroke-width="1" stroke-opacity=".55"/>
+          <circle cx="100" cy="100" r="95" fill="none" stroke="#e0fcb9" stroke-width="1" stroke-opacity=".55"/>
         </g>
-        <circle cx="100" cy="100" r="70" fill="none" stroke="#b7ff2e" stroke-width=".6" stroke-opacity=".22"/>
-        <circle cx="100" cy="100" r="45" fill="none" stroke="#b7ff2e" stroke-width=".6" stroke-opacity=".22"/>
-        <line x1="100" y1="5" x2="100" y2="195" stroke="#b7ff2e" stroke-width=".5" stroke-opacity=".18"/>
-        <line x1="5" y1="100" x2="195" y2="100" stroke="#b7ff2e" stroke-width=".5" stroke-opacity=".18"/>
+        <circle cx="100" cy="100" r="70" fill="none" stroke="#e0fcb9" stroke-width=".6" stroke-opacity=".22"/>
+        <circle cx="100" cy="100" r="45" fill="none" stroke="#e0fcb9" stroke-width=".6" stroke-opacity=".22"/>
+        <line x1="100" y1="5" x2="100" y2="195" stroke="#e0fcb9" stroke-width=".5" stroke-opacity=".18"/>
+        <line x1="5" y1="100" x2="195" y2="100" stroke="#e0fcb9" stroke-width=".5" stroke-opacity=".18"/>
         <g class="brasa-radar-sweep" style="transform-origin:100px 100px">
-          <path d="M100 100 L100 5 A95 95 0 0 1 168 32 Z" fill="#b7ff2e" fill-opacity=".16"/>
-          <line x1="100" y1="100" x2="100" y2="5" stroke="#b7ff2e" stroke-width="1.6" stroke-opacity=".95"/>
+          <path d="M100 100 L100 5 A95 95 0 0 1 168 32 Z" fill="#e0fcb9" fill-opacity=".16"/>
+          <line x1="100" y1="100" x2="100" y2="5" stroke="#e0fcb9" stroke-width="1.6" stroke-opacity=".95"/>
         </g>
-        <circle cx="100" cy="100" r="3" fill="#b7ff2e"/>
+        <circle cx="100" cy="100" r="3" fill="#e0fcb9"/>
       </svg>`;
     radarRef.current = el;
     new maplibregl.Marker({ element: el, anchor: "center" })

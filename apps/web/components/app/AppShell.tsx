@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountMenu } from "@/components/app/AccountMenu";
 import { AppSidebar } from "@/components/app/AppSidebar";
 import { isFullscreenRequested, useAppFullscreen } from "@/lib/ui/use-app-fullscreen";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -31,7 +32,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         ? "Calculadora"
                         : pathname.startsWith("/app/listings")
                           ? "Ficha del inmueble"
-                          : "Inicio"}
+                          : pathname.startsWith("/app/premium")
+                            ? "Planes"
+                            : "Inicio"}
             </span>
           </div>
 
@@ -46,6 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span aria-hidden>{fullscreen ? "⤡" : "⤢"}</span>
               {fullscreen ? "Contraer" : "Pantalla completa"}
             </button>
+            <AccountMenu />
           </div>
         </header>
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
