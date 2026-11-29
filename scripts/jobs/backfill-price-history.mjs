@@ -137,14 +137,15 @@ async function refreshLive() {
       if (live === Number(l.price)) continue;
       const pct = ((Number(l.price) - live) / Number(l.price)) * 100;
       if (Math.abs(pct) < 0.5) continue;
-      const now = new Date().toISOString();
+      const now = Date.now();
       // Punto del precio anterior (si no existía) para tener con qué comparar.
+      // Fechas distintas para que ambos puntos coexistan con el índice diario.
       await supabase
         .from("listing_price_history")
-        .insert({ listing_id: l.id, price: Number(l.price), recorded_at: now });
+        .insert({ listing_id: l.id, price: Number(l.price), recorded_at: new Date(now - 60000).toISOString() });
       await supabase
         .from("listing_price_history")
-        .insert({ listing_id: l.id, price: live, recorded_at: now });
+        .insert({ listing_id: l.id, price: live, recorded_at: new Date(now).toISOString() });
       await supabase.from("listings").update({ price: live }).eq("id", l.id);
       changed++;
       if (live < Number(l.price)) drops++;

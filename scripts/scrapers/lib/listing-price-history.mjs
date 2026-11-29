@@ -47,6 +47,8 @@ export async function recordListingPrices(rows, at = new Date()) {
     .filter((r) => lastBy.get(r.id) !== r.price)
     .map((r) => ({ listing_id: r.id, price: r.price, recorded_at: at.toISOString() }));
   if (!inserts.length) return 0;
-  const { error: insErr } = await supabase.from("listing_price_history").insert(inserts);
+  const { error: insErr } = await supabase
+    .from("listing_price_history")
+    .upsert(inserts, { onConflict: "listing_id,recorded_day", ignoreDuplicates: true });
   return insErr ? 0 : inserts.length;
 }

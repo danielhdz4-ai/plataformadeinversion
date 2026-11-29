@@ -19,8 +19,13 @@ create policy "price history service only" on public.listing_price_history
   for all to service_role using (true) with check (true);
 
 -- Solo un punto por anuncio y día (idempotente en múltiples pasadas de scraper).
+-- Nota: la expresión `recorded_at::date` no es IMMUTABLE (depende de la zona horaria
+-- de la sesión), por eso usamos una columna generada y el índice va sobre ella.
+alter table public.listing_price_history
+  add column if not exists recorded_day date generated always as ((recorded_at at time zone 'UTC')::date) stored;
+
 create unique index if not exists listing_price_history_daily_idx
-  on public.listing_price_history (listing_id, (recorded_at::date));
+  on public.listing_price_history (listing_id, recorded_day);
 
 -- RPC: dos últimos precios por anuncio → % de bajada verificada.
 create or replace function public.listing_price_drops(p_listing_ids uuid[])
