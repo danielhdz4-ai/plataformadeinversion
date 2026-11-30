@@ -29,6 +29,7 @@ const KEYS = [
   "EMAIL_FROM",
   "CONTACT_TO_EMAIL",
   "OPS_ALERT_EMAIL",
+  "NEXT_PUBLIC_CONTACT_EMAIL",
 ];
 
 function loadEnv(path) {

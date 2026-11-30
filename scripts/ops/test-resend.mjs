@@ -26,7 +26,8 @@ function load(path) {
 const env = { ...load(join(root, ".env.local")), ...load(join(web, ".env.local")) };
 const key = env.RESEND_API_KEY;
 const from = env.EMAIL_FROM ?? "Radar Inversión <alertas@radarinversion.com>";
-const to = process.argv[2]?.trim() || env.OPS_ALERT_EMAIL || env.CONTACT_TO_EMAIL;
+const to =
+  process.argv[2]?.trim() || env.OPS_ALERT_EMAIL || env.CONTACT_TO_EMAIL || "info@radarinversion.com";
 
 if (!key) {
   console.error(JSON.stringify({ ok: false, error: "RESEND_API_KEY missing" }));
