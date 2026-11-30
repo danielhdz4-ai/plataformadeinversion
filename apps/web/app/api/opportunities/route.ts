@@ -2,6 +2,11 @@ import { cleanListingTitle } from "@/lib/listing/display-title";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { buildSummariesBatch } from "@/lib/listing/build-summaries-batch";
 import {
+  diversifyByPostalPrefix,
+  loadNationalBrowseRows,
+  scoreBrowseRow,
+} from "@/lib/listing/national-browse-feed";
+import {
   OPPORTUNITY_FEED_DEFAULTS,
   listingWithinFreshWindow,
 } from "@/lib/listing/opportunity-qualify";
@@ -37,9 +42,9 @@ import { NextRequest, NextResponse } from "next/server";
  * /api/opportunities?summary=ID. Antes cada tarjeta arrastraba ~2 KB de resumen:
  * 447 KB por 200 pisos y 8,7 s de respuesta.
  */
-const RETURN_LIMIT = 80;
-/** Si el job nacional ya devolvió al menos esto, no lanzamos el escaparate (consulta pesada). */
-const ESCAPARATE_MIN_STORED = 3;
+const RETURN_LIMIT = 120;
+/** Mínimo de oportunidades marcadas para priorizarlas; el catálogo siempre se rellena hasta `limit`. */
+const ESCAPARATE_MIN_STORED = 1;
 const FEED_PRICE_MIN = 25_000;
 const FEED_PRICE_MAX = 600_000;
 const FEED_SQM_MIN = 30;
@@ -260,14 +265,14 @@ async function loadFallback(
 }
 
 /** Recap precalculado para un piso concreto (al abrir la ficha). */
-/** Tarjetas nacionales precalificadas (sin recortes de plan); caché 30 s. */
+/** Oportunidades marcadas (rápido); el GET siempre mezcla catálogo nacional después. */
 const cachedNationalStoredCards = unstable_cache(
   async (rowLimit: number) => {
     const admin = createAdminClient();
     const rows = await loadStoredFlags(admin, undefined, rowLimit);
     return rows.map(rowToCard);
   },
-  ["api-opportunities-stored-national"],
+  ["api-opportunities-stored-national-v2"],
   { revalidate: 30 }
 );
 
@@ -304,7 +309,8 @@ export async function GET(req: NextRequest) {
   const supabase = await getDbClient();
   const p = req.nextUrl.searchParams;
   const cp = p.get("cp")?.replace(/\D/g, "").slice(0, 5);
-  const max = Math.min(Number(p.get("limit") ?? RETURN_LIMIT), 200);
+  const max = Math.min(Number(p.get("limit") ?? RETURN_LIMIT), 240);
+  const offset = Math.max(0, Number(p.get("offset") ?? 0));
   const withSummaryId = p.get("summary");
   const withPins = p.get("pins") !== "0";
 
@@ -333,40 +339,66 @@ export async function GET(req: NextRequest) {
 
     let items: ReturnType<typeof rowToCard>[];
     let scanned: number;
-    let source: "stored" | "fallback" | "escaparate" = "stored";
+    let source: "stored" | "fallback" | "escaparate" | "national" = "national";
 
-    if (!cp) {
-      const cached = await cachedNationalStoredCards(max);
-      if (cached.length >= ESCAPARATE_MIN_STORED) {
-        items = cached;
-        scanned = cached.length;
-      } else {
-        const rows = await loadStoredFlags(supabase, cp, max);
-        items = rows.map(rowToCard);
-        scanned = rows.length;
-      }
-    } else {
+    const storedCards = !cp
+      ? await cachedNationalStoredCards(Math.min(160, max + offset))
+      : (await loadStoredFlags(supabase, cp, max + offset)).map(rowToCard);
+
+    items = storedCards.slice(offset, offset + max);
+    if (items.length === 0 && offset === 0) {
       const rows = await loadStoredFlags(supabase, cp, max);
       items = rows.map(rowToCard);
-      scanned = rows.length;
     }
+    scanned = storedCards.length;
 
-    if (items.length < ESCAPARATE_MIN_STORED) {
-      const esc = await loadNationalEscaparate(supabase, cp, max);
-      if (esc.length > items.length) {
-        const seen = new Set(items.map((r) => r.id));
-        const merged = [...items, ...esc.filter((e) => !seen.has(e.id))];
-        items = merged;
-        scanned = merged.length;
-        source = "escaparate";
+    const seen = new Set(items.map((r) => r.id));
+    const need = max - items.length;
+    if (need > 0) {
+      const browseRows = await loadNationalBrowseRows(supabase, {
+        cp,
+        limit: need + 80,
+        offset,
+        preferThumbnail: true,
+      });
+      const browseCards = browseRows
+        .map((r) => ({ row: r, card: rowToCard(r), sort: scoreBrowseRow(r) }))
+        .sort((a, b) => b.sort - a.sort)
+        .map((x) => x.card);
+      const diversified = diversifyByPostalPrefix(browseCards, need + 40);
+      for (const card of diversified) {
+        if (seen.has(card.id)) continue;
+        items.push(card);
+        seen.add(card.id);
+        if (items.length >= max) break;
       }
+      if (items.length > storedCards.length) source = "national";
     }
 
-    if (!items.length) {
+    if (items.length < Math.min(12, max)) {
+      const esc = await loadNationalEscaparate(supabase, cp, max);
+      for (const e of esc) {
+        if (seen.has(e.id)) continue;
+        items.push(e);
+        seen.add(e.id);
+        if (items.length >= max) break;
+      }
+      if (esc.length) source = "escaparate";
+    }
+
+    if (items.length < Math.min(6, max)) {
       const fb = await loadFallback(supabase, cp, max);
-      items = fb;
-      scanned = fb.length;
+      for (const e of fb) {
+        if (seen.has(e.id)) continue;
+        items.push(e);
+        seen.add(e.id);
+        if (items.length >= max) break;
+      }
       source = "fallback";
+    }
+
+    if (storedCards.length >= ESCAPARATE_MIN_STORED && source === "national") {
+      source = "stored";
     }
 
     const ent = await entPromise;
@@ -375,10 +407,12 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       items: packaged.items,
-      totalQualified: items.length,
+      totalQualified: Math.max(items.length, scanned),
       scanned,
       source,
       cp: cp ?? null,
+      offset,
+      hasMore: packaged.items.length >= max || items.length > max,
       preview: ent.previewMode,
       plan: ent.planId,
       showcaseLimit: ent.showcaseLimit,

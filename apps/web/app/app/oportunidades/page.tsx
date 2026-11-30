@@ -57,7 +57,7 @@ type OppRow = {
 
 type ViewMode = "grid" | "list" | "map";
 
-const FEED_LIMIT = 72;
+const FEED_LIMIT = 120;
 const FEED_CACHE_PREFIX = "radar-opp-feed-v2";
 
 type ZoneContext = {
@@ -123,6 +123,8 @@ function OportunidadesPageContent() {
   const { user } = useSession();
   const ent = useEntitlements();
   const [hiddenByPlan, setHiddenByPlan] = useState(0);
+  const [feedOffset, setFeedOffset] = useState(0);
+  const [hasMoreFeed, setHasMoreFeed] = useState(false);
 
   useEffect(() => {
     if (!ent.loading && ent.loggedIn && ent.previewMode) markOnboardingStep("explore");
@@ -190,18 +192,22 @@ function OportunidadesPageContent() {
     const p = prefsFromUser(user);
     setFilters((f) => ({
       ...f,
-      minRoiGross: p.minRoi,
-      onlyWithRoi: p.minRoi > 0,
-      minDiscountPct: p.minDiscount,
-      priceMax: p.maxPrice,
-      maxScrapedAgeDays: p.maxAgeDays > 0 ? p.maxAgeDays : null,
+      minRoiGross: 0,
+      onlyWithRoi: false,
+      minDiscountPct: 0,
+      minOpportunityScore: 0,
+      priceMax: Math.max(p.maxPrice, 350_000),
+      maxScrapedAgeDays: null,
     }));
     setSort(p.defaultSort);
     setViewMode(p.defaultView);
   }, [user]);
 
   const loadFeed = useCallback(
-    async (cp?: string | null, opts?: { pins?: boolean; background?: boolean }) => {
+    async (
+      cp?: string | null,
+      opts?: { pins?: boolean; background?: boolean; offset?: number; append?: boolean }
+    ) => {
       const cacheKey = `${FEED_CACHE_PREFIX}:${cp?.length === 5 ? cp : "national"}`;
       let showedStale = false;
       if (!opts?.background && typeof window !== "undefined") {
@@ -239,7 +245,9 @@ function OportunidadesPageContent() {
       }
       try {
         const pins = opts?.pins === true;
-        const params = new URLSearchParams({ limit: String(FEED_LIMIT) });
+        const offset = opts?.offset ?? 0;
+        const append = opts?.append === true;
+        const params = new URLSearchParams({ limit: String(FEED_LIMIT), offset: String(offset) });
         if (cp?.length === 5) params.set("cp", cp);
         if (!pins) params.set("pins", "0");
         let res = await fetch(`/api/opportunities?${params.toString()}`);
@@ -253,6 +261,8 @@ function OportunidadesPageContent() {
           source?: "stored" | "computed" | "escaparate" | "fallback" | "national" | "zone";
           error?: string;
           hiddenByPlan?: number;
+          hasMore?: boolean;
+          offset?: number;
         };
         if (!res.ok) {
           if (!showedStale) {
@@ -261,10 +271,20 @@ function OportunidadesPageContent() {
           }
           return;
         }
-        setItems(body.items ?? []);
+        const incoming = body.items ?? [];
+        if (append) {
+          setItems((prev) => {
+            const seen = new Set(prev.map((p) => p.id));
+            return [...prev, ...incoming.filter((i) => !seen.has(i.id))];
+          });
+        } else {
+          setItems(incoming);
+        }
         setTotalQualified(body.totalQualified ?? 0);
         setFeedSource(body.source ?? null);
         setHiddenByPlan(body.hiddenByPlan ?? 0);
+        setHasMoreFeed(Boolean(body.hasMore) || incoming.length >= FEED_LIMIT);
+        setFeedOffset((body.offset ?? offset) + incoming.length);
         if (typeof window !== "undefined") {
           try {
             sessionStorage.setItem(
@@ -844,6 +864,16 @@ function OportunidadesPageContent() {
                 onClick={() => void loadZoneFeed(zone, { live: false, append: true })}
               >
                 {loadingMore ? "Cargando…" : "Cargar más en esta zona"}
+              </AppPillButton>
+            </div>
+          )}
+
+          {!loading && !zone && hasMoreFeed && viewMode !== "map" && (
+            <div className="mt-8 flex justify-center">
+              <AppPillButton
+                onClick={() => void loadFeed(activeCp, { offset: feedOffset, append: true, pins: false })}
+              >
+                Cargar más pisos
               </AppPillButton>
             </div>
           )}

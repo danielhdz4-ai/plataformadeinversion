@@ -32,6 +32,14 @@ export const GUIDE_CATEGORIES: Record<string, { name: string; description: strin
     name: "Financiación",
     description: "Hipotecas y apalancamiento para invertir en vivienda.",
   },
+  legal: {
+    name: "Legal",
+    description: "Riesgos, ocupación y situaciones especiales antes de comprar.",
+  },
+  subastas: {
+    name: "Subastas",
+    description: "Judiciales, notariales y otras vías de adquisición con descuento.",
+  },
 };
 
 export const GUIDES: Guide[] = [
@@ -382,6 +390,94 @@ export const GUIDES: Guide[] = [
       },
     ],
     related: ["cash-flow-inmobiliario", "que-es-el-roi-inmobiliario", "checklist-antes-de-comprar"],
+  },
+  {
+    category: "legal",
+    slug: "comprar-piso-ocupado",
+    title: "Comprar un piso ocupado: riesgos, descuento y cómo recuperarlo",
+    seoTitle: "Comprar piso ocupado en España: riesgos y estrategia",
+    description:
+      "Qué revisar antes de comprar una vivienda con ocupante, cómo valorar el descuento y el proceso real de recuperación.",
+    intro:
+      "Un piso ocupado puede ofrecer un precio por debajo del mercado, pero el riesgo legal y el tiempo de desalojo condicionan la rentabilidad. Hay que separar el precio del anuncio del valor real del activo.",
+    sections: [
+      {
+        h: "Por qué salen más baratos",
+        p: [
+          "El comprador asume incertidumbre de tiempo, costes jurídicos y posible reforma. El descuento solo compensa si el caso es recuperable en un plazo razonable para tu plan de inversión.",
+        ],
+      },
+      {
+        h: "Qué comprobar antes de ofertar",
+        ul: [
+          "Tipo de ocupación (antiguo propietario, intrusión sin título).",
+          "Estado del procedimiento judicial o posibilidad de acuerdo extrajudicial.",
+          "Comunidad y suministros: deudas pendientes.",
+          "Coste de abogado y procurador estimado.",
+        ],
+      },
+      {
+        h: "Cómo encaja en el radar",
+        p: [
+          "En Radar Inversión marcamos estas operaciones con señales de riesgo y rentabilidad ajustada al tiempo de vacancia. No sustituyen asesoramiento legal.",
+        ],
+      },
+    ],
+    related: ["comprar-piso-de-banco", "checklist-antes-de-comprar", "valoracion-notarial-vs-tasacion"],
+  },
+  {
+    category: "subastas",
+    slug: "tasacion-judicial-subasta",
+    title: "Tasación judicial y valor de subasta: qué es y qué no dice",
+    seoTitle: "Tasación judicial en subastas de vivienda",
+    description:
+      "Diferencias entre tasación de subasta, valor de mercado y precio de salida. Cómo interpretar los números sin sobrevalorar el descuento.",
+    intro:
+      "En una subasta judicial el precio de partida parte de una tasación del Juzgado, no del mercado de portales. Ese valor puede coincidir o no con lo que un inversor estaría dispuesto a pagar.",
+    sections: [
+      {
+        h: "Tasación judicial vs mercado",
+        p: [
+          "La tasación judicial sirve al procedimiento de ejecución. El mercado se mueve con oferta reciente, rentas y estado del inmueble. Compara siempre con anuncios vivos en el mismo CP.",
+        ],
+      },
+      {
+        h: "Piezas del expediente",
+        ul: [
+          "Cargas y deudas que pueden permanecer tras la adjudicación.",
+          "Posibles ocupaciones o usufructos.",
+          "Plazos y cantidades del depósito previo.",
+        ],
+      },
+    ],
+    related: ["subastas-no-judiciales", "valoracion-notarial-vs-tasacion", "itp-por-comunidad-autonoma"],
+  },
+  {
+    category: "subastas",
+    slug: "subastas-no-judiciales",
+    title: "Subastas no judiciales: notariales, de Hacienda y más",
+    seoTitle: "Subastas no judiciales de inmuebles en España",
+    description:
+      "Vías de compra con precio de salida bajo: notariales, agregación de deuda pública y portales especializados.",
+    intro:
+      "No toda subasta pasa por el juzgado. Hay procedimientos administrativos y particulares con reglas distintas de pago, garantías y ocupación.",
+    sections: [
+      {
+        h: "Tipos habituales",
+        ul: [
+          "Subastas notariales por herencia o ejecutoria.",
+          "Enajenación de vivienda de entidades públicas.",
+          "Venta directa de cartera de bancos (Solvia, Hipoges, etc.).",
+        ],
+      },
+      {
+        h: "Ventajas y fricciones",
+        p: [
+          "Suelen publicarse con plazos cortos y menos visitas. El trabajo del inversor es revisar estado, cargas y comparar ROI frente a una compra convencional en el mismo barrio.",
+        ],
+      },
+    ],
+    related: ["tasacion-judicial-subasta", "comprar-piso-de-banco", "que-es-el-roi-inmobiliario"],
   },
 ];
 
