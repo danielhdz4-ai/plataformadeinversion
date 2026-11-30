@@ -242,7 +242,11 @@ function OportunidadesPageContent() {
         const params = new URLSearchParams({ limit: String(FEED_LIMIT) });
         if (cp?.length === 5) params.set("cp", cp);
         if (!pins) params.set("pins", "0");
-        const res = await fetch(`/api/opportunities?${params.toString()}`);
+        let res = await fetch(`/api/opportunities?${params.toString()}`);
+        if (!res.ok && res.status >= 500) {
+          await new Promise((r) => setTimeout(r, 1200));
+          res = await fetch(`/api/opportunities?${params.toString()}`);
+        }
         const body = (await res.json()) as {
           items?: OppRow[];
           totalQualified?: number;
@@ -421,6 +425,19 @@ function OportunidadesPageContent() {
     return m;
   }, [items]);
 
+  const relaxedFilters = useMemo(
+    (): ScanRunFilters => ({
+      ...filters,
+      minDiscountPct: 0,
+      minOpportunityScore: 0,
+      minRoiGross: 0,
+      onlyWithRoi: false,
+      maxScrapedAgeDays: null,
+      sellerKinds: undefined,
+    }),
+    [filters]
+  );
+
   const filtered = useMemo(() => {
     const piped = applyListingViewPipeline(
       items.map((it) => ({
@@ -448,6 +465,37 @@ function OportunidadesPageContent() {
       .sort((a, b) => (order.get(a.id)! ?? 0) - (order.get(b.id)! ?? 0));
   }, [items, filters, sort, feedSummaries]);
 
+  const filteredRelaxed = useMemo(() => {
+    if (filtered.length > 0) return filtered;
+    const piped = applyListingViewPipeline(
+      items.map((it) => ({
+        id: it.id,
+        price: it.price,
+        sqm: it.sqm,
+        bedrooms: it.bedrooms,
+        bathrooms: it.bathrooms,
+        source_portal: it.sourcePortal,
+        title: it.title,
+        sourceUrl: it.sourceUrl ?? undefined,
+        scrapedAt: it.scrapedAt,
+        roi: it.roi,
+        rentConfidence: it.rentConfidence,
+        opportunityScore: it.score,
+        discountPct: it.discountPct,
+      })),
+      relaxedFilters,
+      sort,
+      feedSummaries
+    );
+    const order = new Map(piped.map((p, i) => [p.id, i]));
+    return items
+      .filter((it) => order.has(it.id))
+      .sort((a, b) => (order.get(a.id)! ?? 0) - (order.get(b.id)! ?? 0));
+  }, [items, relaxedFilters, sort, feedSummaries, filtered.length]);
+
+  const filtersHidingResults = filtered.length === 0 && filteredRelaxed.length > 0;
+  const displayItems = filtersHidingResults ? filteredRelaxed : filtered;
+
   /** Solo el detalle del piso abierto: el feed ya trae todo lo de la tarjeta. */
   const summaryIds = useMemo(() => (selected ? [selected] : []), [selected]);
 
@@ -463,8 +511,8 @@ function OportunidadesPageContent() {
   );
 
   useEffect(() => {
-    if (selected && !filtered.some((r) => r.id === selected)) setSelected(null);
-  }, [filtered, selected]);
+    if (selected && !displayItems.some((r) => r.id === selected)) setSelected(null);
+  }, [displayItems, selected]);
 
   const onLocationPick = useCallback((hit: GeocodeHit) => {
     setLocationQuery(hit.label);
@@ -529,8 +577,8 @@ function OportunidadesPageContent() {
   }, [filtered]);
 
   const selectedIndex = useMemo(
-    () => (selected ? filtered.findIndex((r) => r.id === selected) : -1),
-    [selected, filtered]
+    () => (selected ? displayItems.findIndex((r) => r.id === selected) : -1),
+    [selected, displayItems]
   );
 
   const selectedListing = useMemo((): SidePanelListing | null => {
@@ -555,7 +603,7 @@ function OportunidadesPageContent() {
 
   const roiPins = useMemo(
     () =>
-      filtered
+      displayItems
         .filter((l) => l.lng != null && l.lat != null)
         .map((l) => ({
           id: l.id,
@@ -566,7 +614,7 @@ function OportunidadesPageContent() {
           rentEst: l.rentEst,
           rentConfidence: l.rentConfidence,
         })),
-    [filtered]
+    [displayItems]
   );
 
   const cardProps = (row: OppRow) => ({
@@ -661,7 +709,7 @@ function OportunidadesPageContent() {
           setZoneImporting(false);
           setTotalInZone(null);
         }}
-        matchedCount={filtered.length}
+        matchedCount={displayItems.length}
         catalogTotal={zone ? (totalInZone ?? items.length) : items.length}
         zoneImporting={zoneImporting}
         onRefreshZone={
@@ -750,7 +798,14 @@ function OportunidadesPageContent() {
             />
           )}
 
-          {!loading && viewMode === "map" && filtered.length > 0 && (
+          {filtersHidingResults && !loading && (
+            <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-ink">
+              Los filtros activos ocultan todo el catálogo cargado. Mostramos resultados con criterios ampliados; puedes
+              pulsar «Limpiar filtros» para afinar de nuevo.
+            </p>
+          )}
+
+          {!loading && viewMode === "map" && displayItems.length > 0 && (
             <div className="relative mb-6 h-[min(72vh,680px)] overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
               <RoiScanMap
                 pins={roiPins}
@@ -762,7 +817,7 @@ function OportunidadesPageContent() {
             </div>
           )}
 
-          {!loading && viewMode !== "map" && filtered.length > 0 && (
+          {!loading && viewMode !== "map" && displayItems.length > 0 && (
             <div
               className={
                 viewMode === "grid"
@@ -772,7 +827,7 @@ function OportunidadesPageContent() {
                   : "mx-auto flex max-w-4xl flex-col gap-3"
               }
             >
-              {filtered.map((row) =>
+              {displayItems.map((row) =>
                 viewMode === "grid" ? (
                   <RadarOpportunityCard key={row.id} {...cardProps(row)} />
                 ) : (
@@ -799,17 +854,15 @@ function OportunidadesPageContent() {
         <ListingQuickView
           listing={selectedListing}
           summary={summaries[selected] ?? null}
-          summaryLoading={Boolean(
-            (!summaries[selected] || !summaries[selected]?.roi) && summariesLoading
-          )}
+          summaryLoading={detailLoading && !summaries[selected]}
           onClose={() => setSelected(null)}
-          onPrev={selectedIndex > 0 ? () => setSelected(filtered[selectedIndex - 1]!.id) : undefined}
+          onPrev={selectedIndex > 0 ? () => setSelected(displayItems[selectedIndex - 1]!.id) : undefined}
           onNext={
-            selectedIndex >= 0 && selectedIndex < filtered.length - 1
-              ? () => setSelected(filtered[selectedIndex + 1]!.id)
+            selectedIndex >= 0 && selectedIndex < displayItems.length - 1
+              ? () => setSelected(displayItems[selectedIndex + 1]!.id)
               : undefined
           }
-          position={selectedIndex >= 0 ? `${selectedIndex + 1} de ${filtered.length}` : null}
+          position={selectedIndex >= 0 ? `${selectedIndex + 1} de ${displayItems.length}` : null}
         />
       )}
 

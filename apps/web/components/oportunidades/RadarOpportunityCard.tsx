@@ -14,16 +14,8 @@ import { formatScrapedAgeEs } from "@/lib/listing/opportunity-metrics";
 import { computeDealNumbers, fmtEur } from "@/lib/listing/deal-numbers";
 import { usePaywallModal } from "@/components/platform/PaywallModalProvider";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
+import { ListingThumbnailImg } from "@/components/listings/ListingThumbnailImg";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-
-function proxiedThumb(url: string | null | undefined) {
-  if (!url) return null;
-  // Todo pasa por el proxy: los CDN de portales bloquean por `Referer`
-  // y devuelven 403 si se piden directos desde la plataforma.
-  if (/^https?:\/\//i.test(url)) return `/api/image-proxy?u=${encodeURIComponent(url)}`;
-  return url;
-}
 
 export type RadarOpportunityCardProps = {
   listingId: string;
@@ -77,11 +69,6 @@ export function RadarOpportunityCard({
   const portalAllowed = ent.canViewSourcePortal && Boolean(sourceUrl);
   const analyzeAllowed = ent.canViewFullListing && !ent.loading;
   const cleanTitle = decodeListingTitle(title);
-  const imgSrc = proxiedThumb(thumbnailUrl);
-  const [thumbFailed, setThumbFailed] = useState(false);
-  useEffect(() => setThumbFailed(false), [thumbnailUrl]);
-  const showThumb = Boolean(imgSrc) && !thumbFailed;
-
   const effectiveSqm = resolveListingSqm(sqm, title);
   const rentEst = summary?.roi.rentEstMonthly ?? null;
   const displayRoi = grossRoiForDisplay(
@@ -160,23 +147,11 @@ export function RadarOpportunityCard({
       style={index != null ? { animationDelay: `${Math.min(index, 16) * 45}ms` } : undefined}
     >
       <div className="relative aspect-[5/4] w-full shrink-0 overflow-hidden bg-deep">
-        {showThumb ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={imgSrc!}
-            alt=""
-            referrerPolicy="no-referrer"
-            loading={index != null && index < 6 ? "eager" : "lazy"}
-            decoding="async"
-            fetchPriority={index != null && index < 3 ? "high" : "auto"}
-            onError={() => setThumbFailed(true)}
-            className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.06]"
-          />
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-deep to-void text-ink-muted">
-            <span className="text-xs text-ink-muted/70">Imagen no disponible</span>
-          </div>
-        )}
+        <ListingThumbnailImg
+          listingId={listingId}
+          thumbnailUrl={thumbnailUrl}
+          className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.06]"
+        />
 
         <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/35 to-transparent p-3 pb-8">
           <div className="flex flex-wrap gap-1.5">
