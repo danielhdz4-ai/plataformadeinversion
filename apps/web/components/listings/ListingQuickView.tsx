@@ -17,15 +17,12 @@ import type { ListingSummary } from "@/lib/listing/summary-types";
 import { portalBadge } from "@/lib/portals";
 import { PaywallCard } from "@/components/platform/PaywallCard";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
+import { ListingThumbnailImg } from "@/components/listings/ListingThumbnailImg";
+import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-
-function proxiedThumb(url: string | null | undefined) {
-  if (!url) return null;
-  if (/^https?:\/\//i.test(url)) return `/api/image-proxy?u=${encodeURIComponent(url)}`;
-  return url;
-}
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "good" }) {
   return (
@@ -140,10 +137,13 @@ export function ListingQuickView({
 
   const portal = portalBadge(resolved.sourcePortal);
   const title = cleanListingTitle(resolved.title ?? "Inmueble", resolved.propertyKind ?? null);
-  const imgSrc = proxiedThumb(resolved.thumbnailUrl);
   const sqm = resolveListingSqm(resolved.sqm, resolved.title);
-  const roi = summary?.roi.grossRoiPct ?? resolved.roi ?? null;
-  const rent = summary?.roi.rentEstMonthly ?? resolved.rentEst ?? null;
+  const rent =
+    summary?.roi.rentEstMonthly ??
+    resolved.rentEst ??
+    resolveRentEstMonthly(resolved.price, resolved.rentEst ?? null);
+  const roiFromListing = resolveListingGrossRoiPct(resolved.price, rent, resolved.roi ?? null);
+  const roi = summary?.roi.grossRoiPct ?? roiFromListing ?? resolved.roi ?? null;
   const m2 = summary?.pricePerSqm ?? (sqm && sqm > 0 ? resolved.price / sqm : null);
   const opp =
     summary?.opportunity ??
@@ -187,14 +187,11 @@ export function ListingQuickView({
             className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-line bg-deep shadow-2xl sm:rounded-3xl md:flex-row"
           >
             <div className="relative h-52 shrink-0 bg-void md:h-auto md:w-[42%]">
-              {imgSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={imgSrc} alt="" className="absolute inset-0 h-full w-full object-cover" />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-neutral-800 to-neutral-950 text-xs text-ink-muted">
-                  Sin imagen
-                </div>
-              )}
+              <ListingThumbnailImg
+                listingId={resolved.id}
+                thumbnailUrl={resolved.thumbnailUrl}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30" />
               <span className="absolute left-3 top-3 rounded-full bg-void/70 px-2.5 py-1 text-[10px] font-bold uppercase text-ink backdrop-blur">
                 {portal.name}

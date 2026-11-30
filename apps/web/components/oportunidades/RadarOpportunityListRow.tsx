@@ -8,14 +8,8 @@ import { SELLER_KIND_LABEL } from "@/lib/listing/seller-kind";
 import { listingDetailHref } from "@/lib/listing/return-navigation";
 import { usePaywallModal } from "@/components/platform/PaywallModalProvider";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
+import { ListingThumbnailImg } from "@/components/listings/ListingThumbnailImg";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-
-function proxiedThumb(url: string | null | undefined) {
-  if (!url) return null;
-  if (/^https?:\/\//i.test(url)) return `/api/image-proxy?u=${encodeURIComponent(url)}`;
-  return url;
-}
 
 export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
   const {
@@ -45,10 +39,6 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
   const analyzeAllowed = ent.canViewFullListing && !ent.loading;
   const fichaHref = listingDetailHref(listingId, returnTo);
   const cleanTitle = decodeListingTitle(title);
-  const imgSrc = proxiedThumb(thumbnailUrl);
-  const [thumbFailed, setThumbFailed] = useState(false);
-  useEffect(() => setThumbFailed(false), [thumbnailUrl]);
-
   const effectiveSqm = resolveListingSqm(sqm, title);
   const displayRoi = summary?.roi.grossRoiPct ?? roi ?? null;
   const opportunity =
@@ -77,17 +67,11 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
       }`}
     >
       <div className="relative h-28 w-36 shrink-0 overflow-hidden rounded-lg bg-raised sm:h-32 sm:w-44">
-        {imgSrc && !thumbFailed ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={imgSrc}
-            alt=""
-            className="h-full w-full object-cover"
-            onError={() => setThumbFailed(true)}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center bg-gradient-to-br from-deep to-void text-[10px] text-ink-muted/60">Sin foto</div>
-        )}
+        <ListingThumbnailImg
+          listingId={listingId}
+          thumbnailUrl={thumbnailUrl}
+          className="h-full w-full object-cover"
+        />
         {score != null && (
           <span className="absolute right-1.5 top-1.5 rounded-full bg-raised px-2 py-0.5 text-[10px] font-bold text-white">
             {score}

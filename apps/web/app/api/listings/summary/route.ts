@@ -1,5 +1,6 @@
 import { parseCensusRpcRow } from "@/lib/listing/census-types";
 import { buildListingSummary } from "@/lib/listing/build-summary";
+import { buildListingSummaryPreview } from "@/lib/listing/build-summary-preview";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import { notaryRowForListingValuation } from "@/lib/listing/notary-valuation-scope";
@@ -27,7 +28,13 @@ export async function POST(req: NextRequest) {
 
   const { planId, user, isAdmin } = await getRequestPlanContext();
   const ent = entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
-  if (!ent.canViewMarketAnalysis) {
+  const supabase = await getDbClient();
+  const ids = parsed.data.ids;
+  const roomMode = parsed.data.mode === "rooms";
+  const light = parsed.data.light === true;
+
+  const previewOnly = !ent.canViewMarketAnalysis;
+  if (previewOnly && !light) {
     return NextResponse.json(
       {
         premiumRequired: true,
@@ -37,11 +44,6 @@ export async function POST(req: NextRequest) {
       { status: 402 }
     );
   }
-
-  const supabase = await getDbClient();
-  const ids = parsed.data.ids;
-  const roomMode = parsed.data.mode === "rooms";
-  const light = parsed.data.light === true;
 
   const { data: listings, error } = await supabase
     .from("listings")
@@ -85,6 +87,34 @@ export async function POST(req: NextRequest) {
 
   const comparablesById = new Map<string, RentComparable[]>();
   const censusById = new Map<string, ReturnType<typeof parseCensusRpcRow>>();
+
+  if (previewOnly) {
+    const summaries: Record<string, ReturnType<typeof buildListingSummaryPreview>> = {};
+    for (const row of listings ?? []) {
+      const inv = Array.isArray(row.listing_investment)
+        ? row.listing_investment[0]
+        : row.listing_investment;
+      summaries[row.id] = buildListingSummaryPreview({
+        id: row.id,
+        price: Number(row.price),
+        sqm: resolveListingSqm(row.sqm != null ? Number(row.sqm) : null, row.title as string | null),
+        title: row.title as string | null,
+        postal_code: row.postal_code as string | null,
+        source_portal: row.source_portal as string | null,
+        source_url: row.source_url as string | null,
+        scraped_at: row.scraped_at as string | null,
+        listing_investment: inv
+          ? {
+              rent_est: inv.rent_est != null ? Number(inv.rent_est) : null,
+              roi_gross: inv.roi_gross != null ? Number(inv.roi_gross) : null,
+              rent_confidence: inv.rent_confidence as string | null,
+              comparables_count: Number(inv.comparables_count ?? 0),
+            }
+          : null,
+      });
+    }
+    return NextResponse.json({ summaries, preview: true });
+  }
 
   if (!light) {
     await Promise.all(
