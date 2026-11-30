@@ -3,6 +3,7 @@ import { resolveCoherentSqm } from "@/lib/listing/listing-data-quality";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import type { ListingSummary, RentComparable } from "@/lib/listing/summary-types";
+import { enrichNotaryPortal } from "@/lib/notariado/enrich-portal-from-stats";
 import { portalFromNotaryRaw } from "@/lib/notariado/normalize-portal";
 
 import type { ListingCensusSection } from "@/lib/listing/census-types";
@@ -94,7 +95,13 @@ export function buildListingSummary(
           notary.operations_count != null ? Number(notary.operations_count) : null,
         period: (notary.period as string) ?? null,
         esEstimado: Boolean(notary.es_estimado),
-        portal: portalFromNotaryRaw(notary.raw ?? null),
+        portal: enrichNotaryPortal(portalFromNotaryRaw(notary.raw ?? null), {
+          priceM2: notary.price_m2 != null ? Number(notary.price_m2) : null,
+          operationsCount:
+            notary.operations_count != null ? Number(notary.operations_count) : null,
+          period: (notary.period as string) ?? null,
+          postalCode: row.postal_code,
+        }),
       }
     : null;
 
