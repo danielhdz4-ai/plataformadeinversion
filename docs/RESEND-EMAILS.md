@@ -52,6 +52,23 @@ Plantillas generadas en `scripts/ops/lib/supabase-auth-email-templates.mjs` (var
 
 Tras aplicar: Auth → Rate limits en el dashboard si necesitas más de ~30 correos/hora en el primer despliegue SMTP.
 
+### Aplicación automática (CI)
+
+Workflow **Sync Supabase Auth SMTP (Resend)** en GitHub Actions. Disparo desde el agente o local:
+
+```bash
+pnpm ops:supabase:auth-smtp:dispatch
+```
+
+Requiere el secret **`SUPABASE_ACCESS_TOKEN`** en el repo (mismo que `supabase-db-push`). Si falta:
+
+```bash
+# Tras pegar sbp_… en apps/web/.env.local (solo gitignore)
+node scripts/ops/gh-secret-from-env.mjs SUPABASE_ACCESS_TOKEN
+```
+
+O añade el token en **Cursor → Secrets** como `SUPABASE_ACCESS_TOKEN` y vuelve a lanzar el agente.
+
 ## Notas
 
 - Dominio `radarinversion.com` debe estar verificado en Resend para `EMAIL_FROM` de producción.
