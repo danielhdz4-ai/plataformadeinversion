@@ -31,7 +31,27 @@ Layout y marca: `brand-layout.ts`. Ciclo de vida: `lifecycle-templates.ts`.
 
 `user_metadata.welcome_email_sent_at` evita reenviar el correo de bienvenida.
 
+## Supabase Auth (confirmación y contraseña)
+
+Los correos de **confirmar registro**, **magic link**, **recuperar contraseña** y avisos de seguridad los envía **Supabase Auth** vía SMTP de Resend (misma marca HTML).
+
+```bash
+# Vista previa (sin escribir)
+pnpm ops:supabase:auth-smtp:dry
+
+# Aplicar en proyecto bwxyskymbgyaidhubhnt
+pnpm ops:supabase:auth-smtp
+```
+
+Requiere en `.env.local`:
+
+- `SUPABASE_ACCESS_TOKEN` (Account → Access Tokens)
+- `RESEND_API_KEY` y `EMAIL_FROM` (mismo remitente que la app)
+
+Plantillas generadas en `scripts/ops/lib/supabase-auth-email-templates.mjs` (variables Go `{{ .ConfirmationURL }}`, `{{ .Token }}`, …).
+
+Tras aplicar: Auth → Rate limits en el dashboard si necesitas más de ~30 correos/hora en el primer despliegue SMTP.
+
 ## Notas
 
-- La confirmación de correo al registrarse la envía **Supabase Auth** (no Resend), salvo que configures SMTP de Resend en el proyecto Supabase.
 - Dominio `radarinversion.com` debe estar verificado en Resend para `EMAIL_FROM` de producción.

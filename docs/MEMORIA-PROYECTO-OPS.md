@@ -45,6 +45,8 @@ Si el authorize falla: el código del navegador **debe coincidir** con el login 
 | Comando | Qué hace |
 |---------|----------|
 | `pnpm ops:resend:test` | Prueba envío Resend (lee `.env.local`) |
+| `pnpm ops:supabase:auth-smtp` | SMTP Resend + plantillas Auth en Supabase (Management API) |
+| `pnpm ops:supabase:auth-smtp:dry` | Vista previa del PATCH auth sin aplicar |
 | `pnpm ops:resend:vercel` | Sube vars Resend con Vercel CLI |
 | `pnpm ops:resend:vercel-api` | Igual vía API + `VERCEL_TOKEN` |
 | `pnpm ops:stripe:webhook` | Crea/actualiza webhook Stripe → `radarinversion.com/api/stripe/webhook` |

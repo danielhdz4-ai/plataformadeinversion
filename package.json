@@ -29,6 +29,8 @@
     "capture:shots": "node scripts/capture-product-shots.ts",
     "git:push": "node scripts/ops/git-push-main.mjs",
     "ops:resend:test": "node scripts/ops/test-resend.mjs",
+    "ops:supabase:auth-smtp": "node scripts/ops/supabase-auth-smtp-resend.mjs --apply",
+    "ops:supabase:auth-smtp:dry": "node scripts/ops/supabase-auth-smtp-resend.mjs --dry-run",
     "ops:resend:vercel": "node scripts/ops/vercel-env-resend.mjs",
     "ops:resend:vercel-api": "node scripts/ops/vercel-env-resend-api.mjs",
     "ops:stripe:vercel": "node scripts/ops/vercel-env-stripe-api.mjs",
