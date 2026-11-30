@@ -111,24 +111,79 @@ export async function runScanForPolygon(
     return true;
   });
 
-  const ranked = filteredListings
-    .map((l) => {
-      const price = Number(l.price);
-      const inv = invMap.get(l.id as string);
-      if (!useRoi) {
-        return { listing_id: l.id as string, roi_gross: 0, price };
-      }
-      const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-      const roi =
-        resolveDisplayGrossRoiPct(price, rent, inv?.roi_gross ?? null, {
-          rent_confidence: inv?.rent_confidence ?? null,
-          comparables_count: inv?.comparables_count ?? null,
-        }) ?? 0;
-      return { listing_id: l.id as string, roi_gross: roi, price };
-    })
-    .sort((a, b) =>
-      useRoi ? b.roi_gross - a.roi_gross : a.price - b.price
+  const mapRanked = (
+    rows: typeof filteredListings,
+    opts?: { useRawRoi?: boolean }
+  ) =>
+    rows
+      .map((l) => {
+        const price = Number(l.price);
+        const inv = invMap.get(l.id as string);
+        if (!useRoi) {
+          return { listing_id: l.id as string, roi_gross: 0, price };
+        }
+        const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
+        const roi = opts?.useRawRoi
+          ? Number(inv?.roi_gross) > 0 && Number(inv?.roi_gross) <= 50
+            ? Number(inv?.roi_gross)
+            : resolveDisplayGrossRoiPct(price, rent, inv?.roi_gross ?? null, {
+                rent_confidence: inv?.rent_confidence ?? null,
+                comparables_count: inv?.comparables_count ?? null,
+              }) ?? 0
+          : (resolveDisplayGrossRoiPct(price, rent, inv?.roi_gross ?? null, {
+              rent_confidence: inv?.rent_confidence ?? null,
+              comparables_count: inv?.comparables_count ?? null,
+            }) ?? 0);
+        return { listing_id: l.id as string, roi_gross: roi, price };
+      })
+      .sort((a, b) => (useRoi ? b.roi_gross - a.roi_gross : a.price - b.price));
+
+  let ranked = mapRanked(filteredListings);
+  let relaxedRanking = false;
+
+  /** Nunca devolver ranking vacío si hay ventas en el polígono: relajamos filtros ROI/habitaciones. */
+  if (ranked.length === 0 && (listings ?? []).length > 0) {
+    relaxedRanking = true;
+    const loose = (listings ?? []).filter((l) =>
+      isResidentialPropertyKind(l.property_kind as string | null)
     );
+    ranked = mapRanked(loose, { useRawRoi: true });
+  }
+
+  if (ranked.length === 0 && ids.length > 0) {
+    relaxedRanking = true;
+    let q2 = admin
+      .from("listings")
+      .select("id, price, bedrooms, bathrooms, sqm, property_kind, source_portal")
+      .in("id", ids)
+      .eq("status", "active")
+      .eq("operation", "sale")
+      .gte("price", priceMin)
+      .lte("price", priceMax);
+    if (norm.sourcePortals?.length) {
+      q2 = q2.in("source_portal", norm.sourcePortals);
+    }
+    const { data: looseRows } = await q2;
+    const looseListings = (looseRows ?? []).filter((l) =>
+      isResidentialPropertyKind(l.property_kind as string | null)
+    );
+    const looseIds = looseListings.map((l) => l.id as string);
+    if (looseIds.length) {
+      const { data: inv2 } = await admin
+        .from("listing_investment")
+        .select("listing_id, rent_est, roi_gross, rent_confidence, comparables_count")
+        .in("listing_id", looseIds);
+      for (const i of inv2 ?? []) {
+        invMap.set(i.listing_id as string, {
+          rent_est: (i.rent_est as number | null) ?? null,
+          roi_gross: (i.roi_gross as number | null) ?? null,
+          rent_confidence: (i.rent_confidence as string | null) ?? null,
+          comparables_count: (i.comparables_count as number | null) ?? null,
+        });
+      }
+      ranked = mapRanked(looseListings as typeof filteredListings, { useRawRoi: true });
+    }
+  }
 
   await admin.from("scan_results").delete().eq("scan_id", scanId);
   if (ranked.length > 0) {
@@ -140,6 +195,16 @@ export async function runScanForPolygon(
         roi_gross: r.roi_gross,
       }))
     );
+  }
+
+  if (relaxedRanking && ranked.length > 0) {
+    await admin
+      .from("scans")
+      .update({
+        error_message:
+          "Los filtros del wizard ocultaban todo el inventario. Mostramos pisos en zona con criterios ampliados; ajusta filtros o ROI mínimo para acotar.",
+      })
+      .eq("id", scanId);
   }
 
   const minZone = Number(process.env.SCAN_MIN_ZONE_LISTINGS ?? "40");

@@ -100,10 +100,19 @@ export async function runHabitacliaSale(options = {}) {
             .select("id")
             .maybeSingle();
           if (!error && upserted?.id) {
+            let lat = zoneGeo.lat;
+            let lon = zoneGeo.lon;
+            const geo =
+              (await geocodeSpain(`${mapped.title}, ${zone.name}, España`)) ??
+              (mapped.city ? await geocodeSpain(`${mapped.city}, ${zone.ccaa}, España`) : null);
+            if (geo) {
+              lat = geo.lat;
+              lon = geo.lon;
+            }
             await supabase.rpc("patch_listing_geom", {
               listing_id: upserted.id,
-              lon: zoneGeo.lon,
-              lat: zoneGeo.lat,
+              lon,
+              lat,
             });
             inserted++;
             zoneInserted++;

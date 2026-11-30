@@ -26,6 +26,7 @@ jobs:
           FOTOCASA_MAX_PAGES: "10"
           FOTOCASA_PER_ZONE: "120"
           HABITACLIA_MAX_PAGES: "12"
+          HABITACLIA_PER_ZONE: "180"
           PAUSE_MS: "900"
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

@@ -28,6 +28,8 @@ if (error) {
   process.exit(1);
 }
 
+const fragilePortals = new Set(["kelify", "habitaclia"]);
+
 for (const row of recent ?? []) {
   if (row.status === "failed") {
     issues.push({
@@ -36,6 +38,21 @@ for (const row of recent ?? []) {
       city: row.city_slug,
       at: row.started_at,
       detail: row.error_message?.slice(0, 200) ?? "failed",
+    });
+    continue;
+  }
+  if (
+    fragilePortals.has(row.source) &&
+    row.status === "completed" &&
+    (row.listings_inserted ?? 0) === 0 &&
+    row.error_message
+  ) {
+    issues.push({
+      kind: "zero_inserts_completed",
+      source: row.source,
+      city: row.city_slug,
+      at: row.started_at,
+      detail: row.error_message.slice(0, 200),
     });
   }
 }

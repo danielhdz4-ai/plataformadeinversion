@@ -47,9 +47,24 @@ function zoneUrl(zonePath, pageNum = 1) {
 }
 
 async function parseListPage(page, url) {
-  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
-  await page.waitForTimeout(4500);
-  const raw = await page.evaluate(() => {
+  let raw = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await page.goto(url, {
+        waitUntil: attempt === 0 ? "domcontentloaded" : "networkidle",
+        timeout: 90_000,
+      });
+      await page.waitForTimeout(attempt === 0 ? 4500 : 6500);
+      if (attempt === 0) {
+        await page
+          .waitForSelector('a[href*="/comprar/"][href*="/d"]', { timeout: 12_000 })
+          .catch(() => null);
+      }
+    } catch (err) {
+      if (attempt === 1) throw err;
+      continue;
+    }
+    raw = await page.evaluate(() => {
     const out = [];
     const seen = new Set();
     for (const a of document.querySelectorAll('a[href*="/comprar/"][href*="/d"]')) {
@@ -62,7 +77,9 @@ async function parseListPage(page, url) {
       out.push({ id: m[1], href, text });
     }
     return out;
-  });
+    });
+    if (raw.length > 0 || attempt === 1) break;
+  }
   return raw.map((row) => {
     const meta = parseCardText(row.text);
     const sourceUrl = row.href.startsWith("http") ? row.href : `${BASE}${row.href}`;
