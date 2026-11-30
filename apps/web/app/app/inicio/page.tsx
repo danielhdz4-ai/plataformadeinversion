@@ -127,49 +127,45 @@ export default function InicioPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 45_000);
     (async () => {
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 90_000);
       try {
-        const [feedRes, heroRes] = await Promise.all([
-          fetch("/api/opportunities?limit=200", { signal: controller.signal }).catch(() => null),
-          fetch("/api/public/hero-deals", { signal: controller.signal }).catch(() => null),
-        ]);
+        const feedRes = await fetch("/api/opportunities?limit=56", { signal: controller.signal });
         if (cancelled) return;
-        const body = (feedRes && feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
-        const hero = (heroRes && heroRes.ok ? await heroRes.json() : { items: [] }) as { items?: HeroDeal[] };
+        const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
         const fetched = body.items ?? [];
-        const checked = await Promise.all(
-          fetched.slice(0, 12).map(async (it) => {
-            const thumb = it.thumbnailUrl;
-            if (!thumb) return { ...it, thumbnailUrl: null };
-            try {
-              // Siempre por el proxy: los CDN de portal rechazan el hotlink.
-              const proxied = /^https?:\/\//i.test(thumb)
-                ? `/api/image-proxy?u=${encodeURIComponent(thumb)}`
-                : thumb;
-              const r = await fetch(proxied, { method: "HEAD" });
-              if (!r.ok) return { ...it, thumbnailUrl: null };
-            } catch {
-              return { ...it, thumbnailUrl: null };
-            }
-            return it;
+        setItems(fetched);
+        setTotal(body.totalQualified ?? fetched.length);
+        setLoading(false);
+        if (!feedRes.ok) setFeedError(true);
+
+        void fetch("/api/opportunities/count", { signal: controller.signal })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((c: { total?: number } | null) => {
+            if (cancelled || !c?.total) return;
+            setTotal(c.total);
           })
-        );
-        const all = [...checked, ...fetched.slice(12)];
-        setItems(all);
-        setTotal(Math.max(body.totalQualified ?? 0, all.length));
-        setMarquee(hero.items ?? []);
-        if (!feedRes || !feedRes.ok) setFeedError(true);
+          .catch(() => {});
+
+        void fetch("/api/public/hero-deals", { signal: controller.signal })
+          .then((r) => (r.ok ? r.json() : { items: [] }))
+          .then((hero: { items?: HeroDeal[] }) => {
+            if (!cancelled) setMarquee(hero.items ?? []);
+          })
+          .catch(() => {});
       } catch {
-        if (!cancelled) setFeedError(true);
+        if (!cancelled) {
+          setFeedError(true);
+          setLoading(false);
+        }
       } finally {
         window.clearTimeout(timeout);
-        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, []);
 

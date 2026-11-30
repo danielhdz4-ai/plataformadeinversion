@@ -26,11 +26,16 @@ export function escapeHtml(s: string) {
 }
 
 export function emailAssets() {
+  // logo-email.png tras deploy; logo.png cubre clientes si el asset nuevo aún no está en CDN.
   return {
     logo: `${EMAIL_BRAND.site}/brand/logo-email.png`,
     logoFallback: `${EMAIL_BRAND.site}/brand/logo.png`,
     isotipo: `${EMAIL_BRAND.site}/brand/isotipo.png`,
   };
+}
+
+function emailLogoImg(assets: ReturnType<typeof emailAssets>) {
+  return `<img src="${assets.logo}" width="220" height="52" alt="${escapeHtml(EMAIL_BRAND.name)}" style="display:block;margin:0 auto;max-width:100%;height:auto;border:0"/>`;
 }
 
 export function emailButton(href: string, label: string, variant: "primary" | "secondary" | "ghost" = "primary") {
@@ -116,7 +121,7 @@ export function emailLayout(opts: {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
     <tr><td style="background:${EMAIL_BRAND.ink};border-radius:20px 20px 0 0;padding:28px 28px 24px;text-align:center">
       <a href="${EMAIL_BRAND.site}" style="text-decoration:none">
-        <img src="${assets.logo}" width="220" height="52" alt="${escapeHtml(EMAIL_BRAND.name)}" style="display:block;margin:0 auto;max-width:100%;height:auto;border:0"/>
+        ${emailLogoImg(assets)}
       </a>
       <p style="margin:14px 0 0;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#6b7280">${EMAIL_BRAND.headerTagline}</p>
     </td></tr>

@@ -20,6 +20,21 @@ function allowed(u: URL) {
   return ALLOW_SUFFIX.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
 }
 
+export async function HEAD(req: NextRequest) {
+  const raw = req.nextUrl.searchParams.get("u");
+  if (!raw) return new NextResponse(null, { status: 400 });
+  try {
+    const target = new URL(raw);
+    if (!allowed(target)) return new NextResponse(null, { status: 403 });
+  } catch {
+    return new NextResponse(null, { status: 400 });
+  }
+  return new NextResponse(null, {
+    status: 200,
+    headers: { "Cache-Control": "public, max-age=86400" },
+  });
+}
+
 export async function GET(req: NextRequest) {
   const raw = req.nextUrl.searchParams.get("u");
   if (!raw) return new NextResponse("Missing u", { status: 400 });

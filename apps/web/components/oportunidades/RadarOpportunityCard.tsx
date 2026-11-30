@@ -160,8 +160,9 @@ export function RadarOpportunityCard({
             src={imgSrc!}
             alt=""
             referrerPolicy="no-referrer"
-            loading="lazy"
+            loading={index != null && index < 6 ? "eager" : "lazy"}
             decoding="async"
+            fetchPriority={index != null && index < 3 ? "high" : "auto"}
             onError={() => setThumbFailed(true)}
             className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.06]"
           />
