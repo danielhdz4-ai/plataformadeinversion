@@ -14,11 +14,16 @@ export const APP_NAV: AppNavItem[] = [
   { href: "/app/calculator", label: "Calculadora", icon: "calculator" },
   { href: "/app/guardados", label: "Guardados", icon: "saved" },
   { href: "/app/alertas", label: "Alertas", icon: "bell" },
-  { href: "/app/configuracion", label: "Configuración", icon: "settings" },
 ];
+
+/** Secundarios: abajo en la barra lateral. */
+export const APP_NAV_FOOTER: AppNavItem[] = [{ href: "/app/ajustes", label: "Ajustes", icon: "settings" }];
 
 export function navItemActive(pathname: string, href: string) {
   if (href.includes("/scan")) return pathname.startsWith("/app/scan");
   if (href.includes("/inicio")) return pathname === "/app" || pathname.startsWith("/app/inicio");
+  if (href === "/app/ajustes") {
+    return pathname.startsWith("/app/ajustes") || pathname.startsWith("/app/configuracion");
+  }
   return pathname.startsWith(href);
 }

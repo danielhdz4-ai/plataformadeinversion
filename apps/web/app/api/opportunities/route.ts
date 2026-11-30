@@ -17,6 +17,13 @@ import {
   unreachableSupabasePayload,
 } from "@/lib/ops/db-api-errors";
 import { probeSupabase } from "@/lib/ops/verify-supabase";
+import {
+  applyShowcaseLimit,
+  entitlementsFor,
+  redactSourceUrl,
+  type Entitlements,
+} from "@/lib/platform/entitlements";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -66,6 +73,17 @@ function isFeedWorthy(discountPct: number | null, roiGross: number | null, price
   if ((roiGross ?? 0) >= 6) return true;
   if (price <= 250_000 && (roiGross ?? 0) >= 5) return true;
   return false;
+}
+
+async function loadEntitlements(): Promise<Entitlements> {
+  const { planId, user, isAdmin } = await getRequestPlanContext();
+  return entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
+}
+
+function packageItems(items: ReturnType<typeof rowToCard>[], ent: Entitlements) {
+  const redacted = items.map((i) => redactSourceUrl(i, ent));
+  const { items: slice, totalHidden } = applyShowcaseLimit(redacted, ent);
+  return { items: slice, hiddenByPlan: totalHidden };
 }
 
 /** Tarjeta ligera: sin `summary`. El cliente calcula el score con estos campos. */
@@ -283,6 +301,13 @@ export async function GET(req: NextRequest) {
   try {
     // Resumen de un solo inmueble (ficha abierta).
     if (withSummaryId) {
+      const ent = await loadEntitlements();
+      if (!ent.canViewMarketAnalysis) {
+        return NextResponse.json(
+          { premiumRequired: true, error: "Análisis de mercado en planes de pago." },
+          { status: 402 }
+        );
+      }
       const { data, error } = await supabase
         .from("listings")
         .select(LISTING_SELECT)
@@ -302,40 +327,55 @@ export async function GET(req: NextRequest) {
       if (esc.length > rows.length) {
         const seen = new Set(rows.map((r) => r.id as string));
         const merged = [...rows.map(rowToCard), ...esc.filter((e) => !seen.has(e.id))];
-        const slice = merged.slice(0, max);
-        await attachPins(supabase, slice);
+        const ent = await loadEntitlements();
+        const packaged = packageItems(merged.slice(0, max), ent);
+        await attachPins(supabase, packaged.items);
         return NextResponse.json({
-          items: slice,
+          items: packaged.items,
           totalQualified: merged.length,
           scanned: merged.length,
           source: "escaparate",
           cp: cp ?? null,
+          preview: ent.previewMode,
+          plan: ent.planId,
+          showcaseLimit: ent.showcaseLimit,
+          hiddenByPlan: packaged.hiddenByPlan,
         });
       }
     }
 
     if (!rows.length) {
       const fb = await loadFallback(supabase, cp, max);
-      const slice = fb.slice(0, max);
-      await attachPins(supabase, slice);
+      const ent = await loadEntitlements();
+      const packaged = packageItems(fb.slice(0, max), ent);
+      await attachPins(supabase, packaged.items);
       return NextResponse.json({
-        items: slice,
+        items: packaged.items,
         totalQualified: fb.length,
         scanned: fb.length,
         source: "fallback",
         cp: cp ?? null,
+        preview: ent.previewMode,
+        plan: ent.planId,
+        showcaseLimit: ent.showcaseLimit,
+        hiddenByPlan: packaged.hiddenByPlan,
       });
     }
 
     const items = rows.map(rowToCard);
-    const slice = items.slice(0, max);
-    await attachPins(supabase, slice);
+    const ent = await loadEntitlements();
+    const packaged = packageItems(items.slice(0, max), ent);
+    await attachPins(supabase, packaged.items);
     return NextResponse.json({
-      items: slice,
+      items: packaged.items,
       totalQualified: items.length,
       scanned: rows.length,
       source,
       cp: cp ?? null,
+      preview: ent.previewMode,
+      plan: ent.planId,
+      showcaseLimit: ent.showcaseLimit,
+      hiddenByPlan: packaged.hiddenByPlan,
     });
   } catch (e) {
     const message = dbErrorFromUnknown(e);

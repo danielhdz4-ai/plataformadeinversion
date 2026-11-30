@@ -22,8 +22,8 @@
   --color-amber: var(--t-amber);
   --color-sand: var(--t-sand);
   --color-card: var(--t-card);
-  --font-display: "Segoe UI", system-ui, -apple-system, sans-serif;
-  --radius-card: 14px;
+  --font-display: var(--font-inter), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --radius-card: 6px;
 }
 
 /* ── Sistema de diseño «boutique» (negro mate + lima pálido) ──
@@ -101,8 +101,7 @@ body {
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "ss01", "cv11";
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
 }
 
 /* ── Tipografía uniforme: sin cursivas, títulos con el mismo peso ──
@@ -123,25 +122,27 @@ h1:not(.ds *),
 h2:not(.ds *),
 h3:not(.ds *),
 h4:not(.ds *) {
-  letter-spacing: -0.025em;
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
   text-wrap: balance;
+  color: var(--t-ink);
 }
 
 h1:not(.ds *) {
-  font-size: clamp(1.5rem, 1.1rem + 1vw, 2.1rem);
-  font-weight: 800;
-  line-height: 1.12;
+  font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.6rem);
+  font-weight: 300;
+  line-height: 1.1;
 }
 
 h2:not(.ds *) {
-  font-size: 1.2rem;
-  font-weight: 750;
+  font-size: 1.3rem;
+  font-weight: 400;
   line-height: 1.2;
 }
 
 h3:not(.ds *) {
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 svg text {
@@ -186,21 +187,14 @@ svg text {
 }
 
 .brasa-card {
-  background: linear-gradient(180deg, var(--t-card-hi) 0%, var(--t-card) 62%, #0d0d0d 100%);
+  background: var(--t-card);
   border: 1px solid var(--t-line);
   border-radius: var(--radius-card);
-  transition:
-    border-color 180ms ease,
-    transform 180ms ease,
-    box-shadow 180ms ease;
+  transition: border-color 180ms ease;
 }
 
 .brasa-card:hover {
   border-color: color-mix(in srgb, var(--t-lime) 55%, var(--t-line));
-  transform: translateY(-2px);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--t-lime) 20%, transparent),
-    0 22px 48px -26px rgb(183 255 46 / 32%);
 }
 
 /* Panel de sección: la unidad visual común de toda la app */
@@ -221,9 +215,9 @@ svg text {
 
 /* Etiqueta pequeña en mayúsculas: un solo estilo en toda la app */
 .eyebrow {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--t-muted);
 }
@@ -235,7 +229,7 @@ textarea {
   background: var(--t-raised);
   border: 1px solid var(--t-line);
   color: var(--t-ink);
-  border-radius: 10px;
+  border-radius: 2px;
   outline: none;
   font-family: inherit;
   transition:
@@ -254,7 +248,7 @@ select:focus,
 textarea:focus {
   border-color: color-mix(in srgb, var(--t-lime) 70%, var(--t-line));
   background: var(--t-surface);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-lime) 16%, transparent);
+  box-shadow: none;
 }
 
 input[type="range"] {
@@ -273,62 +267,65 @@ select option {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: 10px;
-  font-weight: 700;
-  font-size: 12.5px;
+  border-radius: 2px;
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.01em;
   line-height: 1;
-  padding: 10px 16px;
+  padding: 11px 18px;
   border: 1px solid transparent;
   transition:
     background 160ms ease,
     border-color 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
+    color 160ms ease;
   cursor: pointer;
 }
 
-.btn:active {
-  transform: translateY(1px);
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .btn-primary,
 .btn-cta {
   background: var(--t-lime);
   color: var(--t-lime-ink);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--t-lime) 45%, transparent),
-    0 10px 26px -12px rgb(183 255 46 / 55%);
 }
 
-.btn-primary:hover,
-.btn-cta:hover {
-  filter: brightness(1.07);
-  box-shadow:
-    0 0 0 1px var(--t-lime),
-    0 12px 32px -10px rgb(183 255 46 / 70%);
+.btn-primary:hover:not(:disabled),
+.btn-cta:hover:not(:disabled) {
+  background: #cbf590;
 }
 
 .btn-secondary {
-  background: var(--t-raised);
-  border-color: var(--t-line);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--t-ink) 40%, transparent);
   color: var(--t-ink);
 }
 
-.btn-secondary:hover {
-  border-color: color-mix(in srgb, var(--t-lime) 55%, var(--t-line));
-  color: var(--t-lime);
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--t-ink);
+  background: color-mix(in srgb, var(--t-ink) 5%, transparent);
 }
 
 .btn-ghost {
   background: transparent;
   border-color: var(--t-line);
-  color: var(--t-muted);
+  color: var(--t-ink);
 }
 
-.btn-ghost:hover {
-  color: var(--t-ink);
-  border-color: color-mix(in srgb, var(--t-lime) 45%, var(--t-line));
+.btn-ghost:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--t-ink) 55%, var(--t-line));
+}
+
+.btn-danger {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--t-clay) 55%, transparent);
+  color: var(--t-clay);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--t-clay) 12%, transparent);
 }
 
 /* Chip / pastilla: mismo radio y tipografía que los botones */
@@ -336,13 +333,13 @@ select option {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 11px;
-  border-radius: 999px;
+  padding: 6px 12px;
+  border-radius: 2px;
   border: 1px solid var(--t-line);
   background: var(--t-raised);
   color: var(--t-muted);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
   transition:
     border-color 150ms ease,
     color 150ms ease,
@@ -440,7 +437,7 @@ select option {
   right: -120px;
   top: -180px;
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--t-lime) 18%, transparent), transparent 65%);
+  background: none;
   pointer-events: none;
 }
 
@@ -545,7 +542,7 @@ select option {
   font-weight: 800;
   padding: 4px 8px;
   border-radius: 999px;
-  box-shadow: 0 0 0 2px rgb(183 255 46 / 22%), 0 3px 10px rgb(0 0 0 / 55%);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 55%);
   cursor: pointer;
   white-space: nowrap;
   transition: transform 120ms ease;
@@ -558,14 +555,14 @@ select option {
 .roi-pin.compact {
   font-size: 10px;
   padding: 2px 6px;
-  box-shadow: 0 0 0 1.5px rgb(183 255 46 / 20%), 0 2px 6px rgb(0 0 0 / 50%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 50%);
 }
 
 .roi-pin.selected {
   background: var(--t-ink);
   color: var(--t-void);
   border-color: var(--t-lime);
-  box-shadow: 0 0 0 3px rgb(183 255 46 / 45%), 0 4px 14px rgb(0 0 0 / 60%);
+  box-shadow: 0 0 0 2px rgba(224, 252, 185, 0.7), 0 4px 14px rgb(0 0 0 / 60%);
 }
 
 .roi-pin.conf-high {
@@ -937,5 +934,123 @@ select option {
   .ds-modal-backdrop {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+
+/* ── Plataforma «boutique»: mismo lenguaje que la web pública ──
+   Se activa con html.app-boutique (también cubre modales en portal).
+   Esquinas casi rectas, líneas finas, tipografía ligera. */
+html.app-boutique,
+.app-shell {
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 6px;
+  --radius-3xl: 8px;
+}
+
+html.app-boutique .font-bold,
+.app-shell .font-bold {
+  font-weight: 600;
+}
+
+html.app-boutique .font-extrabold,
+.app-shell .font-extrabold {
+  font-weight: 600;
+}
+
+html.app-boutique h1:not(.ds *),
+.app-shell h1:not(.ds *) {
+  font-weight: 300;
+}
+
+html.app-boutique h2:not(.ds *),
+.app-shell h2:not(.ds *) {
+  font-weight: 400;
+}
+
+html.app-boutique h3:not(.ds *),
+.app-shell h3:not(.ds *) {
+  font-weight: 500;
+}
+
+html.app-boutique .shadow-2xl,
+.app-shell .shadow-2xl {
+  box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.7);
+}
+
+/* Módulo enmarcado con la leyenda sobre el borde (como en la web) */
+.frame {
+  position: relative;
+  border: 1px solid var(--t-line);
+  border-radius: 6px;
+  background: var(--t-void);
+  padding: 28px 22px 20px;
+}
+
+.frame-legend,
+h2.frame-legend:not(.ds *) {
+  position: absolute;
+  top: -11px;
+  left: 16px;
+  padding: 0 10px;
+  background: var(--t-void);
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t-ink);
+}
+
+.frame-accent {
+  border-color: var(--t-lime);
+}
+
+/* Fila de datos: etiqueta a la izquierda, cifra a la derecha, línea fina */
+.data-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--t-ink) 8%, transparent);
+  font-size: 13px;
+}
+
+.data-row:last-child {
+  border-bottom: 0;
+}
+
+.data-row dt {
+  color: var(--t-muted);
+}
+
+.data-row dd {
+  font-weight: 600;
+  color: var(--t-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cursor de «escribiendo» en el paso activo de los paneles de carga */
+.ri-caret::after {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  background: var(--t-lime);
+  animation: ri-blink 1s steps(2, start) infinite;
+}
+
+@keyframes ri-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ri-caret::after {
+    animation: none;
   }
 }

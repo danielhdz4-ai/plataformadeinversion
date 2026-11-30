@@ -6,6 +6,8 @@ import { notaryRowForListingValuation } from "@/lib/listing/notary-valuation-sco
 import { fetchOfficialMarketForPostals } from "@/lib/listing/official-market-query";
 import { fetchItpPctForCcaa } from "@/lib/listing/tax-itp";
 import type { RentComparable } from "@/lib/listing/summary-types";
+import { entitlementsFor } from "@/lib/platform/entitlements";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -21,6 +23,19 @@ export async function POST(req: NextRequest) {
   const parsed = bodySchema.safeParse(await req.json());
   if (!parsed.success) {
     return NextResponse.json({ error: "Los datos solicitados no son válidos." }, { status: 400 });
+  }
+
+  const { planId, user, isAdmin } = await getRequestPlanContext();
+  const ent = entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
+  if (!ent.canViewMarketAnalysis) {
+    return NextResponse.json(
+      {
+        premiumRequired: true,
+        error: "Los análisis de mercado (valoración, comparables, notariado) están en planes Starter y Plus.",
+        summaries: {},
+      },
+      { status: 402 }
+    );
   }
 
   const supabase = await getDbClient();

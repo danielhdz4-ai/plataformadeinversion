@@ -15,12 +15,13 @@ export function geminiModelFallbacks(): string[] {
   return [...new Set(chain.filter(Boolean))];
 }
 
-/** Servidor: bloquear IA solo si AI_PREMIUM_GATE=1 (beta abierta por defecto). */
-export function serverAllowsAiAnalysis(): boolean {
-  return process.env.AI_PREMIUM_GATE !== "1";
+/** Servidor: IA solo para planes con cuota (Starter/Plus) salvo override dev `AI_PREMIUM_GATE=0`. */
+export function serverAllowsAiAnalysisForPlan(canUseAi: boolean): boolean {
+  if (process.env.AI_PREMIUM_GATE === "0") return true;
+  return canUseAi;
 }
 
-/** Cliente: mostrar paywall si NEXT_PUBLIC_AI_PREMIUM_GATE=1 */
+/** Cliente: preferir `useEntitlements().canUseAiAnalysis`; legacy env por compatibilidad. */
 export function isAiPremiumGated(): boolean {
   return process.env.NEXT_PUBLIC_AI_PREMIUM_GATE === "1";
 }

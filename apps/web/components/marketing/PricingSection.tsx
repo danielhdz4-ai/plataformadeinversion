@@ -70,8 +70,8 @@ export function PricingSection({
                   Empieza gratis y mejora cuando lo necesites
                 </H>
                 <p className="mt-4 text-[var(--ds-mute)]">
-                  Suscripción mensual, sin permanencia. Cancela cuando quieras y conserva el acceso hasta el final del
-                  periodo pagado.
+                  El plan Gratis es una vista previa con límites claros. Suscripción mensual en planes de pago, sin
+                  permanencia. Cancela cuando quieras y conserva el acceso hasta el final del periodo pagado.
                 </p>
               </div>
             </Reveal>

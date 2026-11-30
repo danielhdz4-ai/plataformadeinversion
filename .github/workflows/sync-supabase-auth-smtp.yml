@@ -1,0 +1,47 @@
+name: Sync Supabase Auth SMTP (Resend)
+
+on:
+  repository_dispatch:
+    types: [sync-supabase-auth-smtp]
+  workflow_dispatch:
+    inputs:
+      project_ref:
+        description: "Supabase project ref"
+        required: false
+        default: bwxyskymbgyaidhubhnt
+        type: string
+      site_url:
+        description: "NEXT_PUBLIC_SITE_URL"
+        required: false
+        default: https://radarinversion.com
+        type: string
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply Resend SMTP + auth email templates
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ github.event.client_payload.supabase_access_token || secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ github.event.client_payload.project_ref || inputs.project_ref || 'bwxyskymbgyaidhubhnt' }}
+          RESEND_API_KEY: ${{ github.event.client_payload.resend_api_key || secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ github.event.client_payload.email_from || secrets.EMAIL_FROM || 'Radar Inversión <alertas@radarinversion.com>' }}
+          NEXT_PUBLIC_SITE_URL: ${{ github.event.client_payload.site_url || inputs.site_url || 'https://radarinversion.com' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "Falta SUPABASE_ACCESS_TOKEN (GitHub secret o client_payload)"
+            exit 1
+          fi
+          if [ -z "${RESEND_API_KEY:-}" ]; then
+            echo "Falta RESEND_API_KEY"
+            exit 1
+          fi
+          node scripts/ops/supabase-auth-smtp-resend.mjs --apply
+
+      - name: Summary
+        if: success()
+        run: echo "Supabase Auth SMTP (Resend) y plantillas aplicadas."

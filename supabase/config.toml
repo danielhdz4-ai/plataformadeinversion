@@ -7,3 +7,17 @@ port = 54321
 [db]
 port = 54322
 major_version = 15
+
+# Auth email local: copia RESEND_API_KEY / EMAIL_FROM en .env y usa `supabase start`
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[auth.email.smtp]
+enabled = false
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "env(SMTP_ADMIN_EMAIL)"
+sender_name = "Radar Inversión"
