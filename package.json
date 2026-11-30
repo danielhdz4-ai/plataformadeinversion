@@ -25,6 +25,8 @@
     "sync:roi": "node --env-file=.env.local scripts/jobs/sync-listing-roi.mjs",
     "roi:pipeline": "node --env-file=.env.local scripts/jobs/roi-recalc-pipeline.mjs",
     "roi:audit": "node scripts/ops/roi-platform-audit.mjs",
+    "ops:quality-audit": "node scripts/ops/platform-quality-audit.mjs",
+    "ops:trigger:data-pipeline": "node scripts/ops/trigger-data-pipeline.mjs",
     "backfill:postal": "node --env-file=.env.local scripts/jobs/backfill-postal-code.mjs",
     "scrape:tier1": "node --env-file=.env.local scripts/scrapers/pisos-sale-city.mjs",
     "scrape:spain-batch": "node --env-file=.env.local scripts/jobs/scrape-spain-batch.mjs",

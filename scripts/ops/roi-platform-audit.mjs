@@ -1,19 +1,10 @@
 /**
  * Panorama de datos de rentabilidad (`listing_investment` + oportunidades).
  */
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { loadJobEnv } from "../jobs/lib/load-env.mjs";
 const require = createRequire(import.meta.url);
-for (const path of ["/tmp/vercel-prod.env", "apps/web/.env.local", ".env.local"]) {
-  try {
-    for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
-      if (!line.includes("=") || line.trim().startsWith("#")) continue;
-      const i = line.indexOf("=");
-      const k = line.slice(0, i).trim();
-      if (!process.env[k]) process.env[k] = line.slice(i + 1).trim();
-    }
-  } catch {}
-}
+loadJobEnv();
 const { createClient } = require("../../apps/web/node_modules/@supabase/supabase-js");
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 
