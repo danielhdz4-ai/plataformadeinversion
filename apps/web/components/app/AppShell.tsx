@@ -5,13 +5,11 @@ import { AppSidebar } from "@/components/app/AppSidebar";
 import { ScanQuotaChip } from "@/components/app/ScanQuotaChip";
 import { PreviewModeBanner } from "@/components/platform/PaywallCard";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
-import { isFullscreenRequested, useAppFullscreen } from "@/lib/ui/use-app-fullscreen";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const scanMode = pathname.startsWith("/app/scan");
   const ent = useEntitlements();
 
@@ -19,8 +17,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.add("app-boutique");
     return () => document.documentElement.classList.remove("app-boutique");
   }, []);
-  const { fullscreen, toggle } = useAppFullscreen(isFullscreenRequested(searchParams?.toString() ?? null));
-
   return (
     <div className="app-shell app-boutique flex h-screen overflow-hidden bg-void text-ink">
       <AppSidebar />
@@ -52,16 +48,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-1.5">
             <ScanQuotaChip />
-            <button
-              type="button"
-              onClick={toggle}
-              title={fullscreen ? "Salir de pantalla completa (F)" : "Pantalla completa (F)"}
-              aria-pressed={fullscreen}
-              className="btn btn-ghost px-2.5 py-1.5 text-xs"
-            >
-              <span aria-hidden>{fullscreen ? "⤡" : "⤢"}</span>
-              {fullscreen ? "Contraer" : "Pantalla completa"}
-            </button>
             <AccountMenu />
           </div>
         </header>

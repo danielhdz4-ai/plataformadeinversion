@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { UserAvatar } from "@/components/app/UserAvatar";
 import { createClient } from "@/lib/supabase/client";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { useSession } from "@/lib/ui/use-session";
 
 export function AccountMenu() {
   const { loading, email, isAdmin, profile } = useSession();
+  const ent = useEntitlements();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -60,6 +62,10 @@ export function AccountMenu() {
         {isAdmin ? (
           <span className="rounded-sm border border-lime/40 px-1.5 py-px text-[9px] font-medium uppercase tracking-widest text-lime">
             Admin
+          </span>
+        ) : ent.isPaid ? (
+          <span className="rounded-sm border border-lime/40 px-1.5 py-px text-[9px] font-medium uppercase tracking-widest text-lime">
+            Plus
           </span>
         ) : null}
       </button>

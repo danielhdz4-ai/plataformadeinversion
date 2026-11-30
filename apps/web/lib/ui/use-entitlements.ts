@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 export type EntitlementsState = Entitlements & {
   email: string | null;
   isAdmin: boolean;
+  complimentaryPlus?: boolean;
   planLabel: string;
   loading: boolean;
   scansUsed?: number;
