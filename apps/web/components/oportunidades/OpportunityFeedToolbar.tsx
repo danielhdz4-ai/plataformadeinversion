@@ -43,6 +43,10 @@ type Props = {
   onApplyView?: (v: SavedView) => void;
   onExport?: () => void;
   canExport?: boolean;
+  /** Etiqueta del contador (p. ej. «ventas» en Explorar). */
+  matchedLabel?: string;
+  /** Oculta el enlace «Mapa explorar» (ya estás en Explorar). */
+  hideExplorarLink?: boolean;
 };
 
 function SelectPill({
@@ -95,6 +99,8 @@ export function OpportunityFeedToolbar({
   onApplyView,
   onExport,
   canExport = true,
+  matchedLabel = "oportunidades",
+  hideExplorarLink = false,
 }: Props) {
   const [watchSaved, setWatchSaved] = useState(false);
   const discountVal =
@@ -300,7 +306,7 @@ export function OpportunityFeedToolbar({
             {!loading && catalogTotal > matchedCount && (
               <span className="font-normal text-ink-muted"> / {catalogTotal}</span>
             )}{" "}
-            oportunidades
+            {matchedLabel}
           </span>
           {zoneCpNote && (
             <span className="rounded-full bg-raised px-2.5 py-1 text-[10px] font-medium text-ink-muted">
@@ -345,7 +351,7 @@ export function OpportunityFeedToolbar({
           <button type="button" onClick={onReset} className="text-ink-muted underline hover:text-ink">
             Limpiar filtros
           </button>
-          {activeCp && (
+          {activeCp && !hideExplorarLink && (
             <Link
               href={explorarHrefFromFilters(filters, { cp: activeCp })}
               className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:bg-deep"
