@@ -47,6 +47,18 @@ Techo: `capRentEstForSalePrice` evita ROI artificial ~7,8 %.
 
 Workflow `.github/workflows/precompute-roi.yml` — 2×/día y tras scrapes relevantes.
 
+## Código postal (impacto en ROI)
+
+Sin `postal_code` no hay referencia de alquiler por CP ni comparables espaciales fiables.
+
+| Herramienta | Uso |
+|-------------|-----|
+| `pnpm backfill:postal` | URL → vecino geom → tag centroides → Nominatim inverso |
+| `transfer_postal_from_neighbors` (SQL) | Copia CP del anuncio geolocalizado más cercano |
+| `.github/workflows/backfill-postal-code.yml` | Job diario |
+
+Tras un backfill masivo conviene `pnpm rent:refresh-cp` y `pnpm precompute:roi`.
+
 ## Notariado y rentabilidad
 
 El ROI bruto **no** usa notariado; el notariado alimenta descuento vs mercado en el score de oportunidad (`resolveValuationFromNotary` en `opportunity-score.mjs`).
