@@ -19,7 +19,6 @@ import { portalsForCpLiveImport } from "@/lib/scrape/cp-live-portals";
 import { refreshPostalCodeLive } from "@/lib/scrape/scrape-postal-code.server";
 import {
   dbErrorFromUnknown,
-  ensureSupabaseReachable,
   isLikelyUnreachable,
   publicDbError,
   unreachableSupabasePayload,
@@ -67,11 +66,6 @@ export async function POST(req: NextRequest) {
   const auth = await requireAppUser();
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
-  }
-
-  const reach = await ensureSupabaseReachable();
-  if (!reach.ok) {
-    return NextResponse.json(reach.body, { status: reach.status });
   }
 
   const parsed = bodySchema.safeParse(await req.json());
@@ -220,11 +214,6 @@ export async function GET(req: NextRequest) {
   const auth = await requireAppUser();
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
-  }
-
-  const reach = await ensureSupabaseReachable();
-  if (!reach.ok) {
-    return NextResponse.json(reach.body, { status: reach.status });
   }
 
   const p = req.nextUrl.searchParams;

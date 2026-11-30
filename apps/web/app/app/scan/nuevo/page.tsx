@@ -8,6 +8,7 @@ import { ScanWizardSteps } from "@/components/scan/ScanWizardSteps";
 import { Badge } from "@/components/ui/Badge";
 import { RangeField } from "@/components/ui/RangeField";
 import { circleAreaKm2, circlePolygon } from "@/lib/map/circle-polygon";
+import { pointInScanPolygon } from "@/lib/map/point-in-polygon";
 import { SPAIN_VIEW } from "@/lib/map/spain-bounds";
 import {
   SCAN_OPERATIONS,
@@ -123,6 +124,8 @@ function NewScanPageContent() {
   const [minRoiGross, setMinRoiGross] = useState(0);
   const [onlyWithRoi, setOnlyWithRoi] = useState(false);
   const visibleBboxRef = useRef<[number, number, number, number] | null>(null);
+  const polygonRef = useRef(polygon);
+  polygonRef.current = polygon;
   const stepRef = useRef(step);
   stepRef.current = step;
   const pickPlaceRef = useRef<(hit: GeocodeHit) => void>(() => {});
@@ -187,7 +190,7 @@ function NewScanPageContent() {
   }, [searchParams]);
 
   const loadMap = useCallback(async (bbox: [number, number, number, number]) => {
-    if (stepRef.current !== 0) return;
+    if (stepRef.current > 3) return;
     visibleBboxRef.current = bbox;
     const [minLng, minLat, maxLng, maxLat] = bbox;
     const res = await fetch(
@@ -195,12 +198,26 @@ function NewScanPageContent() {
     );
     if (!res.ok) return;
     const data = (await res.json()) as { features: MapListingPin[] };
-    const next = data.features ?? [];
+    let next = data.features ?? [];
+    const poly = polygonRef.current;
+    if (poly && stepRef.current >= 1) {
+      next = next.filter((p) => pointInScanPolygon(p.lng, p.lat, poly));
+    }
     setPins((prev) => {
       if (prev.length === next.length && prev.every((p, i) => p.id === next[i]?.id)) return prev;
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    if (!polygon || step < 1) return;
+    setPins((prev) => {
+      const filtered = prev.filter((p) => pointInScanPolygon(p.lng, p.lat, polygon));
+      return filtered.length === prev.length ? prev : filtered;
+    });
+    const bbox = visibleBboxRef.current;
+    if (bbox) void loadMap(bbox);
+  }, [polygon, step, loadMap]);
 
   const polygonFitKey = useMemo(
     () => (center ? `${center.lng.toFixed(5)},${center.lat.toFixed(5)}` : null),
@@ -807,8 +824,8 @@ function NewScanPageContent() {
           zoneVisual="radius"
           centerMarker={center}
           initialView={SPAIN_VIEW}
-          autoFitPolygon={Boolean(polygon && step === 0)}
-          polygonFitKey={step === 0 ? polygonFitKey : null}
+          autoFitPolygon={Boolean(polygon && step <= 3)}
+          polygonFitKey={step <= 3 ? polygonFitKey : null}
           pins={pins}
           selectedId={selectedPinId}
           onSelectPin={(id) => {
