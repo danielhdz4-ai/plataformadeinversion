@@ -16,7 +16,6 @@ import { fileURLToPath } from "node:url";
 import { parseEmailFrom, supabaseAuthMailerTemplates } from "./lib/supabase-auth-email-templates.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const PROJECT_REF = (process.env.SUPABASE_PROJECT_REF ?? "bwxyskymbgyaidhubhnt").trim();
 
 function loadEnv(path) {
   const out = {};
@@ -36,7 +35,16 @@ function loadEnv(path) {
   return out;
 }
 
-const env = { ...loadEnv(join(root, ".env.local")), ...loadEnv(join(root, "apps/web/.env.local")) };
+const env = {
+  ...loadEnv(join(root, ".env.local")),
+  ...loadEnv(join(root, "apps/web/.env.local")),
+  ...Object.fromEntries(
+    ["SUPABASE_ACCESS_TOKEN", "RESEND_API_KEY", "EMAIL_FROM", "NEXT_PUBLIC_SITE_URL", "SUPABASE_PROJECT_REF"]
+      .map((k) => [k, process.env[k]])
+      .filter(([, v]) => v != null && String(v).trim() !== ""),
+  ),
+};
+const PROJECT_REF = (env.SUPABASE_PROJECT_REF ?? "bwxyskymbgyaidhubhnt").trim();
 const apply = process.argv.includes("--apply");
 const dryRun = process.argv.includes("--dry-run") || !apply;
 
