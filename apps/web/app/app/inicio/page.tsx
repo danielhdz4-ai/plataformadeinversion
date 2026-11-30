@@ -9,6 +9,7 @@ import { FreemiumOnboarding } from "@/components/app/FreemiumOnboarding";
 import { PaywallCard } from "@/components/platform/PaywallCard";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { AppEmptyState, AppPage, AppPageBody, AppPillButton } from "@/components/ui/AppPage";
+import { withShowcaseTeasers } from "@/lib/platform/showcase-teaser";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { decodeListingTitle } from "@/lib/decode-html";
 import type { ListingSummary } from "@/lib/listing/summary-types";
@@ -119,9 +120,17 @@ function cardProps(item: FeedItem, index: number) {
   };
 }
 
-const CarouselCard = ({ item, index }: { item: FeedItem; index: number }) => (
+const CarouselCard = ({
+  item,
+  index,
+  teaserLocked,
+}: {
+  item: FeedItem;
+  index: number;
+  teaserLocked?: boolean;
+}) => (
   <div className="w-[272px]">
-    <RadarOpportunityCard {...cardProps(item, index)} />
+    <RadarOpportunityCard {...cardProps(item, index)} teaserLocked={teaserLocked} />
   </div>
 );
 
@@ -355,20 +364,20 @@ export default function InicioPage() {
                 hint="Precios de entrada bajos, con descuento frente a valoración cuando existe."
                 href="/app/oportunidades?sort=price_asc"
               >
-                {cheapest.map((it, i) => (
-                  <CarouselCard key={it.id} item={it} index={i} />
+                {withShowcaseTeasers(cheapest, ent.previewMode && !ent.loading).map((it, i) => (
+                  <CarouselCard key={it.id} item={it} index={i} teaserLocked={it.teaserLocked} />
                 ))}
               </Carousel>
 
               <Carousel title="Top 5 por score" hint="Los que mejor puntúan en descuento, rentabilidad y frescura." href="/app/oportunidades">
-                {scoreTop(5).map((it, i) => (
-                  <CarouselCard key={it.id} item={it} index={i} />
+                {withShowcaseTeasers(scoreTop(5), ent.previewMode && !ent.loading).map((it, i) => (
+                  <CarouselCard key={it.id} item={it} index={i} teaserLocked={it.teaserLocked} />
                 ))}
               </Carousel>
 
               <Carousel title="Top 3 del radar" hint="Lo que un inversor debería mirar hoy." href="/app/oportunidades">
-                {scoreTop(3).map((it, i) => (
-                  <CarouselCard key={it.id} item={it} index={i} />
+                {withShowcaseTeasers(scoreTop(3), ent.previewMode && !ent.loading).map((it, i) => (
+                  <CarouselCard key={it.id} item={it} index={i} teaserLocked={it.teaserLocked} />
                 ))}
               </Carousel>
 
@@ -387,9 +396,9 @@ export default function InicioPage() {
                   </AppPillButton>
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                  {catalogGrid.map((it, i) => (
+                  {withShowcaseTeasers(catalogGrid, ent.previewMode && !ent.loading).map((it, i) => (
                     <div key={it.id} className="min-w-0">
-                      <RadarOpportunityCard {...cardProps(it, i)} />
+                      <RadarOpportunityCard {...cardProps(it, i)} teaserLocked={it.teaserLocked} />
                     </div>
                   ))}
                 </div>

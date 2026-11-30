@@ -18,6 +18,10 @@ export type Entitlements = {
   canUseAiAnalysis: boolean;
   canExportListings: boolean;
   canRunFullScan: boolean;
+  /** Dibujar polígono libre en el radar (premium). */
+  canDrawScanZone: boolean;
+  /** Centrar radar en tu ubicación GPS (premium). */
+  canUseScanNearMe: boolean;
 };
 
 export function entitlementsFor(planId: PlanId, opts?: { loggedIn?: boolean }): Entitlements {
@@ -38,6 +42,8 @@ export function entitlementsFor(planId: PlanId, opts?: { loggedIn?: boolean }): 
     canUseAiAnalysis: (plan.limits.aiAnalysesPerMonth ?? 0) > 0,
     canExportListings: isPaid,
     canRunFullScan: loggedIn && (isPaid || (plan.limits.scansPerMonth ?? 0) > 0),
+    canDrawScanZone: isPaid,
+    canUseScanNearMe: isPaid,
   };
 }
 

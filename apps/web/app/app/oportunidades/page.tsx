@@ -23,6 +23,7 @@ import { PaywallCard } from "@/components/platform/PaywallCard";
 import { prefsFromUser } from "@/lib/profile";
 import { useSession } from "@/lib/ui/use-session";
 import { markOnboardingStep } from "@/lib/platform/mark-onboarding-step";
+import { withShowcaseTeasers } from "@/lib/platform/showcase-teaser";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { InlineProgress } from "@/components/ui/AnalysisProgress";
 import { useListingSummaries } from "@/lib/listing/use-listing-summaries";
@@ -516,6 +517,11 @@ function OportunidadesPageContent() {
   const filtersHidingResults = filtered.length === 0 && filteredRelaxed.length > 0;
   const displayItems = filtersHidingResults ? filteredRelaxed : filtered;
 
+  const displayWithTeasers = useMemo(
+    () => withShowcaseTeasers(displayItems, ent.previewMode && !ent.loading),
+    [displayItems, ent.previewMode, ent.loading]
+  );
+
   /** Solo el detalle del piso abierto: el feed ya trae todo lo de la tarjeta. */
   const summaryIds = useMemo(() => (selected ? [selected] : []), [selected]);
 
@@ -623,7 +629,7 @@ function OportunidadesPageContent() {
 
   const roiPins = useMemo(
     () =>
-      displayItems
+      displayWithTeasers
         .filter((l) => l.lng != null && l.lat != null)
         .map((l) => ({
           id: l.id,
@@ -634,10 +640,10 @@ function OportunidadesPageContent() {
           rentEst: l.rentEst,
           rentConfidence: l.rentConfidence,
         })),
-    [displayItems]
+    [displayWithTeasers]
   );
 
-  const cardProps = (row: OppRow) => ({
+  const cardProps = (row: OppRow & { teaserLocked?: boolean }) => ({
     listingId: row.id,
     title: decodeListingTitle(row.title ?? "Inmueble"),
     city: row.city,
@@ -660,6 +666,7 @@ function OportunidadesPageContent() {
     returnTo,
     compareSelected: compareIds.includes(row.id),
     onCompareToggle: () => toggleCompare(row.id),
+    teaserLocked: row.teaserLocked,
   });
 
   const compareListings: CompareListing[] = useMemo(
@@ -847,7 +854,7 @@ function OportunidadesPageContent() {
                   : "mx-auto flex max-w-4xl flex-col gap-3"
               }
             >
-              {displayItems.map((row) =>
+              {displayWithTeasers.map((row) =>
                 viewMode === "grid" ? (
                   <RadarOpportunityCard key={row.id} {...cardProps(row)} />
                 ) : (

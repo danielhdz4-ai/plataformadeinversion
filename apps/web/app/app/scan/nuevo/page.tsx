@@ -4,6 +4,7 @@ import { AffordabilityCard } from "@/components/investment/AffordabilityCard";
 import { RoiScanMap } from "@/components/map/RoiScanMapLazy";
 import { ScanRunProgress } from "@/components/scan/ScanRunProgress";
 import { MapListingDetailModal } from "@/components/map/MapListingDetailModal";
+import { ScanHistoryPanel } from "@/components/scan/ScanHistoryPanel";
 import { ScanWizardSteps } from "@/components/scan/ScanWizardSteps";
 import { Badge } from "@/components/ui/Badge";
 import { RangeField } from "@/components/ui/RangeField";
@@ -33,6 +34,7 @@ import { SpainLocationSearch } from "@/components/location/SpainLocationSearch";
 import { filtersFromUrlSearchParams } from "@/lib/filters/url-sync";
 import { PaywallCard } from "@/components/platform/PaywallCard";
 import { markOnboardingStep } from "@/lib/platform/mark-onboarding-step";
+import { usePaywallModal } from "@/components/platform/PaywallModalProvider";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -60,6 +62,8 @@ function cpFromGeocodeLabel(label: string | null | undefined): string | null {
 }
 
 type FilterMode = "entry_budget" | "price_range";
+type PanelTab = "search" | "history";
+type ZoneMode = "search" | "draw" | "near";
 
 export default function NewScanPage() {
   return (
@@ -77,10 +81,13 @@ export default function NewScanPage() {
 
 function NewScanPageContent() {
   const ent = useEntitlements();
+  const { openPaywall } = usePaywallModal();
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const urlFiltersReady = useRef(false);
+  const [panelTab, setPanelTab] = useState<PanelTab>("search");
+  const [zoneMode, setZoneMode] = useState<ZoneMode>("search");
   const [step, setStep] = useState(0);
   const [pins, setPins] = useState<MapListingPin[]>([]);
   const [polygon, setPolygon] = useState<ScanPolygon | null>(null);
@@ -130,7 +137,7 @@ function NewScanPageContent() {
   stepRef.current = step;
   const pickPlaceRef = useRef<(hit: GeocodeHit) => void>(() => {});
 
-  const zoneReady = Boolean(center && polygon);
+  const zoneReady = Boolean(polygon && (zoneMode === "draw" ? true : center));
   const areaKm2 = useMemo(() => circleAreaKm2(radiusKm), [radiusKm]);
   const maxPriceFromBudget = useMemo(
     () =>
@@ -153,9 +160,10 @@ function NewScanPageContent() {
   const usesRoi = scanOperationUsesRoi(operation);
 
   useEffect(() => {
+    if (zoneMode === "draw") return;
     if (!center) return;
     setPolygon(circlePolygon(center.lng, center.lat, radiusKm));
-  }, [center, radiusKm]);
+  }, [center, radiusKm, zoneMode]);
 
   useEffect(() => {
     if (urlFiltersReady.current) return;
@@ -317,6 +325,8 @@ function NewScanPageContent() {
             finance,
             radiusKm,
             center,
+            placeLabel: placeLabel ?? undefined,
+            zoneMode,
           },
         }),
       });
@@ -337,17 +347,42 @@ function NewScanPageContent() {
     <div className="flex h-full min-h-0 flex-1 overflow-hidden">
       <aside className="flex min-h-0 w-full max-w-[440px] shrink-0 flex-col border-r border-line bg-surface lg:w-[440px]">
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          <h1 className="text-2xl font-bold tracking-tight text-ink">
-            Encuentra inmuebles que generan dinero
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Radar</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Escanea cualquier barrio. ROI, financiación y ranking buy-to-let en España.
+            Encuentra propiedades por debajo de su valor y con rentabilidad real en cualquier zona de España.
           </p>
-          <div className="mt-4">
-            <ScanWizardSteps step={step} />
+          <div className="mt-4 flex rounded-xl border border-line bg-deep p-0.5 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setPanelTab("search")}
+              className={`flex-1 rounded-lg py-2 transition ${
+                panelTab === "search" ? "bg-raised text-white" : "text-ink-muted"
+              }`}
+            >
+              Búsqueda
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanelTab("history")}
+              className={`flex-1 rounded-lg py-2 transition ${
+                panelTab === "history" ? "bg-raised text-white" : "text-ink-muted"
+              }`}
+            >
+              Historial
+            </button>
           </div>
+          {panelTab === "search" && (
+            <div className="mt-4">
+              <ScanWizardSteps step={step} />
+            </div>
+          )}
+          {panelTab === "history" && (
+            <div className="mt-6">
+              <ScanHistoryPanel />
+            </div>
+          )}
 
-          {step === 0 && (
+          {panelTab === "search" && step === 0 && (
             <div className="mt-6 space-y-4">
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-lg border border-line bg-deep px-3 py-2 text-sm">
@@ -357,11 +392,75 @@ function NewScanPageContent() {
                   Fuentes: kelify · pisos.com · Hipoges · Solvia · Fotocasa · habitaclia
                 </div>
               </div>
-              <p className="text-sm text-ink-muted">
-                Busca un CP o barrio, <strong className="font-medium text-ink">haz un clic en el mapa</strong>{" "}
-                o elige un piso. El área azul es un círculo — no hace falta dibujar vértices.
-              </p>
-              <SpainLocationSearch value={query} onChange={setQuery} onPick={pickPlace} />
+              <p className="text-sm text-ink-muted">¿Dónde buscas?</p>
+              <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-line bg-deep p-1">
+                {(
+                  [
+                    ["search", "Buscar zona"],
+                    ["draw", "Dibujar"],
+                    ["near", "Cerca de mí"],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => {
+                      if (mode === "draw" && !ent.canDrawScanZone) {
+                        openPaywall("scan_draw_zone");
+                        return;
+                      }
+                      if (mode === "near" && !ent.canUseScanNearMe) {
+                        openPaywall("scan_near_me");
+                        return;
+                      }
+                      setZoneMode(mode);
+                    }}
+                    className={`rounded-lg px-2 py-2 text-[11px] font-semibold ${
+                      zoneMode === mode ? "bg-raised text-white" : "text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    {label}
+                    {mode !== "search" && !ent.isPaid && (
+                      <span className="ml-1 text-[9px] text-lime">Plus</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              {zoneMode === "search" && (
+                <>
+                  <p className="text-xs text-ink-muted">
+                    CP o barrio, <strong className="text-ink">clic en el mapa</strong> o pin del inventario.
+                  </p>
+                  <SpainLocationSearch value={query} onChange={setQuery} onPick={pickPlace} />
+                </>
+              )}
+              {zoneMode === "draw" && (
+                <p className="rounded-lg border border-lime/30 bg-lime/10 px-3 py-2 text-xs text-lime">
+                  Marca vértices en el mapa y cierra el polígono para delimitar tu radar.
+                </p>
+              )}
+              {zoneMode === "near" && (
+                <button
+                  type="button"
+                  className="w-full rounded-lg border border-line bg-surface py-2.5 text-sm font-medium"
+                  onClick={() => {
+                    if (!navigator.geolocation) {
+                      alert("Tu navegador no soporta geolocalización.");
+                      return;
+                    }
+                    navigator.geolocation.getCurrentPosition(
+                      (pos) => {
+                        applyScanCenter(pos.coords.longitude, pos.coords.latitude);
+                        setPlaceLabel("Cerca de mí");
+                        setFlyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 14 });
+                      },
+                      () => alert("No se pudo obtener tu ubicación.")
+                    );
+                  }}
+                >
+                  Usar mi ubicación actual
+                </button>
+              )}
               {placeLabel && (
                 <p className="rounded-lg border border-line bg-deep px-3 py-2 text-sm text-ink">
                   {placeLabel} · ~{areaKm2.toFixed(1)} km² (radio {radiusKm} km)
@@ -418,7 +517,7 @@ function NewScanPageContent() {
             </div>
           )}
 
-          {step === 1 && (
+          {panelTab === "search" && step === 1 && (
             <div className="mt-6 space-y-3">
               <p className="text-sm font-medium text-ink">Operación — elige estrategia</p>
               <div className="flex flex-wrap gap-2">
@@ -458,7 +557,7 @@ function NewScanPageContent() {
             </div>
           )}
 
-          {step === 2 && (
+          {panelTab === "search" && step === 2 && (
             <div className="mt-6 space-y-5">
               <p className="text-sm text-ink-muted">
                 {usesRoi
@@ -814,14 +913,21 @@ function NewScanPageContent() {
 
       <div className="relative min-h-0 flex-1">
         <RoiScanMap
-          pickCenterMode={step === 0}
+          drawMode={panelTab === "search" && zoneMode === "draw" && step === 0}
+          pickCenterMode={panelTab === "search" && zoneMode === "search" && step === 0}
+          onPolygonChange={(poly) => {
+            if (poly) {
+              setPolygon(poly);
+              setZoneMode("draw");
+            }
+          }}
           onMapCenterPick={(lng, lat) => {
             setSelectedPinId(null);
             applyScanCenter(lng, lat);
             setFlyTo({ center: [lng, lat], zoom: 14 });
           }}
           polygon={polygon}
-          zoneVisual="radius"
+          zoneVisual={zoneMode === "draw" ? "drawn" : "radius"}
           centerMarker={center}
           initialView={SPAIN_VIEW}
           autoFitPolygon={Boolean(polygon && step <= 3)}

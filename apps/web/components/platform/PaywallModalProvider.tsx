@@ -8,7 +8,12 @@ import { useEntitlements } from "@/lib/ui/use-entitlements";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
-export type PaywallFeature = "portal_link" | "listing_analyze";
+export type PaywallFeature =
+  | "portal_link"
+  | "listing_analyze"
+  | "showcase_teaser"
+  | "scan_draw_zone"
+  | "scan_near_me";
 
 const FEATURE_COPY: Record<
   PaywallFeature,
@@ -21,8 +26,28 @@ const FEATURE_COPY: Record<
     bullets: [
       "Enlace directo al anuncio en el portal",
       "Ficha completa con mercado y comparables",
-      "Escaparate nacional sin límite de 10",
+      "Escaparate nacional completo",
     ],
+  },
+  showcase_teaser: {
+    title: "Desbloquea esta oportunidad",
+    description:
+      "En Gratis ves el mercado con algunas fichas bloqueadas. Con Starter o Plus accedes al contacto, análisis completo y enlaces a portales.",
+    bullets: [
+      "Todas las oportunidades visibles",
+      "Score, valoración y rentabilidad sin blur",
+      "Radar con dibujo de zona y GPS",
+    ],
+  },
+  scan_draw_zone: {
+    title: "Dibujar zona en el radar",
+    description: "Delimita polígonos libres sobre el mapa para barrer barrios irregulares o manzanas concretas.",
+    bullets: ["Polígono personalizado", "Historial de búsquedas", "Ranking ROI en la zona"],
+  },
+  scan_near_me: {
+    title: "Radar cerca de mí",
+    description: "Centra el área de búsqueda en tu ubicación actual para oportunidades a pocos minutos de distancia.",
+    bullets: ["Geolocalización en un clic", "Ajuste de radio en mapa", "Mismos portales y datos notariales"],
   },
   listing_analyze: {
     title: "Analizar oportunidad",

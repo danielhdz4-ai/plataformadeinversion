@@ -33,6 +33,48 @@ const bodySchema = z.object({
     .default("buy_to_rent"),
 });
 
+export async function GET() {
+  const auth = await requireAppUser();
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
+  }
+  const supabase = await getDbClient();
+  const { data, error } = await supabase
+    .from("scans")
+    .select("id, status, operation, filters, polygon, created_at")
+    .eq("user_id", auth.user.id)
+    .order("created_at", { ascending: false })
+    .limit(40);
+  if (error) {
+    return NextResponse.json(
+      { error: publicDbError("api/scans GET", error.message), code: "DB" },
+      { status: 500 }
+    );
+  }
+  const ids = (data ?? []).map((s) => s.id as string);
+  const counts = new Map<string, number>();
+  if (ids.length) {
+    const { data: res } = await supabase.from("scan_results").select("scan_id").in("scan_id", ids);
+    for (const row of res ?? []) {
+      const id = row.scan_id as string;
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+  const items = (data ?? []).map((s) => {
+    const filters = (s.filters ?? {}) as Record<string, unknown>;
+    return {
+      id: s.id as string,
+      status: s.status as string,
+      operation: s.operation as string,
+      createdAt: s.created_at as string,
+      resultsCount: counts.get(s.id as string) ?? 0,
+      radiusKm: typeof filters.radiusKm === "number" ? filters.radiusKm : null,
+      placeLabel: typeof filters.placeLabel === "string" ? filters.placeLabel : null,
+    };
+  });
+  return NextResponse.json({ items });
+}
+
 export async function POST(req: NextRequest) {
   const auth = await requireAppUser();
   if (!auth.ok) {
