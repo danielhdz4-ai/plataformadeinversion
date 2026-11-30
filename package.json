@@ -34,6 +34,7 @@
     "capture:shots": "node scripts/capture-product-shots.ts",
     "git:push": "node scripts/ops/git-push-main.mjs",
     "ops:grant-plan": "node --env-file=apps/web/.env.local scripts/ops/grant-plan.mjs",
+    "ops:smoke:owner-lead": "node scripts/ops/smoke-owner-lead.mjs",
     "ops:resend:test": "node scripts/ops/test-resend.mjs",
     "ops:supabase:auth-smtp": "node scripts/ops/supabase-auth-smtp-resend.mjs --apply",
     "ops:supabase:auth-smtp:dry": "node scripts/ops/supabase-auth-smtp-resend.mjs --dry-run",

@@ -1,7 +1,7 @@
 # Roadmap vivo — Radar Inversión
 
 > Documento operativo. Se actualiza con cada bloque de trabajo.
-> Última revisión: 2026-11-29.
+> Última revisión: 2026-11-30.
 
 ## Estado actual (resumen)
 
@@ -81,7 +81,7 @@
 
 ## Prioridad crítica (orden sugerido, nov 2026)
 
-1. **Producción captación:** merge [PR #7](https://github.com/danielhdz4-ai/plataformadeinversion/pull/7) + `pnpm ops:resend:vercel` + smoke lead en `radarinversion.com/vender`.
+1. **Producción captación:** leads en prod + `pnpm ops:smoke:owner-lead` → info@; CRM admin (rama 09) si falta merge #7.
 2. **Monetización:** merge [PR #6](https://github.com/danielhdz4-ai/plataformadeinversion/pull/6) tras migraciones `subscriptions` / `admin_access` en Supabase; luego Stripe.
 3. **Credibilidad datos:** notariado (portal caído), censo INE masivo, `rent_reference_for_cp` en prod.
 4. **Operación leads:** CRM admin con estados/notas (rama 09); guías largas y PDF ficha ciega = siguiente contenido.

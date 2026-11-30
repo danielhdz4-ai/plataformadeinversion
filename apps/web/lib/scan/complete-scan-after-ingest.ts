@@ -48,7 +48,21 @@ export async function completeScanAfterIngest(
     }
   }
 
-  await runScanForPolygon(scanId, polygon, filters, operation);
+  try {
+    await runScanForPolygon(scanId, polygon, filters, operation);
+  } catch (e) {
+    console.error("scan ranking failed", scanId, e);
+    await admin
+      .from("scans")
+      .update({
+        status: "completed",
+        progress_pct: 100,
+        error_message:
+          "No pudimos clasificar resultados con el inventario actual. Amplía el radio, relaja filtros o repite en unos minutos.",
+      })
+      .eq("id", scanId);
+    return;
+  }
 
   if (
     ingest.inPolygonAfter != null &&
