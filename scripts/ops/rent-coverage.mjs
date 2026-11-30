@@ -4,15 +4,14 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-for (const path of ["apps/web/.env.local", ".env.local", "/tmp/vercel-prod.env"]) {
+for (const path of ["/tmp/vercel-prod.env", "apps/web/.env.local", ".env.local"]) {
   try {
     for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
       if (!line.includes("=") || line.trim().startsWith("#")) continue;
       const i = line.indexOf("=");
-      if (!process.env[line.slice(0, i).trim()])
-        process.env[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+      const k = line.slice(0, i).trim();
+      if (!process.env[k]) process.env[k] = line.slice(i + 1).trim();
     }
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY) break;
   } catch {}
 }
 const { createClient } = require("../../apps/web/node_modules/@supabase/supabase-js");
