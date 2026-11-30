@@ -62,7 +62,12 @@ export function SignupForm() {
 
     if (hasSession) {
       try {
-        await fetch("/api/me/welcome", { method: "POST" });
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        await fetch("/api/me/welcome", {
+          method: "POST",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
       } catch {
         /* welcome es best-effort; idempotente en servidor */
       }

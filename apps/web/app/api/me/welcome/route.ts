@@ -5,12 +5,14 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 
 /** Dispara el correo de bienvenida (idempotente). */
-export async function POST() {
+export async function POST(request: Request) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
+  const { data: authData, error: authErr } = bearer
+    ? await supabase.auth.getUser(bearer)
+    : await supabase.auth.getUser();
+  const user = authData.user;
+  if (authErr || !user) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 

@@ -73,11 +73,11 @@ const templates = supabaseAuthMailerTemplates(siteUrl);
 const payload = {
   external_email_enabled: true,
   mailer_secure_email_change_enabled: true,
-  mailer_autoconfirm: false,
+  mailer_autoconfirm: true,
   smtp_admin_email: adminEmail,
   smtp_sender_name: senderName,
   smtp_host: "smtp.resend.com",
-  smtp_port: "465",
+  smtp_port: "587",
   smtp_user: "resend",
   smtp_pass: resendKey,
   site_url: siteUrl,

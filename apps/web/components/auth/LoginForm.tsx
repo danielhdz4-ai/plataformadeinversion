@@ -33,6 +33,15 @@ export function LoginForm() {
       setError(authErrorMessage(err.message));
       return;
     }
+    try {
+      const { data: sessionData } = await createClient().auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (token) {
+        await fetch("/api/me/welcome", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      }
+    } catch {
+      /* */
+    }
     router.replace(next);
     router.refresh();
   }

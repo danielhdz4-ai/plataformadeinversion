@@ -25,7 +25,7 @@ Sincronizar a Vercel: `pnpm ops:resend:vercel` (sesión `danielhdz4-ai`). Prueba
 | Digest oportunidades | `alertDigestEmail` | Cron `email-alerts-digest` | — |
 | Bajada de precio | `priceDropEmail` | Alertas | — |
 
-Layout y marca: `brand-layout.ts`. Ciclo de vida: `lifecycle-templates.ts`.
+Layout y marca: `brand-layout.ts` (cabecera oscura + logo ` /brand/logo-email.png`). Ciclo de vida: `lifecycle-templates.ts`. Supabase Auth comparte el mismo layout vía `scripts/ops/lib/email-brand-layout.mjs`.
 
 ## Idempotencia bienvenida
 
