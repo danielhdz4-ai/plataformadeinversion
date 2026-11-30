@@ -70,7 +70,8 @@ export function RadarOpportunityCard({
   const { openPaywall } = usePaywallModal();
   const fichaHref = listingDetailHref(listingId, returnTo);
   const portalAllowed = ent.canViewSourcePortal && Boolean(sourceUrl);
-  const analyzeAllowed = ent.canViewFullListing && !ent.loading;
+  const entitlementsPending = ent.loading;
+  const analyzeAllowed = ent.canViewFullListing;
   const cleanTitle = decodeListingTitle(title);
   const effectiveSqm = resolveListingSqm(sqm, title);
   const rentEst = summary?.roi.rentEstMonthly ?? null;
@@ -332,6 +333,10 @@ export function RadarOpportunityCard({
             >
               Suscríbete para verla ya
             </Link>
+          ) : entitlementsPending ? (
+            <span className="btn-cta rounded-xl py-2.5 text-center text-xs font-black uppercase tracking-wide text-lime-ink/60">
+              …
+            </span>
           ) : portalAllowed ? (
             <a
               href={sourceUrl!}
@@ -359,7 +364,11 @@ export function RadarOpportunityCard({
             </button>
           )}
           {!teaserLocked &&
-            (analyzeAllowed ? (
+            (entitlementsPending ? (
+              <span className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink-muted">
+                Analizar…
+              </span>
+            ) : analyzeAllowed ? (
               <Link
                 href={fichaHref}
                 onClick={(e) => e.stopPropagation()}

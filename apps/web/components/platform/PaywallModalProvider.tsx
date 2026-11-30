@@ -6,7 +6,16 @@ import type { PlanId } from "@/lib/plans";
 import { PLANS } from "@/lib/plans";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import Link from "next/link";
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 export type PaywallFeature =
   | "portal_link"
@@ -69,8 +78,20 @@ const PaywallModalContext = createContext<PaywallModalContextValue | null>(null)
 
 export function PaywallModalProvider({ children }: { children: ReactNode }) {
   const ent = useEntitlements();
+  const entRef = useRef(ent);
+  useEffect(() => {
+    entRef.current = ent;
+    if (ent.isPaid && !ent.loading) {
+      setFeature(null);
+    }
+  }, [ent]);
   const [feature, setFeature] = useState<PaywallFeature | null>(null);
-  const openPaywall = useCallback((f: PaywallFeature) => setFeature(f), []);
+  const openPaywall = useCallback((f: PaywallFeature) => {
+    const e = entRef.current;
+    if (e.loading) return;
+    if (e.isPaid) return;
+    setFeature(f);
+  }, []);
   const close = useCallback(() => setFeature(null), []);
   const copy = feature ? FEATURE_COPY[feature] : null;
   const defaultPlan: PlanId = "starter";
@@ -118,9 +139,15 @@ export function PaywallModalProvider({ children }: { children: ReactNode }) {
                 </p>
               </div>
             ) : ent.isPaid ? (
-              <p className="text-center text-sm text-ink-muted">
-                Tu plan ya incluye esta función. Si no ves el enlace, recarga la página.
-              </p>
+              <div className="space-y-3">
+                <p className="text-center text-sm text-ink">
+                  Tu plan <span className="font-semibold text-lime">{ent.planName}</span> ya incluye esta
+                  función. El aviso fue un error de sincronización al cargar la página.
+                </p>
+                <button type="button" onClick={close} className="btn btn-primary w-full">
+                  Entendido
+                </button>
+              </div>
             ) : (
               <div className="space-y-3">
                 <StripeCheckoutButton planId={defaultPlan} label={`Pagar con Stripe — ${PLANS.starter.name}`} />

@@ -65,7 +65,7 @@ export function AccountMenu() {
           </span>
         ) : ent.isPaid ? (
           <span className="rounded-sm border border-lime/40 px-1.5 py-px text-[9px] font-medium uppercase tracking-widest text-lime">
-            Plus
+            {ent.loading ? "…" : ent.planLabel || ent.planName}
           </span>
         ) : null}
       </button>

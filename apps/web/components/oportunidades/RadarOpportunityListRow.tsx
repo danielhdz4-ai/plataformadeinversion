@@ -36,7 +36,8 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
   const ent = useEntitlements();
   const { openPaywall } = usePaywallModal();
   const portalAllowed = ent.canViewSourcePortal && Boolean(sourceUrl);
-  const analyzeAllowed = ent.canViewFullListing && !ent.loading;
+  const entitlementsPending = ent.loading;
+  const analyzeAllowed = ent.canViewFullListing;
   const fichaHref = listingDetailHref(listingId, returnTo);
   const cleanTitle = decodeListingTitle(title);
   const effectiveSqm = resolveListingSqm(sqm, title);
@@ -131,7 +132,11 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
       </div>
 
       <div className="hidden shrink-0 flex-col justify-center gap-2 sm:flex">
-        {portalAllowed ? (
+        {entitlementsPending ? (
+          <span className="btn-cta rounded-lg px-4 py-2 text-center text-xs font-black uppercase tracking-wide text-lime-ink/60">
+            …
+          </span>
+        ) : portalAllowed ? (
           <a
             href={sourceUrl!}
             target="_blank"
@@ -153,7 +158,11 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
             Contactar
           </button>
         )}
-        {analyzeAllowed ? (
+        {entitlementsPending ? (
+          <span className="rounded-lg border border-line px-4 py-2 text-center text-xs font-semibold text-ink-muted">
+            Analizar…
+          </span>
+        ) : analyzeAllowed ? (
           <Link
             href={fichaHref}
             onClick={(e) => e.stopPropagation()}
