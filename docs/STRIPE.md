@@ -1,5 +1,7 @@
 # Stripe — Radar Inversión
 
+Flujo operativo completo (agente / CLI): **`docs/MEMORIA-PROYECTO-OPS.md`** §4.1.
+
 ## Variables
 
 | Variable | Uso |

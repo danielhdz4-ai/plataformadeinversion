@@ -70,7 +70,8 @@ for (const key of KEYS) {
       "--value",
       val,
     ];
-    if (!isPublic) args.push("--sensitive");
+    // Plain en Vercel (misma regla que JWT Supabase); sensitive puede romper runtime.
+    if (!isPublic) args.push("--type", "plain");
     const r = spawnSync("npx", args, { cwd: web, encoding: "utf8", shell: false });
     const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
     if (r.status === 0 || /already exists|Overrode|Saving|Updated/i.test(out)) {

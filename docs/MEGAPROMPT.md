@@ -10,6 +10,7 @@
 
 Cuando el usuario pida avanzar una fase, el agente debe:
 
+0. **Operación (env, deploy, Stripe, Vercel, GitHub):** leer primero **`docs/MEMORIA-PROYECTO-OPS.md`** — todo por CLI; el usuario solo aprueba OAuth Vercel en el móvil si hace falta.
 1. Leer este archivo completo (o la sección indicada).
 2. Tratar **`plataformadeinversion` como producto 100 % independiente**: repo, Supabase, dominio, scrapers y datos propios. **No integrar, sincronizar, importar código ni compartir base de datos** con otros repositorios salvo orden explícita futura.
 3. Priorizar **MVP funcional** sobre paridad pixel-perfect con ROI Explorer.
