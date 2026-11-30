@@ -23,6 +23,8 @@
     "rent:refresh-cp": "node --env-file=.env.local scripts/jobs/refresh-rent-stats-by-postal.mjs",
     "precompute:roi": "node --env-file=.env.local scripts/jobs/precompute-roi.mjs",
     "sync:roi": "node --env-file=.env.local scripts/jobs/sync-listing-roi.mjs",
+    "roi:pipeline": "node --env-file=.env.local scripts/jobs/roi-recalc-pipeline.mjs",
+    "roi:audit": "node scripts/ops/roi-platform-audit.mjs",
     "scrape:tier1": "node --env-file=.env.local scripts/scrapers/pisos-sale-city.mjs",
     "scrape:spain-batch": "node --env-file=.env.local scripts/jobs/scrape-spain-batch.mjs",
     "scrape:spain-tier2": "node --env-file=.env.local scripts/jobs/scrape-spain-batch.mjs",

@@ -6,6 +6,7 @@ import { capRentEstForSalePrice } from "../scrapers/lib/rent-cap.mjs";
 import { isPlausibleMonthlyRent } from "../scrapers/lib/rent-plausible.mjs";
 import { listCities } from "../scrapers/lib/spain-city.mjs";
 import { loadRentPerM2ByPostal, rentEstFromCpRef } from "./lib/rent-by-postal.mjs";
+import { computeSanityRent } from "./lib/rent-sanity.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -121,19 +122,37 @@ async function computeOne(sale, globalRents, benchmarkMap, rentCpMap) {
   });
 
   if (!nearErr && near && near.length > 0) {
-    const rentsEur = near.map((c) => Number(c.price)).filter(isPlausibleMonthlyRent);
-    const sorted = rentsEur.sort((a, b) => a - b);
-    const median = sorted[Math.floor(sorted.length / 2)] ?? sorted[0];
-    let rentEst = Math.round(median * 0.92);
-    if (near.length >= 4) {
-      if (!isPlausibleMonthlyRent(rentEst)) return { ok: false };
+    const cpHit = rentCpMap.get(String(sale.postal_code ?? ""));
+    const comps = near.map((c) => ({
+      price: Number(c.price),
+      sqm: c.sqm != null ? Number(c.sqm) : null,
+    }));
+    const sanity = computeSanityRent({
+      sqm: sale.sqm != null ? Number(sale.sqm) : null,
+      postalCode: sale.postal_code,
+      comps,
+      cpRentM2: cpHit?.perM2 ?? null,
+    });
+    const fallbackMedian =
+      sanity.rentMonthly == null
+        ? (() => {
+            const rentsEur = near.map((c) => Number(c.price)).filter(isPlausibleMonthlyRent);
+            if (rentsEur.length < 2) return null;
+            const sorted = rentsEur.sort((a, b) => a - b);
+            return Math.round((sorted[Math.floor(sorted.length / 2)] ?? sorted[0]) * 0.92);
+          })()
+        : null;
+    let rentEst = sanity.rentMonthly ?? fallbackMedian;
+    rentEst = capRentEstForSalePrice(rentEst, price);
+    if (rentEst == null || !isPlausibleMonthlyRent(rentEst)) {
+      /* cae a CP / benchmark */
     } else {
-      rentEst = capRentEstForSalePrice(rentEst, price);
-      if (rentEst == null) return { ok: false };
+      let confidence = sanity.confidence;
+      if (confidence === "low" && near.length >= 6) confidence = "medium";
+      if (confidence === "medium" && near.length >= 10) confidence = "high";
+      const ok = await upsertInvestment(sale.id, price, rentEst, confidence, near.length);
+      return { ok, spatial: true, basis: sanity.basis ?? "comparables" };
     }
-    const confidence = near.length >= 8 ? "high" : near.length >= 4 ? "medium" : "low";
-    const ok = await upsertInvestment(sale.id, price, rentEst, confidence, near.length);
-    return { ok, spatial: true };
   }
 
   const cpRent = rentEstFromCpRef(sale, rentCpMap, capRentEstForSalePrice);
