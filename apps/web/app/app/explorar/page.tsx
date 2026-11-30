@@ -17,6 +17,7 @@ import { cpFromGeocodeLabel, type GeocodeHit } from "@/lib/map/geocode-spain";
 import { radiusFromBbox } from "@/lib/map/cp-zone-stock";
 import { applyListingViewPipeline } from "@/lib/listing/apply-opportunity-view";
 import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
+import { sanitizeExplorarFilters } from "@/lib/explorar/sanitize-explorar-filters";
 import { defaultListingFilters } from "@/lib/scan/listing-filter-defaults";
 import { mapListingFiltersToSearchParams } from "@/lib/map/map-listing-filters";
 import Link from "next/link";
@@ -51,6 +52,7 @@ type ListingPin = {
   scrapedAt?: string | null;
   isOpportunity?: boolean;
   opportunityScore?: number | null;
+  discountPct?: number | null;
 };
 
 type ExplorarViewMode = "list" | "grid" | "map";
@@ -93,7 +95,7 @@ function ExplorarPageContent() {
       /* ignore */
     }
     const params = new URLSearchParams(window.location.search);
-    setFilters(mergeUrlFiltersInto(base, params));
+    setFilters(sanitizeExplorarFilters(mergeUrlFiltersInto(base, params) as ScanRunFilters));
     const sortParam = params.get("sort");
     if (
       sortParam === "price_asc" ||
@@ -284,6 +286,7 @@ function ExplorarPageContent() {
           limit: 400,
           live: true,
           chollosOnly: false,
+          maxAgeDays: 0,
           label: hit.label,
         };
         const r = await fetch("/api/opportunities/zone", {
@@ -299,6 +302,17 @@ function ExplorarPageContent() {
             price: number;
             roi: number | null;
             title: string | null;
+            city?: string | null;
+            sourcePortal?: string | null;
+            sourceUrl?: string | null;
+            thumbnailUrl?: string | null;
+            bedrooms?: number | null;
+            bathrooms?: number | null;
+            sqm?: number | null;
+            rentEst?: number | null;
+            rentConfidence?: string | null;
+            scrapedAt?: string | null;
+            isOpportunity?: boolean;
           }[];
           totalInZone?: number;
           opportunitiesInZone?: number;
@@ -318,9 +332,18 @@ function ExplorarPageContent() {
             lat: it.lat as number,
             price: it.price,
             roi: it.roi,
-            source: "area",
+            source: it.sourcePortal ?? null,
             title: it.title ?? null,
-            sourceUrl: null,
+            city: it.city ?? null,
+            sourceUrl: it.sourceUrl ?? null,
+            thumbnailUrl: it.thumbnailUrl ?? null,
+            bedrooms: it.bedrooms,
+            bathrooms: it.bathrooms,
+            sqm: it.sqm,
+            rentEst: it.rentEst,
+            rentConfidence: it.rentConfidence,
+            scrapedAt: it.scrapedAt,
+            isOpportunity: it.isOpportunity,
           }));
         setListings(features);
         const km = Math.round((data.radiusM ?? radiusM) / 1000);
@@ -408,6 +431,11 @@ function ExplorarPageContent() {
     detailId: selected,
   });
 
+  const relaxedFilters = useMemo(
+    (): ScanRunFilters => sanitizeExplorarFilters(filters),
+    [filters]
+  );
+
   const filteredListings = useMemo(
     () =>
       applyListingViewPipeline(
@@ -418,6 +446,7 @@ function ExplorarPageContent() {
           roi: l.roi,
           rentConfidence: l.rentConfidence,
           scrapedAt: l.scrapedAt,
+          opportunityScore: l.opportunityScore,
         })),
         filters,
         sort,
@@ -426,9 +455,30 @@ function ExplorarPageContent() {
     [listings, filters, sort, summaries]
   );
 
+  const filteredRelaxed = useMemo(() => {
+    if (filteredListings.length > 0) return filteredListings;
+    return applyListingViewPipeline(
+      listings.map((l) => ({
+        ...l,
+        source_portal: l.source,
+        sourceUrl: l.sourceUrl ?? undefined,
+        roi: l.roi,
+        rentConfidence: l.rentConfidence,
+        scrapedAt: l.scrapedAt,
+        opportunityScore: l.opportunityScore,
+      })),
+      relaxedFilters,
+      sort,
+      summaries
+    );
+  }, [filteredListings, listings, relaxedFilters, sort, summaries]);
+
+  const filtersHidingAll = filteredListings.length === 0 && filteredRelaxed.length > 0;
+  const displayListings = filtersHidingAll ? filteredRelaxed : filteredListings;
+
   const portalSummary = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const l of filteredListings) {
+    for (const l of displayListings) {
       const key = l.source ?? "unknown";
       counts[key] = (counts[key] ?? 0) + 1;
     }
@@ -436,7 +486,7 @@ function ExplorarPageContent() {
       .sort((a, b) => b[1] - a[1])
       .map(([key, n]) => `${portalBadge(key).name} ${n}`);
     return parts.length > 0 ? parts.join(" · ") : null;
-  }, [filteredListings]);
+  }, [displayListings]);
 
   async function requestCoverage() {
     const bbox = lastBboxRef.current;
@@ -452,7 +502,7 @@ function ExplorarPageContent() {
 
   const roiPins = useMemo(
     () =>
-      filteredListings.map((l) => ({
+      displayListings.map((l) => ({
         id: l.id,
         lng: l.lng,
         lat: l.lat,
@@ -462,12 +512,12 @@ function ExplorarPageContent() {
         rentConfidence: l.rentConfidence ?? null,
         geocodeQuality: l.geocodeQuality ?? null,
       })),
-    [filteredListings]
+    [displayListings]
   );
 
   const selectedListing = useMemo((): SidePanelListing | null => {
     if (!selected) return null;
-    const l = filteredListings.find((x) => x.id === selected) ?? listings.find((x) => x.id === selected);
+    const l = displayListings.find((x) => x.id === selected) ?? listings.find((x) => x.id === selected);
     if (l) {
       return {
         id: l.id,
@@ -487,7 +537,7 @@ function ExplorarPageContent() {
     const pin = roiPins.find((p) => p.id === selected);
     if (pin) return pinFallbackListing(selected, pin);
     return null;
-  }, [selected, filteredListings, listings, roiPins]);
+  }, [selected, displayListings, listings, roiPins]);
 
   const mapMode = viewMode === "map";
 
@@ -503,9 +553,9 @@ function ExplorarPageContent() {
           subtitle={
             listings.length === 0
               ? "Importa un CP (5 dígitos) o acerca el mapa (zoom 11+) — sin catálogo nacional"
-              : filteredListings.length === listings.length
+              : displayListings.length === listings.length
                 ? `${listings.length} ventas${portalSummary ? ` · ${portalSummary}` : ""}`
-                : `${filteredListings.length} de ${listings.length} ventas${portalSummary ? ` · ${portalSummary}` : ""}`
+                : `${displayListings.length} de ${listings.length} ventas${portalSummary ? ` · ${portalSummary}` : ""}`
           }
           action={
             <div className="flex flex-wrap gap-2">
@@ -594,7 +644,7 @@ function ExplorarPageContent() {
               onChange={setFilters}
               sort={sort}
               onSortChange={setSort}
-              matchedCount={filteredListings.length}
+              matchedCount={displayListings.length}
               totalCount={listings.length}
               onReset={() => {
                 setFilters(defaultListingFilters());
@@ -602,11 +652,18 @@ function ExplorarPageContent() {
               }}
             />
           )}
-          {!mapMode && filteredListings.length === 0 && listings.length > 0 && (
+          {filtersHidingAll && (
+            <p className="rounded-lg border border-lime/35 bg-lime/10 px-3 py-2 text-xs text-lime">
+              Los filtros ocultan todos los anuncios. Mostrando{" "}
+              <strong>{displayListings.length}</strong> con criterios relajados (sin descuento ni
+              antigüedad).
+            </p>
+          )}
+          {!mapMode && displayListings.length === 0 && listings.length > 0 && (
             <button
               type="button"
               className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium"
-              onClick={() => setFilters(defaultListingFilters())}
+              onClick={() => setFilters(sanitizeExplorarFilters(defaultListingFilters()))}
             >
               Quitar filtros estrictos ({listings.length} en CP)
             </button>
@@ -664,7 +721,7 @@ function ExplorarPageContent() {
               </button>
             </div>
           )}
-          {listings.length > 0 && filteredListings.length === 0 && (
+          {listings.length > 0 && displayListings.length === 0 && !filtersHidingAll && (
             <p className="rounded-lg border border-line bg-raised px-3 py-2 text-xs text-lime">
               Ningún anuncio cumple los filtros. Amplía precio, ROI o portales.
             </p>
@@ -678,7 +735,7 @@ function ExplorarPageContent() {
                   : "hidden"
             }
           >
-            {filteredListings.map((l) => (
+            {displayListings.map((l) => (
               <PremiumListingCard
                 key={l.id}
                 listingId={l.id}
