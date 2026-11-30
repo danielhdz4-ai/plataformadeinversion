@@ -12,6 +12,8 @@ import { SaveListingButton } from "@/components/listings/SaveListingButton";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { formatScrapedAgeEs } from "@/lib/listing/opportunity-metrics";
 import { computeDealNumbers, fmtEur } from "@/lib/listing/deal-numbers";
+import { usePaywallModal } from "@/components/platform/PaywallModalProvider";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -69,7 +71,11 @@ export function RadarOpportunityCard({
   compareSelected = false,
   onCompareToggle,
 }: RadarOpportunityCardProps) {
+  const ent = useEntitlements();
+  const { openPaywall } = usePaywallModal();
   const fichaHref = listingDetailHref(listingId, returnTo);
+  const portalAllowed = ent.canViewSourcePortal && Boolean(sourceUrl);
+  const analyzeAllowed = ent.canViewFullListing && !ent.loading;
   const cleanTitle = decodeListingTitle(title);
   const imgSrc = proxiedThumb(thumbnailUrl);
   const [thumbFailed, setThumbFailed] = useState(false);
@@ -314,9 +320,9 @@ export function RadarOpportunityCard({
         )}
 
         <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
-          {sourceUrl ? (
+          {portalAllowed ? (
             <a
-              href={sourceUrl}
+              href={sourceUrl!}
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
@@ -324,16 +330,42 @@ export function RadarOpportunityCard({
             >
               {isAuction ? "Pujar" : "Contactar"}
             </a>
+          ) : sourceUrl && ent.isPaid ? (
+            <span className="rounded-xl border border-line py-2.5 text-center text-xs text-ink-muted/70">
+              Sin enlace
+            </span>
           ) : (
-            <span className="rounded-xl border border-line py-2.5 text-center text-xs text-ink-muted/70">Sin enlace</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                openPaywall("portal_link");
+              }}
+              className="btn-cta rounded-xl py-2.5 text-center text-xs font-black uppercase tracking-wide text-lime-ink transition"
+            >
+              {isAuction ? "Pujar" : "Contactar"}
+            </button>
           )}
-          <Link
-            href={fichaHref}
-            onClick={(e) => e.stopPropagation()}
-            className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink transition hover:border-lime/60 hover:text-lime"
-          >
-            Analizar
-          </Link>
+          {analyzeAllowed ? (
+            <Link
+              href={fichaHref}
+              onClick={(e) => e.stopPropagation()}
+              className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink transition hover:border-lime/60 hover:text-lime"
+            >
+              Analizar
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                openPaywall("listing_analyze");
+              }}
+              className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink transition hover:border-lime/60 hover:text-lime"
+            >
+              Analizar
+            </button>
+          )}
         </div>
       </div>
     </article>

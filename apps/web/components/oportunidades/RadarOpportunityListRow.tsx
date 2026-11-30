@@ -6,6 +6,8 @@ import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { SELLER_KIND_LABEL } from "@/lib/listing/seller-kind";
 import { listingDetailHref } from "@/lib/listing/return-navigation";
+import { usePaywallModal } from "@/components/platform/PaywallModalProvider";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -37,6 +39,10 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
     onCompareToggle,
   } = props;
 
+  const ent = useEntitlements();
+  const { openPaywall } = usePaywallModal();
+  const portalAllowed = ent.canViewSourcePortal && Boolean(sourceUrl);
+  const analyzeAllowed = ent.canViewFullListing && !ent.loading;
   const fichaHref = listingDetailHref(listingId, returnTo);
   const cleanTitle = decodeListingTitle(title);
   const imgSrc = proxiedThumb(thumbnailUrl);
@@ -141,9 +147,9 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
       </div>
 
       <div className="hidden shrink-0 flex-col justify-center gap-2 sm:flex">
-        {sourceUrl ? (
+        {portalAllowed ? (
           <a
-            href={sourceUrl}
+            href={sourceUrl!}
             target="_blank"
             rel="noreferrer"
             onClick={(e) => e.stopPropagation()}
@@ -151,14 +157,38 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
           >
             Contactar
           </a>
-        ) : null}
-        <Link
-          href={fichaHref}
-          onClick={(e) => e.stopPropagation()}
-          className="rounded-lg border border-line px-4 py-2 text-center text-xs font-semibold text-ink hover:bg-deep"
-        >
-          Analizar
-        </Link>
+        ) : !sourceUrl && ent.isPaid ? null : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openPaywall("portal_link");
+            }}
+            className="btn-cta rounded-lg px-4 py-2 text-center text-xs font-black uppercase tracking-wide text-lime-ink transition"
+          >
+            Contactar
+          </button>
+        )}
+        {analyzeAllowed ? (
+          <Link
+            href={fichaHref}
+            onClick={(e) => e.stopPropagation()}
+            className="rounded-lg border border-line px-4 py-2 text-center text-xs font-semibold text-ink hover:bg-deep"
+          >
+            Analizar
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openPaywall("listing_analyze");
+            }}
+            className="rounded-lg border border-line px-4 py-2 text-center text-xs font-semibold text-ink hover:bg-deep"
+          >
+            Analizar
+          </button>
+        )}
         {onCompareToggle && (
           <button
             type="button"
