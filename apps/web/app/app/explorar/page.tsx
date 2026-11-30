@@ -10,9 +10,12 @@ import type { MapFeatureCollection } from "@/lib/map/geojson-types";
 import { EXPLORAR_MIN_ZOOM_FOR_BBOX, ZONE_STOCK_TARGET } from "@/lib/map/cp-zone-stock";
 import { SPAIN_VIEW } from "@/lib/map/spain-bounds";
 import { decodeListingTitle } from "@/lib/decode-html";
-import { ListingFiltersPanel, type ListingSort } from "@/components/filters/ListingFiltersPanel";
-import { SpainLocationSearch } from "@/components/location/SpainLocationSearch";
-import { AppPanelHeader } from "@/components/app/AppPanelHeader";
+import type { ListingSort } from "@/components/filters/ListingFiltersPanel";
+import { OpportunityFeedSkeleton } from "@/components/oportunidades/OpportunityFeedSkeleton";
+import { OpportunityFeedToolbar } from "@/components/oportunidades/OpportunityFeedToolbar";
+import { OpportunityQuickChips } from "@/components/oportunidades/OpportunityQuickChips";
+import { AppEmptyState, AppPage, AppPageBody, AppPageHeader, AppPillButton } from "@/components/ui/AppPage";
+import { InlineProgress } from "@/components/ui/AnalysisProgress";
 import { cpFromGeocodeLabel, type GeocodeHit } from "@/lib/map/geocode-spain";
 import { radiusFromBbox } from "@/lib/map/cp-zone-stock";
 import { applyListingViewPipeline } from "@/lib/listing/apply-opportunity-view";
@@ -75,8 +78,8 @@ function ExplorarPageContent() {
   const [locationQuery, setLocationQuery] = useState("");
   const [filters, setFilters] = useState<ScanRunFilters>(() => defaultListingFilters());
   const [sort, setSort] = useState<ListingSort>("score_desc");
-  const [viewMode, setViewMode] = useState<ExplorarViewMode>("list");
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [viewMode, setViewMode] = useState<ExplorarViewMode>("grid");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [censusStatus, setCensusStatus] = useState<
     "off" | "zoom" | "loading" | "ok" | "empty" | "error"
   >("off");
@@ -121,7 +124,7 @@ function ExplorarPageContent() {
     }
     const fp = filtersToUrlSearchParams(filters);
     fp.set("sort", sort);
-    if (viewMode !== "list") fp.set("view", viewMode);
+    if (viewMode !== "grid") fp.set("view", viewMode);
     const listing = searchParams.get("listing");
     if (listing) fp.set("listing", listing);
     if (activeCp) fp.set("cp", activeCp);
@@ -539,244 +542,238 @@ function ExplorarPageContent() {
     return null;
   }, [selected, displayListings, listings, roiPins]);
 
-  const mapMode = viewMode === "map";
+  const clearZone = useCallback(() => {
+    setActiveCp(null);
+    activeCpRef.current = null;
+    setCpQuery("");
+    setLocationQuery("");
+    setListings([]);
+    setCpSummary(null);
+    setFlyTo(null);
+  }, []);
+
+  const mapProps = {
+    pins: roiPins,
+    selectedId: selected,
+    onSelectPin: setSelected,
+    onBboxChange: loadMap,
+    flyTo,
+    initialView: SPAIN_VIEW,
+    maxPins: 200 as const,
+    censusOverlay,
+    className: "absolute inset-0 h-full w-full",
+  };
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-      <aside
-        className={`flex min-h-0 flex-col border-r border-line bg-deep ${
-          mapMode ? "hidden w-full shrink-0 lg:flex lg:w-[min(380px,34vw)]" : "min-w-0 flex-1 lg:max-w-none lg:flex-[1.2]"
-        }`}
-      >
-        <AppPanelHeader
+    <AppPage>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <AppPageHeader
           title="Explorar mercado"
-          subtitle={
-            listings.length === 0
-              ? "Importa un CP (5 dígitos) o acerca el mapa (zoom 11+) — sin catálogo nacional"
-              : displayListings.length === listings.length
-                ? `${listings.length} ventas${portalSummary ? ` · ${portalSummary}` : ""}`
-                : `${displayListings.length} de ${listings.length} ventas${portalSummary ? ` · ${portalSummary}` : ""}`
-          }
-          action={
-            <div className="flex flex-wrap gap-2">
+          description="Busca un CP o zona; el mapa carga ventas en vivo. Sin catálogo nacional — solo el área que eliges."
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
               {activeCp && (
                 <Link
                   href={oportunidadesHrefFromFilters(filters, { cp: activeCp })}
-                  className="inline-block rounded border border-lime/35 bg-lime/10 px-3 py-1.5 text-xs font-medium text-lime hover:bg-lime/10"
+                  className="rounded-xl border border-lime/35 bg-lime/10 px-3 py-2 text-xs font-bold text-lime hover:border-lime/60"
                 >
                   Oportunidades · CP {activeCp}
                 </Link>
               )}
               <Link
                 href="/app/scan/nuevo"
-                className="inline-block rounded bg-raised px-3 py-1.5 text-xs font-medium text-white"
+                className="rounded-xl bg-raised px-3 py-2 text-xs font-bold text-white"
               >
                 Nuevo scan ROI
               </Link>
             </div>
           }
+          meta={
+            listings.length > 0 ? (
+              <>
+                <span className="font-semibold tabular-nums text-ink">
+                  {displayListings.length.toLocaleString("es-ES")}
+                </span>
+                {displayListings.length !== listings.length && (
+                  <span className="text-ink-muted">
+                    {" "}
+                    de {listings.length.toLocaleString("es-ES")}
+                  </span>
+                )}{" "}
+                ventas en zona
+                {portalSummary ? (
+                  <span className="hidden text-ink-muted sm:inline"> · {portalSummary}</span>
+                ) : null}
+              </>
+            ) : cpSummary ? (
+              <span className="text-ink-muted">{cpSummary}</span>
+            ) : null
+          }
         />
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
-          <SpainLocationSearch
-            value={locationQuery}
-            onChange={onLocationQueryChange}
-            onPick={onLocationPick}
-            placeholder="CP, barrio o municipio"
-          />
-          <div className="flex gap-2">
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={5}
-              placeholder="CP directo (5 dígitos)"
-              value={cpQuery}
-              onChange={(e) => {
-                const v = e.target.value.replace(/\D/g, "").slice(0, 5);
-                setCpQuery(v);
-                if (v.length === 5) setLocationQuery(v);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && cpQuery.length === 5) void loadByPostalCode();
-              }}
-              className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm"
-            />
-            <button
-              type="button"
-              disabled={cpQuery.length !== 5 || cpLoading}
-              onClick={() => void loadByPostalCode()}
-              className="shrink-0 rounded-lg bg-raised px-3 py-2 text-xs font-medium text-white disabled:opacity-40"
-            >
-              {cpLoading ? "Importando…" : "Importar CP"}
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFiltersOpen((o) => !o)}
-            className="flex w-full items-center justify-between rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium text-ink"
-          >
-            Filtros avanzados
-            <span className="text-ink-muted">{filtersOpen ? "▾" : "▸"}</span>
-          </button>
-          <div className="flex rounded-lg border border-line bg-surface p-0.5 text-[11px]">
-            {(
-              [
-                ["list", "Listado"],
-                ["grid", "Grid"],
-                ["map", "Mapa"],
-              ] as const
-            ).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setViewMode(mode)}
-                className={`flex-1 rounded-md px-2 py-1.5 font-medium ${
-                  viewMode === mode ? "bg-raised text-white" : "text-ink-muted"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {filtersOpen && (
-            <ListingFiltersPanel
-              compact
-              filters={filters}
-              onChange={setFilters}
-              sort={sort}
-              onSortChange={setSort}
-              matchedCount={displayListings.length}
-              totalCount={listings.length}
-              onReset={() => {
-                setFilters(defaultListingFilters());
-                setSort("score_desc");
-              }}
-            />
-          )}
-          {filtersHidingAll && (
-            <p className="rounded-lg border border-lime/35 bg-lime/10 px-3 py-2 text-xs text-lime">
-              Los filtros ocultan todos los anuncios. Mostrando{" "}
-              <strong>{displayListings.length}</strong> con criterios relajados (sin descuento ni
-              antigüedad).
-            </p>
-          )}
-          {!mapMode && displayListings.length === 0 && listings.length > 0 && (
-            <button
-              type="button"
-              className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium"
-              onClick={() => setFilters(sanitizeExplorarFilters(defaultListingFilters()))}
-            >
-              Quitar filtros estrictos ({listings.length} en CP)
-            </button>
-          )}
-          {cpSummary && (
-            <p className="text-xs text-ink-muted">
-              {cpSummary} — scrape en vivo (España), no inventario antiguo
-            </p>
-          )}
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink">
+
+        <OpportunityFeedToolbar
+          filters={filters}
+          onChange={setFilters}
+          sort={sort}
+          onSortChange={setSort}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          locationQuery={locationQuery}
+          onLocationQueryChange={onLocationQueryChange}
+          onLocationPick={onLocationPick}
+          activeCp={activeCp}
+          onClearCp={clearZone}
+          matchedCount={displayListings.length}
+          catalogTotal={listings.length}
+          zoneImporting={cpLoading}
+          loading={cpLoading && listings.length === 0}
+          onRefreshZone={
+            activeCp ? () => void loadByPostalCode(activeCp) : undefined
+          }
+          advancedOpen={advancedOpen}
+          onAdvancedOpenChange={setAdvancedOpen}
+          hideExplorarLink
+          matchedLabel="ventas"
+          zoneCpNote={
+            activeCp
+              ? `CP ${activeCp} · scrape en vivo`
+              : cpSummary && !activeCp
+                ? cpSummary
+                : null
+          }
+          onReset={() => {
+            setFilters(sanitizeExplorarFilters(defaultListingFilters()));
+            setSort("score_desc");
+            setAdvancedOpen(false);
+          }}
+        />
+        <OpportunityQuickChips filters={filters} onChange={setFilters} />
+
+        <div className="flex flex-wrap items-center gap-3 border-b border-line/60 px-4 py-2 text-[11px] text-ink-muted lg:px-8">
+          <label className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               checked={showIneLayer}
               onChange={(e) => setShowIneLayer(e.target.checked)}
               className="accent-violet-700"
             />
-            Capa INE (secciones censales) — zoom ≥ 11 · piloto Barcelona
+            Capa INE (piloto Barcelona, zoom ≥ 11)
           </label>
-          {showIneLayer && censusStatus === "zoom" && (
-            <p className="text-[11px] text-ink-muted">Acerca el mapa (zoom 11+) para ver secciones INE.</p>
-          )}
+          {showIneLayer && censusStatus === "zoom" && <span>Acerca el mapa para ver secciones.</span>}
           {showIneLayer && censusStatus === "empty" && (
-            <p className="text-[11px] text-lime">
-              Sin secciones INE en esta vista (piloto: 4 barrios de Barcelona ciudad).
-            </p>
+            <span className="text-lime">Sin secciones INE en esta vista.</span>
           )}
           {showIneLayer && censusStatus === "error" && (
-            <p className="text-[11px] text-ink">Capa INE no disponible (migración o red).</p>
+            <span className="text-ink">Capa INE no disponible.</span>
           )}
           {showIneLayer && censusStatus === "ok" && (
-            <p className="text-[11px] text-mint">Secciones INE visibles (contorno violeta).</p>
+            <span className="text-mint">Secciones INE visibles.</span>
           )}
-          {listings.length === 0 && (
-            <div className="rounded-lg border border-line bg-surface p-4 text-sm text-ink-muted">
-              <p className="font-medium text-ink">Empieza por una zona</p>
-              <p className="mt-2 leading-relaxed">
-                Escribe un código postal arriba (cualquier CP de España). También puedes acercar el mapa en una
-                ciudad (zoom {Math.ceil(EXPLORAR_MIN_ZOOM_FOR_BBOX)}+).
-              </p>
-              {activeCp && (
-                <Link
-                  href={oportunidadesHrefFromFilters(filters, { cp: activeCp })}
-                  className="mt-3 inline-block text-xs font-semibold text-lime underline"
+        </div>
+
+        <AppPageBody wide>
+          {cpLoading && listings.length === 0 && (
+            <>
+              <InlineProgress
+                messages={[
+                  "Importando anuncios de portales…",
+                  "Sincronizando inventario de la zona…",
+                ]}
+              />
+              <OpportunityFeedSkeleton count={16} />
+            </>
+          )}
+
+          {!cpLoading && listings.length === 0 && (
+            <AppEmptyState
+              title="Empieza por una zona"
+              description={`Busca un CP de 5 dígitos o un municipio arriba. También puedes abrir Mapa y acercar hasta zoom ${Math.ceil(EXPLORAR_MIN_ZOOM_FOR_BBOX)}+.`}
+              action={
+                <AppPillButton
+                  disabled={requestSent}
+                  onClick={() => void requestCoverage()}
                 >
-                  Ver oportunidades en CP {activeCp} →
-                </Link>
-              )}
-              <button
-                type="button"
-                disabled={requestSent}
-                onClick={() => void requestCoverage()}
-                className="mt-3 block rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50"
-              >
-                {requestSent ? "Solicitud enviada" : "Solicitar cobertura en el mapa actual"}
-              </button>
-            </div>
+                  {requestSent ? "Solicitud enviada" : "Solicitar cobertura en el mapa"}
+                </AppPillButton>
+              }
+            />
           )}
-          {listings.length > 0 && displayListings.length === 0 && !filtersHidingAll && (
-            <p className="rounded-lg border border-line bg-raised px-3 py-2 text-xs text-lime">
-              Ningún anuncio cumple los filtros. Amplía precio, ROI o portales.
+
+          {filtersHidingAll && (
+            <p className="mb-4 rounded-xl border border-lime/35 bg-lime/10 px-4 py-3 text-sm text-ink">
+              Los filtros ocultan todos los anuncios. Mostramos{" "}
+              <strong>{displayListings.length}</strong> con criterios relajados (sin descuento ni antigüedad).
             </p>
           )}
-          <div
-            className={
-              viewMode === "grid"
-                ? "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
-                : viewMode === "list"
-                  ? "flex flex-col gap-3"
-                  : "hidden"
-            }
-          >
-            {displayListings.map((l) => (
-              <PremiumListingCard
-                key={l.id}
-                listingId={l.id}
-                title={decodeListingTitle(l.title ?? "Inmueble")}
-                city={l.city}
-                price={l.price}
-                sourcePortal={l.source}
-                thumbnailUrl={l.thumbnailUrl}
-                bedrooms={l.bedrooms}
-                bathrooms={l.bathrooms}
-                sqm={l.sqm}
-                roi={l.roi}
-                rentEst={l.rentEst}
-                sourceUrl={l.sourceUrl ?? undefined}
-                scrapedAt={l.scrapedAt}
-                markedOpportunity={l.isOpportunity === true}
-                selected={selected === l.id}
-                onHover={() => setSelected(l.id)}
-                onSelect={() => setSelected(l.id)}
-                compact
-                summary={summaries[l.id] ?? null}
-                summaryLoading={summariesLoading}
-                returnTo={explorarReturnTo}
-              />
-            ))}
-          </div>
-        </div>
-      </aside>
-      <div className={`relative min-h-0 min-w-0 overflow-hidden ${mapMode ? "flex flex-1" : "hidden"}`}>
-        <RoiScanMap
-          pins={roiPins}
-          selectedId={selected}
-          onSelectPin={setSelected}
-          onBboxChange={loadMap}
-          flyTo={flyTo}
-          initialView={SPAIN_VIEW}
-          maxPins={200}
-          censusOverlay={censusOverlay}
-          className="absolute inset-0 h-full w-full"
-        />
+
+          {listings.length > 0 && displayListings.length === 0 && !filtersHidingAll && (
+            <AppEmptyState
+              title="Ningún anuncio con estos filtros"
+              description={`Hay ${listings.length} ventas en la zona. Relaja precio, ROI o portales.`}
+              action={
+                <AppPillButton
+                  onClick={() => {
+                    setFilters(sanitizeExplorarFilters(defaultListingFilters()));
+                    setSort("score_desc");
+                    setAdvancedOpen(false);
+                  }}
+                >
+                  Quitar filtros estrictos
+                </AppPillButton>
+              }
+            />
+          )}
+
+          {viewMode === "map" && listings.length > 0 && (
+            <div className="relative mb-6 h-[min(78vh,760px)] overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+              <RoiScanMap {...mapProps} />
+            </div>
+          )}
+
+          {viewMode !== "map" && displayListings.length > 0 && (
+            <div className="flex min-h-0 flex-col gap-6 xl:flex-row xl:items-start">
+              <div
+                className={
+                  viewMode === "grid"
+                    ? "grid min-w-0 flex-1 gap-5 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3"
+                    : "mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3"
+                }
+              >
+                {displayListings.map((l) => (
+                  <PremiumListingCard
+                    key={l.id}
+                    listingId={l.id}
+                    title={decodeListingTitle(l.title ?? "Inmueble")}
+                    city={l.city}
+                    price={l.price}
+                    sourcePortal={l.source}
+                    thumbnailUrl={l.thumbnailUrl}
+                    bedrooms={l.bedrooms}
+                    bathrooms={l.bathrooms}
+                    sqm={l.sqm}
+                    roi={l.roi}
+                    rentEst={l.rentEst}
+                    sourceUrl={l.sourceUrl ?? undefined}
+                    scrapedAt={l.scrapedAt}
+                    markedOpportunity={l.isOpportunity === true}
+                    selected={selected === l.id}
+                    onHover={() => setSelected(l.id)}
+                    onSelect={() => setSelected(l.id)}
+                    compact
+                    summary={summaries[l.id] ?? null}
+                    summaryLoading={summariesLoading}
+                    returnTo={explorarReturnTo}
+                  />
+                ))}
+              </div>
+              <div className="sticky top-4 hidden h-[min(80vh,720px)] w-full shrink-0 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm xl:block xl:w-[min(42%,480px)]">
+                <RoiScanMap {...mapProps} />
+              </div>
+            </div>
+          )}
+        </AppPageBody>
       </div>
+
       {selected && selectedListing && (
         <ListingQuickView
           listing={selectedListing}
@@ -785,7 +782,7 @@ function ExplorarPageContent() {
           onClose={() => setSelected(null)}
         />
       )}
-    </div>
+    </AppPage>
   );
 }
 
