@@ -47,9 +47,9 @@ export function useEntitlements(): EntitlementsState {
 
   useEffect(() => {
     let alive = true;
-    (async () => {
+    const load = async () => {
       try {
-        const res = await fetch("/api/me/entitlements");
+        const res = await fetch("/api/me/entitlements", { cache: "no-store" });
         if (!res.ok) {
           if (alive) setState((s) => ({ ...s, loading: false }));
           return;
@@ -59,9 +59,13 @@ export function useEntitlements(): EntitlementsState {
       } catch {
         if (alive) setState((s) => ({ ...s, loading: false }));
       }
-    })();
+    };
+    void load();
+    const onFocus = () => void load();
+    window.addEventListener("focus", onFocus);
     return () => {
       alive = false;
+      window.removeEventListener("focus", onFocus);
     };
   }, []);
 
