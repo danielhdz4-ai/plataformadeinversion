@@ -78,35 +78,6 @@ function NewScanPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  if (!ent.loading && !ent.loggedIn) {
-    return (
-      <div className="flex h-full items-center justify-center p-6">
-        <PaywallCard
-          title="Inicia sesión para usar el scan"
-          description="El plan Gratis incluye 1 scan al mes y acceso a oportunidades con límites. El análisis IA y las fichas completas son de pago."
-          primaryHref={`/iniciar-sesion?next=${encodeURIComponent("/app/scan/nuevo")}`}
-          primaryLabel="Iniciar sesión"
-          secondaryHref="/registro"
-          secondaryLabel="Crear cuenta gratis"
-        />
-      </div>
-    );
-  }
-
-  if (!ent.loading && ent.loggedIn && ent.scansRemaining === 0) {
-    return (
-      <div className="flex h-full items-center justify-center p-6">
-        <PaywallCard
-          title="Límite de scan alcanzado"
-          description={`Tu plan ${ent.planName} permite ${ent.scansLimit ?? 1} scan al mes. Ya has usado ${ent.scansUsed ?? ent.scansLimit}.`}
-          primaryHref="/app/premium?plan=starter"
-          primaryLabel="Ampliar plan"
-          secondaryHref="/app/oportunidades"
-          secondaryLabel="Ver oportunidades"
-        />
-      </div>
-    );
-  }
   const urlFiltersReady = useRef(false);
   const [step, setStep] = useState(0);
   const [pins, setPins] = useState<MapListingPin[]>([]);
@@ -150,15 +121,13 @@ function NewScanPageContent() {
   const [portalToggles, setPortalToggles] = useState(defaultPortalToggles);
   const [minRoiGross, setMinRoiGross] = useState(0);
   const [onlyWithRoi, setOnlyWithRoi] = useState(false);
-
   const visibleBboxRef = useRef<[number, number, number, number] | null>(null);
   const stepRef = useRef(step);
   stepRef.current = step;
+  const pickPlaceRef = useRef<(hit: GeocodeHit) => void>(() => {});
 
   const zoneReady = Boolean(center && polygon);
-
   const areaKm2 = useMemo(() => circleAreaKm2(radiusKm), [radiusKm]);
-
   const maxPriceFromBudget = useMemo(
     () =>
       maxPurchasePriceFromCash({
@@ -168,14 +137,12 @@ function NewScanPageContent() {
       }),
     [finance.entryBudget, finance.downPct, finance.taxPct]
   );
-
   const effectivePriceMax =
     filterMode === "entry_budget"
       ? Math.min(Math.round(maxPriceFromBudget), finance.priceMax)
       : finance.priceMax;
   const effectivePriceMin =
     filterMode === "entry_budget" ? Math.max(0, finance.priceMin) : finance.priceMin;
-
   const bedroomFilter = useMemo(() => bedroomFilterFromRooms(rooms), [rooms]);
   const bathroomFilter = useMemo(() => bathroomFilterFromToggles(bathrooms), [bathrooms]);
   const bedroomsMin = bedroomFilter.bedroomsMin;
@@ -218,8 +185,6 @@ function NewScanPageContent() {
     })();
   }, [searchParams]);
 
-  const pickPlaceRef = useRef<(hit: GeocodeHit) => void>(() => {});
-
   const loadMap = useCallback(async (bbox: [number, number, number, number]) => {
     if (stepRef.current !== 0) return;
     visibleBboxRef.current = bbox;
@@ -247,6 +212,44 @@ function NewScanPageContent() {
     if (label) setPlaceLabel(label);
     else setPlaceLabel("Zona señalada en mapa");
   }, [radiusKm]);
+
+  if (ent.loading) {
+    return (
+      <div className="flex h-full items-center justify-center p-8 text-sm text-ink-muted">
+        Cargando scan…
+      </div>
+    );
+  }
+
+  if (!ent.loggedIn) {
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <PaywallCard
+          title="Inicia sesión para usar el scan"
+          description="El plan Gratis incluye 1 scan al mes y acceso a oportunidades con límites. El análisis IA y las fichas completas son de pago."
+          primaryHref={`/iniciar-sesion?next=${encodeURIComponent("/app/scan/nuevo")}`}
+          primaryLabel="Iniciar sesión"
+          secondaryHref="/registro"
+          secondaryLabel="Crear cuenta gratis"
+        />
+      </div>
+    );
+  }
+
+  if (ent.loggedIn && ent.scansRemaining === 0) {
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <PaywallCard
+          title="Límite de scan alcanzado"
+          description={`Tu plan ${ent.planName} permite ${ent.scansLimit ?? 1} scan al mes. Ya has usado ${ent.scansUsed ?? ent.scansLimit}.`}
+          primaryHref="/app/premium?plan=starter"
+          primaryLabel="Ampliar plan"
+          secondaryHref="/app/oportunidades"
+          secondaryLabel="Ver oportunidades"
+        />
+      </div>
+    );
+  }
 
   function pickPlace(hit: GeocodeHit) {
     const cp = cpFromGeocodeLabel(hit.label);
