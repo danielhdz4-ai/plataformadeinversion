@@ -93,7 +93,7 @@ export async function loadNationalBrowseRows(
     return (data ?? []) as Row[];
   }
 
-  let rows = await query(opts.preferThumbnail !== false);
+  const rows = await query(opts.preferThumbnail !== false);
   if (rows.length < limit && opts.preferThumbnail !== false) {
     const extra = await query(false);
     const seen = new Set(rows.map((r) => r.id));

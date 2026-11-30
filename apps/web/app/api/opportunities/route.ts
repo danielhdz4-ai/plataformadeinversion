@@ -338,7 +338,6 @@ export async function GET(req: NextRequest) {
     const entPromise = loadEntitlements();
 
     let items: ReturnType<typeof rowToCard>[];
-    let scanned: number;
     let source: "stored" | "fallback" | "escaparate" | "national" = "national";
 
     const storedCards = !cp
@@ -350,7 +349,7 @@ export async function GET(req: NextRequest) {
       const rows = await loadStoredFlags(supabase, cp, max);
       items = rows.map(rowToCard);
     }
-    scanned = storedCards.length;
+    const scanned = storedCards.length;
 
     const seen = new Set(items.map((r) => r.id));
     const need = max - items.length;
