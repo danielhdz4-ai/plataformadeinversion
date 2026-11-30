@@ -88,7 +88,7 @@ export const PLANS: Record<PlanId, Plan> = {
     priceMonthlyEur: 0,
     tagline: "Vista previa: conoce la plataforma con límites claros.",
     limits: {
-      showcaseListings: 10,
+      showcaseListings: 48,
       scansPerMonth: 1,
       savedListings: 5,
       alerts: 0,
@@ -107,7 +107,7 @@ export const PLANS: Record<PlanId, Plan> = {
       pdfReport: false,
     },
     rows: {
-      showcase: "Vista previa (10 oportunidades)",
+      showcase: "Vista previa (48 · algunas bloqueadas)",
       detail: "Vista previa sin ficha completa",
       scans: "1 al mes",
       calculator: "Básica",

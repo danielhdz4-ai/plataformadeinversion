@@ -40,6 +40,8 @@ export type RadarOpportunityCardProps = {
   index?: number | null;
   compareSelected?: boolean;
   onCompareToggle?: () => void;
+  /** Plan Gratis: ficha opaca para incentivar upgrade. */
+  teaserLocked?: boolean;
 };
 
 export function RadarOpportunityCard({
@@ -62,6 +64,7 @@ export function RadarOpportunityCard({
   index = null,
   compareSelected = false,
   onCompareToggle,
+  teaserLocked = false,
 }: RadarOpportunityCardProps) {
   const ent = useEntitlements();
   const { openPaywall } = usePaywallModal();
@@ -150,8 +153,19 @@ export function RadarOpportunityCard({
         <ListingThumbnailImg
           listingId={listingId}
           thumbnailUrl={thumbnailUrl}
-          className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.06]"
+          className={`h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.06] ${
+            teaserLocked ? "scale-105 blur-md brightness-75" : ""
+          }`}
         />
+        {teaserLocked && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-void/55 px-4 text-center backdrop-blur-[2px]">
+            <span className="rounded-full border border-lime/40 bg-void/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-lime">
+              Plus
+            </span>
+            <p className="text-xs font-semibold text-ink">Oportunidad bloqueada</p>
+            <p className="text-[11px] text-ink-muted">Desbloquea contacto, análisis y enlace al portal</p>
+          </div>
+        )}
 
         <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/35 to-transparent p-3 pb-8">
           <div className="flex flex-wrap gap-1.5">
@@ -204,16 +218,31 @@ export function RadarOpportunityCard({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3">
+      <div
+        className={`flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3 ${teaserLocked ? "select-none" : ""}`}
+      >
         <Link
-          href={fichaHref}
-          onClick={(e) => e.stopPropagation()}
-          className="line-clamp-2 text-[13px] font-semibold leading-snug text-ink transition hover:text-lime"
+          href={teaserLocked ? "/app/premium?plan=starter" : fichaHref}
+          onClick={(e) => {
+            if (teaserLocked) {
+              e.stopPropagation();
+              openPaywall("showcase_teaser");
+              return;
+            }
+            e.stopPropagation();
+          }}
+          className={`line-clamp-2 text-[13px] font-semibold leading-snug text-ink transition hover:text-lime ${
+            teaserLocked ? "blur-[3px]" : ""
+          }`}
         >
           {cleanTitle}
         </Link>
         {(city || ageLabel) && (
-          <p className="mt-1 flex flex-wrap items-center gap-1.5 truncate text-xs text-ink-muted">
+          <p
+            className={`mt-1 flex flex-wrap items-center gap-1.5 truncate text-xs text-ink-muted ${
+              teaserLocked ? "blur-[3px]" : ""
+            }`}
+          >
             <span className="truncate">
               {[city ? decodeListingTitle(city) : null, ageLabel ? ageLabel.replace(/^·\s*/, "") : null]
                 .filter(Boolean)
@@ -235,7 +264,7 @@ export function RadarOpportunityCard({
             </p>
           )}
 
-        <div className="mt-3">
+        <div className={`mt-3 ${teaserLocked ? "blur-[4px]" : ""}`}>
           <p className="text-[22px] font-extrabold leading-none tabular-nums tracking-tight text-ink">
             {price.toLocaleString("es-ES")} €
           </p>
@@ -295,7 +324,15 @@ export function RadarOpportunityCard({
         )}
 
         <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
-          {portalAllowed ? (
+          {teaserLocked ? (
+            <Link
+              href="/app/premium?plan=starter"
+              onClick={(e) => e.stopPropagation()}
+              className="btn-cta col-span-2 rounded-xl py-2.5 text-center text-xs font-black uppercase tracking-wide text-lime-ink"
+            >
+              Suscríbete para verla ya
+            </Link>
+          ) : portalAllowed ? (
             <a
               href={sourceUrl!}
               target="_blank"
@@ -321,26 +358,27 @@ export function RadarOpportunityCard({
               {isAuction ? "Pujar" : "Contactar"}
             </button>
           )}
-          {analyzeAllowed ? (
-            <Link
-              href={fichaHref}
-              onClick={(e) => e.stopPropagation()}
-              className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink transition hover:border-lime/60 hover:text-lime"
-            >
-              Analizar
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                openPaywall("listing_analyze");
-              }}
-              className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink transition hover:border-lime/60 hover:text-lime"
-            >
-              Analizar
-            </button>
-          )}
+          {!teaserLocked &&
+            (analyzeAllowed ? (
+              <Link
+                href={fichaHref}
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink transition hover:border-lime/60 hover:text-lime"
+              >
+                Analizar
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openPaywall("listing_analyze");
+                }}
+                className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink transition hover:border-lime/60 hover:text-lime"
+              >
+                Analizar
+              </button>
+            ))}
         </div>
       </div>
     </article>
