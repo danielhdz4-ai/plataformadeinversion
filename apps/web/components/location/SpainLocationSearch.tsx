@@ -1,7 +1,9 @@
 "use client";
 
 import type { GeocodeHit } from "@/lib/map/geocode-spain";
+import { extractPostalFromQuery } from "@/lib/map/geocode-spain";
 import { useSpainGeocodeSuggestions } from "@/lib/hooks/use-spain-geocode-suggestions";
+import { useEffect, useRef } from "react";
 
 type Props = {
   value: string;
@@ -21,6 +23,18 @@ export function SpainLocationSearch({
   inputClassName,
 }: Props) {
   const { suggestions, loading, error, isCompleteCp } = useSpainGeocodeSuggestions(value);
+  const lastAutoCp = useRef<string | null>(null);
+
+  useEffect(() => {
+    const parsed = extractPostalFromQuery(value.trim());
+    if (!parsed || suggestions.length === 0) return;
+    const { postal: cp } = parsed;
+    if (lastAutoCp.current === cp) return;
+    const exact = suggestions.find((s) => s.label.includes(cp)) ?? suggestions[0];
+    if (!exact) return;
+    lastAutoCp.current = cp;
+    onPick(exact);
+  }, [suggestions, value, onPick]);
 
   /** Enter resuelve directo si aún no había sugerencias (CP recién escrito, red lenta…). */
   async function resolveAndPick() {

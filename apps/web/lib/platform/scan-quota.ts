@@ -10,7 +10,8 @@ export async function scansUsedThisMonth(userId: string): Promise<number> {
     .from("scans")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
-    .gte("created_at", start.toISOString());
+    .gte("created_at", start.toISOString())
+    .neq("status", "failed");
   if (error) {
     console.warn("scan quota count", error.message);
     return 0;
