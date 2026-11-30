@@ -88,7 +88,7 @@ Para ocultar el botón: `NEXT_PUBLIC_GOOGLE_AUTH=0` en env.
 
 1. [Google Search Console](https://search.google.com/search-console).
 2. **Añadir propiedad** → **Prefijo de URL** → `https://radarinversion.com` (o propiedad de dominio `radarinversion.com` si quieres cubrir www).
-3. Verificación recomendada: **registro TXT en DNS** (Namecheap) o **meta tag** en la home (si más adelante añadimos verificación en `layout`).
+3. Verificación: **Etiqueta HTML** en la home (ya en `apps/web/app/layout.tsx` → `metadata.verification.google`), o TXT en DNS.
 4. Tras verificar: enviar sitemap `https://radarinversion.com/sitemap.xml` (ya existe en la app).
 
 ---
