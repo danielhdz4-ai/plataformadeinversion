@@ -21,13 +21,23 @@ Si el secret `VERCEL_TOKEN` de GitHub está caducado, renovarlo en [vercel.com/a
 (team **danielhdz4-ais-projects**) y ejecutar `pnpm ops:stripe:vercel:dispatch` — el workflow
 **Sync Stripe env to Vercel** usa ese token vía API.
 
-## Webhook en Stripe Dashboard
+## Webhook
 
-URL: `https://radarinversion.com/api/stripe/webhook`
+**URL en Stripe (producción):** `https://radarinversion.com/api/stripe/webhook`
 
-Eventos: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`.
+**Crear automáticamente** (si `STRIPE_SECRET_KEY` tiene permiso):
 
-Copiar el signing secret a `STRIPE_WEBHOOK_SECRET` y volver a ejecutar `pnpm ops:stripe:vercel`.
+```bash
+pnpm ops:stripe:webhook
+```
+
+Escribe `STRIPE_WEBHOOK_SECRET` en local y muestra el `whsec_…` (solo al crear el endpoint).
+
+**Eventos:** `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`.
+
+Copiar el signing secret a Vercel (`STRIPE_WEBHOOK_SECRET`) y redeploy, o `pnpm ops:stripe:vercel:dispatch` con `VERCEL_TOKEN` válido.
+
+En [Stripe → Webhooks](https://dashboard.stripe.com/webhooks) debe existir el destino `https://radarinversion.com/api/stripe/webhook` con los 4 eventos anteriores. **Reveal** → `STRIPE_WEBHOOK_SECRET` en Vercel.
 
 Si el webhook aún no está activo, tras pagar Checkout redirige a Configuración y `/api/stripe/confirm` sincroniza el plan.
 

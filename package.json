@@ -32,7 +32,8 @@
     "ops:resend:vercel": "node scripts/ops/vercel-env-resend.mjs",
     "ops:resend:vercel-api": "node scripts/ops/vercel-env-resend-api.mjs",
     "ops:stripe:vercel": "node scripts/ops/vercel-env-stripe-api.mjs",
-    "ops:stripe:vercel:dispatch": "node scripts/ops/sync-stripe-vercel-dispatch.mjs"
+    "ops:stripe:vercel:dispatch": "node scripts/ops/sync-stripe-vercel-dispatch.mjs",
+    "ops:stripe:webhook": "node scripts/ops/stripe-create-webhook.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
