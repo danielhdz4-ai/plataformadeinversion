@@ -17,9 +17,9 @@ export function ScanQuotaChip() {
       className="hidden rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink-muted transition hover:border-lime/50 sm:inline-block"
       title="Scans incluidos en tu plan este mes"
     >
-      Scan:{" "}
+      Scan gratis:{" "}
       <span className={left === 0 ? "text-red-400" : "text-lime"}>
-        {left}/{limit}
+        {left} de {limit} este mes
       </span>
     </Link>
   );
