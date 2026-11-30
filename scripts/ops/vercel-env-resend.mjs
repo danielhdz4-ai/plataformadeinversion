@@ -13,7 +13,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const web = join(root, "apps/web");
 const scope = process.env.VERCEL_SCOPE ?? "danielhdz4-ais-projects";
 
-const KEYS = ["RESEND_API_KEY", "EMAIL_FROM", "CONTACT_TO_EMAIL", "OPS_ALERT_EMAIL"];
+const KEYS = [
+  "RESEND_API_KEY",
+  "EMAIL_FROM",
+  "CONTACT_TO_EMAIL",
+  "OPS_ALERT_EMAIL",
+  "NEXT_PUBLIC_CONTACT_EMAIL",
+];
 
 function loadEnv(path) {
   const out = {};

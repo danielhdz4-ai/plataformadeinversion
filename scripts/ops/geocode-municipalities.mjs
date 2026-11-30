@@ -38,7 +38,7 @@ for (const city of cities.slice(0, 400)) {
   try {
     const resp = await fetch(
       `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&countrycodes=es&addressdetails=1`,
-      { headers: { "User-Agent": "plataformadeinversion/1.0 (dev@radarinversion.com)" } }
+      { headers: { "User-Agent": "plataformadeinversion/1.0 (info@radarinversion.com)" } }
     );
     if (resp.status !== 200) {
       await sleep(3000);

@@ -51,7 +51,12 @@ const dryRun = process.argv.includes("--dry-run") || !apply;
 const token = env.SUPABASE_ACCESS_TOKEN?.trim();
 const resendKey = env.RESEND_API_KEY?.trim();
 const siteUrl = (env.NEXT_PUBLIC_SITE_URL ?? "https://radarinversion.com").trim();
-const { adminEmail, senderName } = parseEmailFrom(env.EMAIL_FROM);
+const { senderName } = parseEmailFrom(env.EMAIL_FROM);
+const smtpAdmin =
+  env.SMTP_ADMIN_EMAIL?.trim() ||
+  env.CONTACT_TO_EMAIL?.trim() ||
+  env.OPS_ALERT_EMAIL?.trim() ||
+  "info@radarinversion.com";
 
 if (!token) {
   console.error(
@@ -74,7 +79,7 @@ const payload = {
   external_email_enabled: true,
   mailer_secure_email_change_enabled: true,
   mailer_autoconfirm: true,
-  smtp_admin_email: adminEmail,
+  smtp_admin_email: smtpAdmin,
   smtp_sender_name: senderName,
   smtp_host: "smtp.resend.com",
   smtp_port: "587",
@@ -106,7 +111,7 @@ if (dryRun) {
         ok: true,
         dryRun: true,
         projectRef: PROJECT_REF,
-        smtp: { host: payload.smtp_host, port: payload.smtp_port, adminEmail, senderName },
+        smtp: { host: payload.smtp_host, port: payload.smtp_port, smtpAdmin, senderName },
         templateSubjects: Object.fromEntries(
           Object.entries(payload).filter(([k]) => k.startsWith("mailer_subjects_")),
         ),
@@ -150,7 +155,7 @@ console.log(
     ok: true,
     projectRef: PROJECT_REF,
     smtp_host: "smtp.resend.com",
-    smtp_admin_email: adminEmail,
+    smtp_admin_email: smtpAdmin,
     templates: Object.keys(templates).filter((k) => k.startsWith("mailer_subjects_")),
     note: "Rate limit Auth por defecto ~30 correos/h; sube en Dashboard → Auth → Rate limits si hace falta.",
   }),

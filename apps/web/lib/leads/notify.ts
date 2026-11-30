@@ -1,8 +1,8 @@
+import { opsContactEmail } from "@/lib/contact-email";
 import { investorLeadAckEmail, investorLeadOpsEmail, ownerLeadAckEmail, ownerLeadOpsEmail } from "@/lib/email/lifecycle-templates";
 import { sendResendEmail } from "@/lib/email/resend";
-import { LEGAL } from "@/lib/legal-config";
 
-const CONTACT_TO = process.env.CONTACT_TO_EMAIL?.trim() || LEGAL.email;
+const CONTACT_TO = opsContactEmail();
 
 export async function notifyOwnerLead(fields: Record<string, unknown>, replyTo: string) {
   const ack = ownerLeadAckEmail();

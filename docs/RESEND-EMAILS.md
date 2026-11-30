@@ -6,8 +6,10 @@
 |----------|-----|
 | `RESEND_API_KEY` | API Resend (prod: Vercel `encrypted` o GitHub Secret) |
 | `EMAIL_FROM` | Remitente verificado, p. ej. `Radar Inversión <alertas@radarinversion.com>` |
-| `CONTACT_TO_EMAIL` | Buzón ops para leads y respuestas |
+| `CONTACT_TO_EMAIL` | Buzón ops para leads y respuestas (`info@radarinversion.com`) |
 | `OPS_ALERT_EMAIL` | Alertas de uptime y scrape (jobs) |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Email en footer, legal y `mailto:` |
+| `SMTP_ADMIN_EMAIL` | Admin SMTP Supabase Auth (avisos internos; por defecto `info@radarinversion.com`) |
 
 Sincronizar a Vercel: `pnpm ops:resend:vercel` (sesión `danielhdz4-ai`). Prueba: `pnpm ops:resend:test`.
 
