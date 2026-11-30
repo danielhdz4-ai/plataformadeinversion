@@ -32,6 +32,8 @@ jobs:
         env:
           CITY_SLUG: ${{ matrix.city }}
           MAX_LISTINGS: "3000"
+          KELIFY_FETCH_PAGES: "20"
+          KELIFY_USE_PLAYWRIGHT: "0"
           KELIFY_SCROLL_ROUNDS: "45"
           KELIFY_EMAIL: ${{ secrets.KELIFY_EMAIL }}
           KELIFY_PASSWORD: ${{ secrets.KELIFY_PASSWORD }}

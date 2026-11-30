@@ -3,21 +3,12 @@
  * Fases: renta CP → sync ROI numérico → precompute → absurdos → oportunidades.
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { loadJobEnv } from "./lib/load-env.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
-for (const rel of [".env.local", "apps/web/.env.local", "/tmp/vercel-prod.env"]) {
-  try {
-    for (const line of readFileSync(path.join(root, rel), "utf8").split(/\r?\n/)) {
-      if (!line.includes("=") || line.trim().startsWith("#")) continue;
-      const i = line.indexOf("=");
-      const k = line.slice(0, i).trim();
-      if (!process.env[k]) process.env[k] = line.slice(i + 1).trim();
-    }
-  } catch {}
-}
+loadJobEnv();
 
 const steps = [
   "scripts/jobs/refresh-rent-stats-by-postal.mjs",

@@ -144,11 +144,45 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     );
   }
 
+  async function listingsInZoneRelaxed() {
+    if (!polygon) return [];
+    const geojson = JSON.stringify(polygon);
+    const admin = createAdminClient();
+    const { data: inPoly } = await admin.rpc("listings_in_polygon", { geojson });
+    const ids = ((inPoly ?? []) as { id: string }[]).map((r) => r.id);
+    if (ids.length === 0) return [];
+
+    let q = supabase
+      .from("listings")
+      .select(
+        `
+        id, title, price, source_url, city, postal_code, source_portal, thumbnail_url,
+        bedrooms, bathrooms, sqm,
+        listing_investment ( rent_est, rent_confidence, roi_gross )
+      `
+      )
+      .in("id", ids)
+      .eq("status", "active")
+      .eq("operation", "sale")
+      .gte("price", priceMin)
+      .lte("price", priceMax);
+    if (scanFilters.sourcePortals?.length) {
+      q = q.in("source_portal", scanFilters.sourcePortals);
+    }
+    const { data: rows } = await q;
+    return rows ?? [];
+  }
+
   let displayResults = rankedResults;
   let usedMapFallback = false;
+  let usedRelaxedZoneFallback = false;
 
   if (displayResults.length === 0) {
-    const zoneRows = await listingsInZoneFiltered();
+    let zoneRows = await listingsInZoneFiltered();
+    if (zoneRows.length === 0) {
+      zoneRows = await listingsInZoneRelaxed();
+      usedRelaxedZoneFallback = zoneRows.length > 0;
+    }
     if (zoneRows.length > 0) {
       usedMapFallback = rawResults.length === 0;
       const mapped = zoneRows
@@ -268,6 +302,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     polygon,
     filters: scanFilters,
     usedMapFallback,
+    usedRelaxedZoneFallback,
     usedRankFilter,
   });
 }

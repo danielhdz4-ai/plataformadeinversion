@@ -8,4 +8,13 @@ export const HABITACLIA_SALE_ZONES = [
   { path: "/comprar/viviendas/vizcaya-provincia/bilbao/s", name: "Bilbao", ccaa: "País Vasco", lat: 43.263, lon: -2.935 },
   { path: "/comprar/viviendas/zaragoza-provincia/zaragoza-capital/s", name: "Zaragoza", ccaa: "Aragón", lat: 41.6488, lon: -0.8891 },
   { path: "/comprar/viviendas/alicante-provincia/alicante-alacant/s", name: "Alicante", ccaa: "Comunitat Valenciana", lat: 38.3452, lon: -0.481 },
+  { path: "/comprar/viviendas/murcia-provincia/murcia-capital/s", name: "Murcia", ccaa: "Región de Murcia", lat: 37.9922, lon: -1.1307 },
+  { path: "/comprar/viviendas/granada-provincia/granada-capital/s", name: "Granada", ccaa: "Andalucía", lat: 37.1773, lon: -3.5986 },
+  { path: "/comprar/viviendas/las-palmas-provincia/las-palmas-de-gran-canaria/s", name: "Las Palmas", ccaa: "Canarias", lat: 28.1235, lon: -15.4363 },
+  { path: "/comprar/viviendas/baleares-provincia/palma-de-mallorca/s", name: "Palma", ccaa: "Illes Balears", lat: 39.5696, lon: 2.6502 },
+  { path: "/comprar/viviendas/valladolid-provincia/valladolid-capital/s", name: "Valladolid", ccaa: "Castilla y León", lat: 41.6523, lon: -4.7245 },
+  { path: "/comprar/viviendas/a-coruna-provincia/a-coruna-capital/s", name: "A Coruña", ccaa: "Galicia", lat: 43.3623, lon: -8.4115 },
+  { path: "/comprar/viviendas/asturias-provincia/gijon/s", name: "Gijón", ccaa: "Asturias", lat: 43.5322, lon: -5.6611 },
+  { path: "/comprar/viviendas/cordoba-provincia/cordoba-capital/s", name: "Córdoba", ccaa: "Andalucía", lat: 37.8882, lon: -4.7794 },
+  { path: "/comprar/viviendas/cantabria-provincia/santander/s", name: "Santander", ccaa: "Cantabria", lat: 43.4623, lon: -3.81 },
 ];

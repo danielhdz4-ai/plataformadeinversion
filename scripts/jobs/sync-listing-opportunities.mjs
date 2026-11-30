@@ -2,25 +2,9 @@
  * Marca listings activos en venta con is_opportunity + score (job nocturno / post-ROI).
  */
 import { createClient } from "@supabase/supabase-js";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { loadJobEnv } from "./lib/load-env.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-for (const p of [join(root, ".env.local"), join(root, "apps/web/.env.local")]) {
-  try {
-    const raw = readFileSync(p, "utf8");
-    for (const line of raw.split("\n")) {
-      const m = line.match(/^(NEXT_PUBLIC_SUPABASE_URL|SUPABASE_SERVICE_ROLE_KEY)=(.+)$/);
-      if (!m) continue;
-      const v = m[2].trim().replace(/^["']|["']$/g, "");
-      if (m[1].startsWith("NEXT_PUBLIC")) process.env.NEXT_PUBLIC_SUPABASE_URL = v;
-      else process.env.SUPABASE_SERVICE_ROLE_KEY = v;
-    }
-  } catch {
-    /* skip */
-  }
-}
+loadJobEnv();
 import {
   computeListingOpportunity,
   qualifiesAsOpportunity,
