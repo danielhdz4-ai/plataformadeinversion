@@ -80,7 +80,7 @@ function defaultOportunidadFilters(): ScanRunFilters {
     minDiscountPct: 0,
     minOpportunityScore: 0,
     minRoiGross: 0,
-    maxScrapedAgeDays: 14,
+    maxScrapedAgeDays: null,
     onlyWithRoi: false,
     priceMax: 2_000_000,
   };

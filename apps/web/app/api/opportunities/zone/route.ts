@@ -73,7 +73,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Los datos de la zona no son válidos.", code: "VALIDATION" }, { status: 400 });
   }
 
-  const { lat, lng, waitScrape, chollosOnly } = parsed.data;  const limit = Math.min(400, parsed.data.limit ?? 400);
+  const { lat, lng, waitScrape, chollosOnly } = parsed.data;
+  const limit = Math.min(400, parsed.data.limit ?? 400);
   const cp = await resolveCp(lat, lng, parsed.data.cp);
   const cpBbox = parsed.data.cpBbox ?? null;
   const requestedRadius =
@@ -82,8 +83,8 @@ export async function POST(req: NextRequest) {
   const live = parsed.data.live !== false;
 
   /**
-   * Zona fría: si la última importación de ese CP es antigua (o no hay),
-   * refrescamos antes de responder para no servir inventario envejecido.
+   * Zona fría: con `waitScrape` bloqueamos; si no, importamos en segundo plano
+   * y devolvemos inventario ya en BD (respuesta rápida).
    */
   let staleRefresh: { ageHours: number | null; refreshed: boolean } | null = null;
   if (live && parsed.data.cp) {
@@ -122,7 +123,7 @@ export async function POST(req: NextRequest) {
     });
   };
 
-  if (live && (waitScrape || staleRefresh)) {
+  if (live && waitScrape) {
     try {
       const coldMs = Number(process.env.CP_COLD_ZONE_TIMEOUT_MS ?? "60000");
       const ingested = await promiseWithTimeout(
@@ -144,6 +145,8 @@ export async function POST(req: NextRequest) {
     } catch (e) {
       scrapeMeta = { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
+  } else if (live && staleRefresh) {
+    runBackgroundIngest();
   }
 
   const supabase = await getDbClient();
