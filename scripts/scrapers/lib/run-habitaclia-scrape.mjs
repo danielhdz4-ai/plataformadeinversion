@@ -7,6 +7,7 @@ import {
   zoneFallbackGeo,
 } from "./habitaclia-api.mjs";
 import { nearAnchor, normalizeCp } from "./cp-utils.mjs";
+import { archiveUnseenInZone } from "./stale-zone-archive.mjs";
 
 const PORTAL = "habitaclia";
 
@@ -38,6 +39,9 @@ export async function runHabitacliaSale(options = {}) {
 
   let inserted = 0;
   let cards = 0;
+  let archived = 0;
+  const archiveStale = process.env.ARCHIVE_STALE !== "0";
+  const archiveRadiusKm = Number(process.env.HABITACLIA_ARCHIVE_RADIUS_KM ?? "32");
 
   const zoneCapReached = (zoneInserted) =>
     perZoneLimit > 0 ? zoneInserted >= perZoneLimit : inserted >= globalLimit;
@@ -53,12 +57,15 @@ export async function runHabitacliaSale(options = {}) {
         zoneFallbackGeo(zone);
       if (!zoneGeo) continue;
 
+      const seenExternalIds = new Set();
+
       for (let pageNum = 1; pageNum <= maxPages && !zoneCapReached(zoneInserted); pageNum++) {
         const { listings } = await fetchHabitacliaWithBrowser(browser, zone.path, pageNum);
         if (listings.length === 0) break;
         cards += listings.length;
 
         for (const mapped of listings) {
+          if (mapped.externalId) seenExternalIds.add(String(mapped.externalId));
           if (zoneCapReached(zoneInserted)) break;
           if (!mapped.externalId || mapped.price == null || mapped.price < 5000) continue;
           const anchorPt = cpAnchor
@@ -120,6 +127,17 @@ export async function runHabitacliaSale(options = {}) {
         }
         await sleep(Number(process.env.PAUSE_MS ?? "2000"));
       }
+
+      if (archiveStale && !dryRun() && seenExternalIds.size >= 5) {
+        const arch = await archiveUnseenInZone(supabase, {
+          sourcePortal: PORTAL,
+          zoneCenter: { lat: zoneGeo.lat, lng: zoneGeo.lon },
+          zoneRadiusKm: archiveRadiusKm,
+          seenExternalIds,
+          minSeen: 5,
+        });
+        archived += arch.archived ?? 0;
+      }
     }
 
     await supabase
@@ -128,10 +146,19 @@ export async function runHabitacliaSale(options = {}) {
         status: "completed",
         finished_at: new Date().toISOString(),
         listings_inserted: inserted,
+        error_message: archived > 0 ? `archived_unseen:${archived}` : null,
       })
       .eq("id", run.id);
 
-    return { ok: true, portal: PORTAL, zones: zones.length, cards, inserted, dryRun: dryRun() };
+    return {
+      ok: true,
+      portal: PORTAL,
+      zones: zones.length,
+      cards,
+      inserted,
+      archived,
+      dryRun: dryRun(),
+    };
   } catch (e) {
     await supabase
       .from("scrape_runs")

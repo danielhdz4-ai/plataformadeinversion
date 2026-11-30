@@ -22,8 +22,18 @@ Radar Inversión se vende como herramienta **profesional**: cada cifra visible d
 | Kelify | Descuentos banco/activo | `scrape-kelify-*.yml` |
 | Hipoges / Solvia | REO | `scrape-bank-portals.yml` |
 | Altamira / Servihabitat | REO | `scrape-bank-portals.yml` |
-| habitaclia | Complemento P1 | `scrape-p1-portals.yml` |
+| habitaclia | Complemento P1; vivo en cron + archivo por ciudad | `scrape-p1-portals.yml` |
 | Idealista | **No productivo** (bloqueos); excluido del ingest por defecto | — |
+
+## Frescura y bajas (no mostrar vendidos/retirados)
+
+1. **Live en cada run**: los scrapers tocan `last_seen_at` (y `scraped_at`) al ver el anuncio en el portal **en ese momento** — no es un volcado estático.
+2. **Scan / ingestión por polígono** (tiempo casi real para el usuario): tras raspar la zona, `archive_stale_listings_in_polygon` pasa a `archived` las ventas en el polígono cuyo `last_seen_at` es anterior al inicio del ingest (portales: fotocasa, pisos, kelify, habitaclia).
+3. **P1 habitaclia por ciudad**: al terminar cada capital, `archiveUnseenInZone` archiva habitaclia **activos** en el bbox de la ciudad que **no** salieron en ese paso (mismo patrón que distritos Fotocasa). `ARCHIVE_STALE=0` lo desactiva.
+4. **UI / oportunidades**: consultas con `status = active`; feed de chollos exige `scraped_at` reciente (ventana 14 días). Los `archived` no se listan; `purge-archived-listings` borra el histórico >90 días.
+5. **Batch nacional P1** (1×/día): no es streaming continuo; la «casi tiempo real» del producto es **scan + ingestión de zona** y crons Kelify/tier.
+
+Objetivo: ampliar ciudades **aumenta cobertura viva**, no antigua, siempre que el cron P1 corra y el archivo por zona esté activo.
 
 ## Operación diaria
 
