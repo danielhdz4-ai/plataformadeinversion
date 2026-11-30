@@ -27,7 +27,7 @@
 |---|---|---|
 | P0.1 | Job masivo de Catastro (OVC abierto, cobertura de superficie ~98 %) | 🟢 activo, 2 pasadas/día |
 | P0.2 | Usar superficie catastral (solo vivienda 18–1.000 m²) cuando falta m² | 🟢 |
-| P0.3 | Aplicar `rent_reference_for_cp` (SQL manual) | 🟡 pendiente usuario |
+| P0.3 | `rent_reference_for_cp` + caché `rent_stats_by_postal` | 🟢 prod |
 | P0.4 | Notariado real por CP — portal en mantenimiento (bloquea con 502 desde 29/11) | 🔴 externo |
 | P0.4b | Los CPs estimados ya no inflan descuentos ni valoraciones | 🟢 |
 | P0.5 | Rehacer scraper penotariado (portal nuevo) | 🔴 |

@@ -19,6 +19,8 @@
     "geocode:kelify": "node --env-file=.env.local scripts/jobs/geocode-kelify-listings.mjs",
     "notary:sync": "node --env-file=.env.local scripts/jobs/sync-notary-barcelona-cp.mjs",
     "notary:import": "node --env-file=.env.local scripts/jobs/import-notary-json.mjs",
+    "notary:sync-estimated": "node --env-file=.env.local scripts/jobs/sync-notary-estimated-all-cp.mjs",
+    "rent:refresh-cp": "node --env-file=.env.local scripts/jobs/refresh-rent-stats-by-postal.mjs",
     "precompute:roi": "node --env-file=.env.local scripts/jobs/precompute-roi.mjs",
     "sync:roi": "node --env-file=.env.local scripts/jobs/sync-listing-roi.mjs",
     "scrape:tier1": "node --env-file=.env.local scripts/scrapers/pisos-sale-city.mjs",
