@@ -2,7 +2,15 @@ import type { ListingSort } from "@/components/filters/ListingFiltersPanel";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { computeOpportunityMetrics, type OpportunityListingInput } from "@/lib/listing/opportunity-metrics";
 export function sortListingRows<
-  T extends { price: number; roi?: number | null; sqm?: number | null; id?: string; scrapedAt?: string | null }
+  T extends {
+    price: number;
+    roi?: number | null;
+    sqm?: number | null;
+    id?: string;
+    scrapedAt?: string | null;
+    opportunityScore?: number | null;
+    discountPct?: number | null;
+  }
 >(
   rows: T[],
   sort: ListingSort,
@@ -13,7 +21,15 @@ export function sortListingRows<
     const id = row.id;
     const summary = id ? summaries?.[id] : undefined;
     if (summary?.opportunity) return summary.opportunity;
-    return computeOpportunityMetrics(row as OpportunityListingInput, summary ?? null);
+    const base = computeOpportunityMetrics(row as OpportunityListingInput, summary ?? null);
+    if (row.opportunityScore != null || row.discountPct != null) {
+      return {
+        ...base,
+        opportunityScore: row.opportunityScore ?? base.opportunityScore,
+        discountPct: row.discountPct ?? base.discountPct,
+      };
+    }
+    return base;
   };
   switch (sort) {
     case "price_asc":

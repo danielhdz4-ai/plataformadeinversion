@@ -57,6 +57,9 @@ type OppRow = {
 
 type ViewMode = "grid" | "list" | "map";
 
+const FEED_LIMIT = 72;
+const FEED_CACHE_PREFIX = "radar-opp-feed-v2";
+
 type ZoneContext = {
   lat: number;
   lng: number;
@@ -197,37 +200,88 @@ function OportunidadesPageContent() {
     setViewMode(p.defaultView);
   }, [user]);
 
-  const loadFeed = useCallback(async (cp?: string | null) => {
-    setLoading(true);
-    setLoadError(null);
-    setZoneImporting(false);
-    setTotalInZone(null);
-    try {
-      const q = cp ? `?cp=${cp}&limit=200` : "?limit=200";
-      const res = await fetch(`/api/opportunities${q}`);
-      const body = (await res.json()) as {
-        items?: OppRow[];
-        totalQualified?: number;
-        source?: "stored" | "computed" | "escaparate" | "fallback" | "national" | "zone";
-        error?: string;
-        hiddenByPlan?: number;
-      };
-      if (!res.ok) {
-        setLoadError(body.error ?? "No se pudo cargar oportunidades");
-        setItems([]);
-        return;
+  const loadFeed = useCallback(
+    async (cp?: string | null, opts?: { pins?: boolean; background?: boolean }) => {
+      const cacheKey = `${FEED_CACHE_PREFIX}:${cp?.length === 5 ? cp : "national"}`;
+      let showedStale = false;
+      if (!opts?.background && typeof window !== "undefined") {
+        try {
+          const raw = sessionStorage.getItem(cacheKey);
+          if (raw) {
+            const cached = JSON.parse(raw) as {
+              at: number;
+              body: {
+                items?: OppRow[];
+                totalQualified?: number;
+                source?: "stored" | "computed" | "escaparate" | "fallback" | "national" | "zone" | null;
+                hiddenByPlan?: number;
+              };
+            };
+            if (Date.now() - cached.at < 90_000 && (cached.body.items?.length ?? 0) > 0) {
+              setItems(cached.body.items ?? []);
+              setTotalQualified(cached.body.totalQualified ?? 0);
+              setFeedSource(cached.body.source ?? null);
+              setHiddenByPlan(cached.body.hiddenByPlan ?? 0);
+              setLoading(false);
+              showedStale = true;
+            }
+          }
+        } catch {
+          /* caché opcional */
+        }
       }
-      setItems(body.items ?? []);
-      setTotalQualified(body.totalQualified ?? 0);
-      setFeedSource(body.source ?? null);
-      setHiddenByPlan(body.hiddenByPlan ?? 0);
-    } catch {
-      setLoadError("Error de red");
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+
+      if (!opts?.background && !showedStale) setLoading(true);
+      if (!opts?.background) {
+        setLoadError(null);
+        setZoneImporting(false);
+        setTotalInZone(null);
+      }
+      try {
+        const pins = opts?.pins === true;
+        const params = new URLSearchParams({ limit: String(FEED_LIMIT) });
+        if (cp?.length === 5) params.set("cp", cp);
+        if (!pins) params.set("pins", "0");
+        const res = await fetch(`/api/opportunities?${params.toString()}`);
+        const body = (await res.json()) as {
+          items?: OppRow[];
+          totalQualified?: number;
+          source?: "stored" | "computed" | "escaparate" | "fallback" | "national" | "zone";
+          error?: string;
+          hiddenByPlan?: number;
+        };
+        if (!res.ok) {
+          if (!showedStale) {
+            setLoadError(body.error ?? "No se pudo cargar oportunidades");
+            setItems([]);
+          }
+          return;
+        }
+        setItems(body.items ?? []);
+        setTotalQualified(body.totalQualified ?? 0);
+        setFeedSource(body.source ?? null);
+        setHiddenByPlan(body.hiddenByPlan ?? 0);
+        if (typeof window !== "undefined") {
+          try {
+            sessionStorage.setItem(
+              cacheKey,
+              JSON.stringify({ at: Date.now(), body: { items: body.items, totalQualified: body.totalQualified, source: body.source, hiddenByPlan: body.hiddenByPlan } })
+            );
+          } catch {
+            /* quota */
+          }
+        }
+      } catch {
+        if (!showedStale) {
+          setLoadError("Error de red");
+          setItems([]);
+        }
+      } finally {
+        if (!opts?.background) setLoading(false);
+      }
+    },
+    []
+  );
 
   const loadZoneFeed = useCallback(
     async (
@@ -329,8 +383,8 @@ function OportunidadesPageContent() {
 
   useEffect(() => {
     if (zone) void loadZoneFeed(zone, { live: true, waitScrape: false });
-    else void loadFeed(activeCp);
-  }, [zone, activeCp, loadFeed, loadZoneFeed, filters.maxScrapedAgeDays]);
+    else void loadFeed(activeCp, { pins: viewMode === "map" });
+  }, [zone, activeCp, loadFeed, loadZoneFeed, filters.maxScrapedAgeDays, viewMode]);
 
   useEffect(() => {
     if (zone || !activeCp) return;
@@ -381,6 +435,8 @@ function OportunidadesPageContent() {
         scrapedAt: it.scrapedAt,
         roi: it.roi,
         rentConfidence: it.rentConfidence,
+        opportunityScore: it.score,
+        discountPct: it.discountPct,
       })),
       filters,
       sort,
@@ -661,10 +717,8 @@ function OportunidadesPageContent() {
             <>
               <InlineProgress
                 messages={[
-                  "Escaneando el mercado nacional…",
-                  "Comparando precios con las escrituras del Notariado…",
-                  "Calculando rentabilidad y descuento de cada inmueble…",
-                  "Ordenando por score de oportunidad…",
+                  "Cargando el escaparate nacional…",
+                  "Ordenando por score y rentabilidad…",
                 ]}
               />
               <OpportunityFeedSkeleton count={20} />
