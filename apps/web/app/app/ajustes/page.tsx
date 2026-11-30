@@ -10,6 +10,7 @@ import { PrivacySection } from "@/components/settings/PrivacySection";
 import { ProfileSection } from "@/components/settings/ProfileSection";
 import { SecuritySection } from "@/components/settings/SecuritySection";
 import { prefsFromUser } from "@/lib/profile";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { useSession } from "@/lib/ui/use-session";
 
 const TABS = [
@@ -27,6 +28,7 @@ function SettingsView() {
   const params = useSearchParams();
   const router = useRouter();
   const { loading, user, profile, email, isAdmin } = useSession();
+  const ent = useEntitlements();
   const requested = params.get("tab");
   const tab: TabId = TABS.some((t) => t.id === requested) ? (requested as TabId) : "perfil";
 
@@ -67,7 +69,14 @@ function SettingsView() {
                   <UserAvatar name={profile.fullName} email={email} url={profile.avatarUrl} size={44} />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-ink">{profile.fullName || "Tu cuenta"}</p>
-                    <p className="truncate text-[11px] text-ink-muted">{email}</p>
+                    <p className="truncate text-[11px] text-ink-muted">
+                      {email}
+                      {ent.isPaid && (
+                        <span className="ml-2 rounded-sm border border-lime/40 px-1 py-px text-[9px] font-bold uppercase tracking-widest text-lime">
+                          Plus
+                        </span>
+                      )}
+                    </p>
                     {isAdmin && <p className="eyebrow mt-1 text-lime">Administrador</p>}
                   </div>
                 </div>

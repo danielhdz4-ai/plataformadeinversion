@@ -1,4 +1,5 @@
 import { isAdminEmail } from "@/lib/admin";
+import { hasComplimentaryPlus } from "@/lib/plus-grants";
 import { PLANS, type PlanId } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 import type { User } from "@supabase/supabase-js";
@@ -6,7 +7,7 @@ import type { User } from "@supabase/supabase-js";
 /** Plan efectivo del usuario autenticado (o Gratis si no hay sesión). */
 export async function resolvePlanId(user: User | null): Promise<PlanId> {
   if (!user) return "free";
-  if (isAdminEmail(user.email)) return "plus";
+  if (isAdminEmail(user.email) || hasComplimentaryPlus(user.email)) return "plus";
   try {
     const supabase = await createClient();
     const { data } = await supabase
