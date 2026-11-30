@@ -34,7 +34,11 @@ export async function GET(request: Request) {
   }
 
   if (userId) {
-    void sendAccountWelcomeOnce(userId).catch((e) => console.warn("[auth] welcome email", e));
+    try {
+      await sendAccountWelcomeOnce(userId);
+    } catch (e) {
+      console.warn("[auth] welcome email", e);
+    }
   }
 
   return NextResponse.redirect(`${origin}${next}`);

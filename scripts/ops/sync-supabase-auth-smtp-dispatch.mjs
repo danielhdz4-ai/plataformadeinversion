@@ -1,6 +1,6 @@
 /**
  * Dispara GitHub repository_dispatch para aplicar SMTP Resend en Supabase Auth.
- * Lee RESEND y EMAIL_FROM desde .env.local; SUPABASE_ACCESS_TOKEN desde .env o GitHub Secrets en CI.
+ * Lee RESEND, EMAIL_FROM y SUPABASE_ACCESS_TOKEN desde .env.local (preferido: token solo en GitHub Secret, no en payload).
  *
  * Uso: node scripts/ops/sync-supabase-auth-smtp-dispatch.mjs
  */

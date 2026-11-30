@@ -1,4 +1,5 @@
 import { entitlementsFor } from "@/lib/platform/entitlements";
+import { scanMonthlyLimit, scansUsedThisMonth } from "@/lib/platform/scan-quota";
 import { getRequestPlanContext, planLabel } from "@/lib/platform/plan-context";
 import { NextResponse } from "next/server";
 
@@ -21,10 +22,21 @@ export async function GET() {
     ent.canExportListings = true;
     ent.showcaseLimit = null;
   }
+  let scansUsed = 0;
+  let scansLimit: number | null = scanMonthlyLimit(ent.planId);
+  if (user && !isAdmin) {
+    scansUsed = await scansUsedThisMonth(user.id);
+  }
+  if (isAdmin) scansLimit = null;
+
   return NextResponse.json({
     ...ent,
     email: user?.email ?? null,
     isAdmin,
     planLabel: planLabel(ent.planId),
+    scansUsed,
+    scansLimit,
+    scansRemaining:
+      scansLimit == null ? null : Math.max(0, scansLimit - scansUsed),
   });
 }

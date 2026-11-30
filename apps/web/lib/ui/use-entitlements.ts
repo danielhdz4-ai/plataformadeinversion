@@ -8,6 +8,9 @@ export type EntitlementsState = Entitlements & {
   isAdmin: boolean;
   planLabel: string;
   loading: boolean;
+  scansUsed?: number;
+  scansLimit?: number | null;
+  scansRemaining?: number | null;
 };
 
 const FALLBACK: EntitlementsState = {
@@ -23,10 +26,13 @@ const FALLBACK: EntitlementsState = {
   canViewMarketAnalysis: false,
   canUseAiAnalysis: false,
   canExportListings: false,
-  canRunFullScan: true,
+  canRunFullScan: false,
   email: null,
   isAdmin: false,
   loading: true,
+  scansUsed: 0,
+  scansLimit: 1,
+  scansRemaining: 1,
 };
 
 /** Permisos del usuario en cliente (sincronizado con `/api/me/entitlements`). */

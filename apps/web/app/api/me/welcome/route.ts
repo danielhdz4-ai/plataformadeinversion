@@ -15,5 +15,5 @@ export async function POST() {
   }
 
   const result = await sendAccountWelcomeOnce(user.id);
-  return NextResponse.json(result);
+  return NextResponse.json(result, { status: result.sent || result.reason === "already_sent" ? 200 : 503 });
 }

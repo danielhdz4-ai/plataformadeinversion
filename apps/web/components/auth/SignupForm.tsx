@@ -35,25 +35,44 @@ export function SignupForm() {
       return;
     }
     setBusy(true);
-    const { data, error: err } = await createClient().auth.signUp({
-      email: email.trim(),
+    const supabase = createClient();
+    const trimmed = email.trim();
+    const { data, error: err } = await supabase.auth.signUp({
+      email: trimmed,
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         data: { plan_intent: plan, terms_accepted_at: new Date().toISOString() },
       },
     });
-    setBusy(false);
     if (err) {
+      setBusy(false);
       setError(authErrorMessage(err.message));
       return;
     }
-    if (data.session) {
-      void fetch("/api/me/welcome", { method: "POST" }).catch(() => null);
+
+    let hasSession = Boolean(data.session);
+    if (!hasSession && data.user) {
+      const { data: signIn, error: signInErr } = await supabase.auth.signInWithPassword({
+        email: trimmed,
+        password,
+      });
+      if (!signInErr && signIn.session) hasSession = true;
+    }
+
+    if (hasSession) {
+      try {
+        await fetch("/api/me/welcome", { method: "POST" });
+      } catch {
+        /* welcome es best-effort; idempotente en servidor */
+      }
+      setBusy(false);
       router.replace(next);
       router.refresh();
       return;
     }
+
+    setBusy(false);
     setSent(true);
   }
 
@@ -61,8 +80,8 @@ export function SignupForm() {
     return (
       <div className="space-y-5">
         <FormMessage kind="ok">
-          Te hemos enviado un correo a <strong>{email}</strong>. Confirma tu cuenta con el enlace y entrarás directamente
-          en la plataforma.
+          Te hemos enviado un correo a <strong>{email}</strong> para confirmar la cuenta. Al confirmar entrarás en la
+          plataforma y recibirás otro correo de <strong>bienvenida</strong> con enlaces útiles.
         </FormMessage>
         <p className="text-sm text-[var(--ds-mute)]">
           ¿No lo ves? Revisa la carpeta de spam o{" "}
@@ -70,6 +89,12 @@ export function SignupForm() {
             prueba con otro correo
           </button>
           .
+        </p>
+        <Button href={`/iniciar-sesion?next=${encodeURIComponent(next)}`} size="lg" className="w-full">
+          Ya confirmé — iniciar sesión
+        </Button>
+        <p className="text-center text-xs text-[var(--ds-mute)]">
+          Tras confirmar, entras con plan <strong>Gratis</strong>: ves oportunidades con límites, 1 scan/mes y sin análisis IA.
         </p>
       </div>
     );

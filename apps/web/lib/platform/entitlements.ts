@@ -37,7 +37,7 @@ export function entitlementsFor(planId: PlanId, opts?: { loggedIn?: boolean }): 
     canViewMarketAnalysis: isPaid,
     canUseAiAnalysis: (plan.limits.aiAnalysesPerMonth ?? 0) > 0,
     canExportListings: isPaid,
-    canRunFullScan: isPaid || (plan.limits.scansPerMonth ?? 0) > 0,
+    canRunFullScan: loggedIn && (isPaid || (plan.limits.scansPerMonth ?? 0) > 0),
   };
 }
 
