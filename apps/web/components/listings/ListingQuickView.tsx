@@ -15,6 +15,8 @@ import { scoreBreakdownFromMetrics } from "@/lib/listing/opportunity-score-break
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { portalBadge } from "@/lib/portals";
+import { PaywallCard } from "@/components/platform/PaywallCard";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -61,6 +63,7 @@ export function ListingQuickView({
 }) {
   const [fetched, setFetched] = useState<SidePanelListing | null>(null);
   const [full, setFull] = useState(false);
+  const ent = useEntitlements();
   const listingId = listing?.id ?? null;
   const needsFetch = Boolean(listing && !listing.title && !listing.thumbnailUrl);
 
@@ -124,11 +127,13 @@ export function ListingQuickView({
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowLeft" && onPrev) onPrev();
       else if (e.key === "ArrowRight" && onNext) onNext();
-      else if (e.key === "Enter" || e.key.toLowerCase() === "f") setFull(true);
+      else if (e.key === "Enter" || e.key.toLowerCase() === "f") {
+        if (ent.canViewFullListing) setFull(true);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [listingId, full, onClose, onPrev, onNext]);
+  }, [listingId, full, onClose, onPrev, onNext, ent.canViewFullListing]);
 
   const resolved = fetched ?? listing;
   if (!resolved || typeof document === "undefined") return null;
@@ -277,6 +282,20 @@ export function ListingQuickView({
                   </p>
                 )}
 
+                {!ent.canViewMarketAnalysis && !ent.loading && (
+                  <PaywallCard
+                    compact
+                    title="Análisis de mercado"
+                    description="En el plan Gratis ves precio y ROI del escaparate. Valoración, comparables, notariado e INE están en Starter y Plus."
+                    primaryLabel="Desbloquear análisis"
+                    bullets={[
+                      "Ficha completa con gráficos y comparables",
+                      "Enlace al anuncio original en el portal",
+                      "Análisis IA y exportación",
+                    ]}
+                  />
+                )}
+
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <Stat
                     label="ROI bruto"
@@ -315,14 +334,20 @@ export function ListingQuickView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 border-t border-line bg-deep px-5 py-4">
-                <button
-                  type="button"
-                  onClick={() => setFull(true)}
-                  className="rounded-full bg-lime px-5 py-2.5 text-sm font-bold text-lime-ink transition hover:brightness-105"
-                  autoFocus
-                >
-                  Ver ficha completa ⤢
-                </button>
+                {ent.canViewFullListing ? (
+                  <button
+                    type="button"
+                    onClick={() => setFull(true)}
+                    className="rounded-full bg-lime px-5 py-2.5 text-sm font-bold text-lime-ink transition hover:brightness-105"
+                    autoFocus
+                  >
+                    Ver ficha completa ⤢
+                  </button>
+                ) : (
+                  <Link href="/app/premium?plan=starter" className="btn btn-primary">
+                    Ver ficha completa (de pago)
+                  </Link>
+                )}
                 <SaveListingButton listingId={resolved.id} compact />
                 <Link
                   href={calcHref}
@@ -330,15 +355,22 @@ export function ListingQuickView({
                 >
                   Calculadora
                 </Link>
-                {resolved.sourceUrl && (
+                {ent.canViewSourcePortal && resolved.sourceUrl ? (
                   <a
                     href={resolved.sourceUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="ml-auto text-xs font-medium text-ink-muted underline hover:text-ink"
                   >
-                    Ver en {portal.name}
+                    Ver anuncio original en {portal.name}
                   </a>
+                ) : (
+                  <span className="ml-auto text-[11px] text-ink-muted">
+                    Anuncio original:{" "}
+                    <Link href="/app/premium" className="underline hover:text-lime">
+                      planes de pago
+                    </Link>
+                  </span>
                 )}
               </div>
               <p className="hidden px-5 pb-3 text-[10px] text-ink-muted md:block">
@@ -349,7 +381,9 @@ export function ListingQuickView({
         </div>,
         document.body
       )}
-      {full && <ListingFullscreenOverlay listingId={resolved.id} onClose={closeFull} backLabel="Volver al resumen" />}
+      {full && ent.canViewFullListing && (
+        <ListingFullscreenOverlay listingId={resolved.id} onClose={closeFull} backLabel="Volver al resumen" />
+      )}
     </>
   );
 }

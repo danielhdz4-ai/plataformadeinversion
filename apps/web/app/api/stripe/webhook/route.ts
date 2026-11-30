@@ -1,3 +1,4 @@
+import { notifySubscriptionAfterCheckout, notifySubscriptionChange } from "@/lib/email/subscription-notify";
 import { getStripe, stripeConfigured } from "@/lib/stripe/server";
 import { syncCheckoutSession, syncStripeSubscriptionToDb } from "@/lib/stripe/sync";
 import { NextResponse } from "next/server";
@@ -34,14 +35,18 @@ export async function POST(req: Request) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
-        await syncCheckoutSession(session);
+        const sync = await syncCheckoutSession(session);
+        await notifySubscriptionAfterCheckout(session, sync);
         break;
       }
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
-        await syncStripeSubscriptionToDb(sub);
+        const sync = await syncStripeSubscriptionToDb(sub);
+        if (event.type === "customer.subscription.deleted") {
+          await notifySubscriptionChange(event.type, sub, sync);
+        }
         break;
       }
       default:

@@ -1,7 +1,9 @@
 "use client";
 
 import type { ListingAiAnalysis, ListingAiAnalysisResponse } from "@/lib/ai/listing-analysis-types";
-import { isAiPremiumGated } from "@/lib/platform/features";
+import { PaywallCard } from "@/components/platform/PaywallCard";
+import { AnalysisProgress, useAutoStep, type ProgressStep } from "@/components/ui/AnalysisProgress";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -12,6 +14,14 @@ const STRATEGY_LABEL: Record<ListingAiAnalysis["strategy"], string> = {
   hold: "Comprar y mantener",
   pass: "Pasar oportunidad",
 };
+
+const AI_STEPS: ProgressStep[] = [
+  { label: "Datos del inmueble leídos" },
+  { label: "Estudiando su zona", detail: "Escrituras de compraventa, alquileres y tendencia de precios" },
+  { label: "Calculando valor y rentabilidad", detail: "Valoración, ROI bruto y coste real de compra" },
+  { label: "Revisando riesgos y situación legal", detail: "Antigüedad, superficie declarada y señales del anuncio" },
+  { label: "Redactando el informe", detail: "Resumen, estrategia recomendada y rango de reforma" },
+];
 
 type Props = {
   listingId: string;
@@ -26,6 +36,8 @@ export function ListingAiAnalysisBlock({ listingId, compact = false, autoLoadCac
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [premiumRequired, setPremiumRequired] = useState(false);
+  const ent = useEntitlements();
+  const aiStep = useAutoStep(AI_STEPS.length, loading, 3200);
 
   const load = useCallback(
     async (generate: boolean) => {
@@ -79,24 +91,29 @@ export function ListingAiAnalysisBlock({ listingId, compact = false, autoLoadCac
     if (autoLoadCache) void load(false);
   }, [autoLoadCache, load]);
 
-  if (premiumRequired || (isAiPremiumGated() && !analysis)) {
+  if (premiumRequired || (!ent.loading && !ent.canUseAiAnalysis && !analysis)) {
     return (
-      <div className="brasa-card border-amber/30 bg-amber/10 p-3 text-xs text-ink">
-        <p className="font-semibold">Análisis IA — Premium</p>
-        <p className="mt-1 text-ink-muted">
-          Revalorización, reforma estimada y scoring global con Gemini. De momento abierto en beta; luego incluido en
-          Premium.
-        </p>
-        <Link href="/app/premium" className="mt-2 inline-block font-semibold text-lime underline">
-          Ver planes
-        </Link>
-      </div>
+      <PaywallCard
+        compact
+        title="Análisis IA"
+        description="Scoring global, rango de reforma y estrategia de inversión con Gemini. Incluido en Starter (10/mes) y Plus (100/mes)."
+        primaryLabel="Activar Starter o Plus"
+      />
     );
   }
 
   if (!analysis) {
     return (
       <div className="brasa-card p-3">
+        {loading && (
+          <AnalysisProgress
+            variant="modal"
+            title="RadarInversión IA"
+            subtitle="Analizando este inmueble"
+            steps={AI_STEPS}
+            activeIndex={aiStep}
+          />
+        )}
         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-lime">Análisis con IA</p>
         <p className="mt-1 text-xs text-ink-muted">
           Score global, revalorización prudente y rango de reforma con{" "}

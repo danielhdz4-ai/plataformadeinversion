@@ -25,8 +25,10 @@ function PlansView() {
               </>
             ) : (
               <>
-                Elige <strong>Starter</strong> o <strong>Plus</strong> y paga con tarjeta (Stripe). Sin permanencia:
-                puedes cancelar desde Configuración.
+                El plan <strong>Gratis</strong> es una <strong>vista previa</strong>: ves la plataforma con límites. Para
+                fichas completas, análisis de mercado, enlaces al anuncio original, IA y exportación elige{" "}
+                <strong>Starter</strong> o <strong>Plus</strong> y paga con tarjeta (Stripe). Sin permanencia: cancela
+                desde Ajustes o Cuenta y facturación.
               </>
             )}
           </p>

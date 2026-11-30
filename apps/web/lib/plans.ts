@@ -86,7 +86,7 @@ export const PLANS: Record<PlanId, Plan> = {
     id: "free",
     name: "Gratis",
     priceMonthlyEur: 0,
-    tagline: "Para conocer el radar y probar el método.",
+    tagline: "Vista previa: conoce la plataforma con límites claros.",
     limits: {
       showcaseListings: 10,
       scansPerMonth: 1,
@@ -107,8 +107,8 @@ export const PLANS: Record<PlanId, Plan> = {
       pdfReport: false,
     },
     rows: {
-      showcase: "Vista limitada (10 oportunidades)",
-      detail: "Resumen",
+      showcase: "Vista previa (10 oportunidades)",
+      detail: "Vista previa sin ficha completa",
       scans: "1 al mes",
       calculator: "Básica",
       saved: "5",

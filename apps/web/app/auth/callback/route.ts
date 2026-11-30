@@ -1,6 +1,7 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { safeNext } from "@/lib/auth-helpers";
+import { sendAccountWelcomeOnce } from "@/lib/email/account-welcome";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -14,19 +15,26 @@ export async function GET(request: Request) {
 
   if (searchParams.get("error")) return fail();
 
+  let userId: string | undefined;
   try {
     const supabase = await createClient();
     if (code) {
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
       if (error) return fail();
+      userId = data.user?.id;
     } else if (tokenHash && type) {
-      const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+      const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
       if (error) return fail();
+      userId = data.user?.id;
     } else {
       return fail();
     }
   } catch {
     return fail();
+  }
+
+  if (userId) {
+    void sendAccountWelcomeOnce(userId).catch((e) => console.warn("[auth] welcome email", e));
   }
 
   return NextResponse.redirect(`${origin}${next}`);

@@ -1,15 +1,6 @@
-/** Plantillas de email de Radar Inversión (HTML inline, compatible con clientes de correo). */
+/** Plantillas de email de alertas (oportunidades, bajadas de precio). */
 
-const BRAND = {
-  name: "Radar Inversión",
-  site: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://radarinversion.com").replace(/\/$/, ""),
-  ink: "#101418",
-  muted: "#5b6672",
-  accent: "#c2410c",
-  accentSoft: "#fff3ec",
-  line: "#e6e2dc",
-  bg: "#f7f5f1",
-};
+import { EMAIL_BRAND as BRAND, emailLayout, escapeHtml } from "@/lib/email/brand-layout";
 
 function eur(n: number | null | undefined) {
   if (n == null || !Number.isFinite(Number(n))) return "—";
@@ -37,34 +28,6 @@ export type AlertListing = {
   price_drop_pct: number | null;
   price_previous: number | null;
 };
-
-function layout(opts: { title: string; preheader: string; body: string; footer?: string }) {
-  return `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>${opts.title}</title></head>
-<body style="margin:0;padding:0;background:${BRAND.bg};font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${BRAND.ink}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${opts.preheader}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.bg};padding:28px 12px">
-<tr><td align="center">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
-    <tr><td style="padding:0 4px 18px">
-      <span style="display:inline-block;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:${BRAND.accent};font-weight:700">● ${BRAND.name}</span>
-    </td></tr>
-    <tr><td style="background:#fff;border:1px solid ${BRAND.line};border-radius:18px;padding:28px 26px">
-      ${opts.body}
-      <hr style="border:none;border-top:1px solid ${BRAND.line};margin:26px 0 14px"/>
-      <p style="margin:0;font-size:12px;line-height:1.5;color:${BRAND.muted}">
-        Información orientativa calculada con datos de portales y del Catastro. No es asesoramiento financiero ni una tasación oficial.
-      </p>
-    </td></tr>
-    <tr><td style="padding:18px 6px;text-align:center;font-size:12px;color:${BRAND.muted}">
-      ${opts.footer ?? ""}
-      <p style="margin:6px 0 0"><a href="${BRAND.site}" style="color:${BRAND.muted};text-decoration:underline">radarinversion.com</a></p>
-    </td></tr>
-  </table>
-</td></tr></table>
-</body></html>`;
-}
 
 function metric(label: string, value: string, accent = false) {
   return `<td style="padding:10px 12px;border-radius:12px;background:${accent ? BRAND.accentSoft : "#faf9f6"};text-align:left">
@@ -109,14 +72,6 @@ function listingCard(l: AlertListing, index: number) {
   </td></tr>`;
 }
 
-function escapeHtml(s: string) {
-  return String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 export function alertDigestEmail(opts: {
   zoneLabel: string;
   listings: AlertListing[];
@@ -145,7 +100,7 @@ export function alertDigestEmail(opts: {
     <p style="margin:0"><a href="${opts.preferencesUrl}" style="color:${BRAND.muted}">Gestionar alertas</a> · <a href="${opts.unsubscribeUrl}" style="color:${BRAND.muted}">Darse de baja</a></p>`;
   return {
     subject,
-    html: layout({ title: subject, preheader: `${n} inmuebles bajo mercado en ${opts.zoneLabel}`, body, footer }),
+    html: emailLayout({ title: subject, preheader: `${n} inmuebles bajo mercado en ${opts.zoneLabel}`, body, footer }),
   };
 }
 
@@ -162,7 +117,7 @@ export function alertWelcomeEmail(opts: { zoneLabel: string; frequency: string; 
     </p>
     <div style="text-align:center;margin-top:18px"><a href="${BRAND.site}/app/oportunidades" style="display:inline-block;background:${BRAND.ink};color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:12px 22px;border-radius:999px">Explorar ahora</a></div>`;
   const footer = `<p style="margin:0"><a href="${opts.unsubscribeUrl}" style="color:${BRAND.muted}">Darse de baja</a></p>`;
-  return { subject, html: layout({ title: subject, preheader: `Alertas de ${opts.zoneLabel}`, body, footer }) };
+  return { subject, html: emailLayout({ title: subject, preheader: `Alertas de ${opts.zoneLabel}`, body, footer }) };
 }
 
 export function priceDropEmail(opts: {
@@ -178,7 +133,7 @@ export function priceDropEmail(opts: {
     <p style="margin:0 0 8px;font-size:14px;color:${BRAND.muted}">Vendedores que ya han cedido. Suele ser el mejor momento para negociar.</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${opts.listings.map(listingCard).join("")}</table>`;
   const footer = `<p style="margin:0"><a href="${opts.preferencesUrl}" style="color:${BRAND.muted}">Gestionar alertas</a> · <a href="${opts.unsubscribeUrl}" style="color:${BRAND.muted}">Darse de baja</a></p>`;
-  return { subject, html: layout({ title: subject, preheader: `${n} bajadas verificadas`, body, footer }) };
+  return { subject, html: emailLayout({ title: subject, preheader: `${n} bajadas verificadas`, body, footer }) };
 }
 
 export { BRAND };

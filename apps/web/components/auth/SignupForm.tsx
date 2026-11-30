@@ -49,6 +49,7 @@ export function SignupForm() {
       return;
     }
     if (data.session) {
+      void fetch("/api/me/welcome", { method: "POST" }).catch(() => null);
       router.replace(next);
       router.refresh();
       return;

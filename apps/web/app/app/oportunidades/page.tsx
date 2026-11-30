@@ -19,6 +19,11 @@ import { defaultListingFilters } from "@/lib/scan/listing-filter-defaults";
 import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
 import { filtersToUrlSearchParams, mergeUrlFiltersInto } from "@/lib/filters/url-sync";
 import { decodeListingTitle } from "@/lib/decode-html";
+import { PaywallCard } from "@/components/platform/PaywallCard";
+import { prefsFromUser } from "@/lib/profile";
+import { useSession } from "@/lib/ui/use-session";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
+import { InlineProgress } from "@/components/ui/AnalysisProgress";
 import { useListingSummaries } from "@/lib/listing/use-listing-summaries";
 import { AppEmptyState, AppPage, AppPageBody, AppPageHeader, AppPillButton } from "@/components/ui/AppPage";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -109,9 +114,15 @@ function OportunidadesPageContent() {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [summaryMode, setSummaryMode] = useState<"whole" | "rooms">("whole");
   const filtersUrlReady = useRef(false);
+  const initialUrlEmpty = useRef(false);
+  const prefsApplied = useRef(false);
+  const { user } = useSession();
+  const ent = useEntitlements();
+  const [hiddenByPlan, setHiddenByPlan] = useState(0);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    initialUrlEmpty.current = [...params.keys()].length === 0;
     setFilters(mergeUrlFiltersInto(defaultOportunidadFilters(), params));
     const sortParam = params.get("sort");
     if (
@@ -120,7 +131,9 @@ function OportunidadesPageContent() {
       sortParam === "sqm_desc" ||
       sortParam === "roi_desc" ||
       sortParam === "score_desc" ||
-      sortParam === "discount_desc"
+      sortParam === "discount_desc" ||
+      sortParam === "newest" ||
+      sortParam === "price_sqm_asc"
     ) {
       setSort(sortParam);
     }
@@ -163,6 +176,22 @@ function OportunidadesPageContent() {
     router.replace(`/app/oportunidades?${fp.toString()}`, { scroll: false });
   }, [filters, sort, viewMode, activeCp, router, searchParams]);
 
+  useEffect(() => {
+    if (!user || prefsApplied.current || !initialUrlEmpty.current) return;
+    prefsApplied.current = true;
+    const p = prefsFromUser(user);
+    setFilters((f) => ({
+      ...f,
+      minRoiGross: p.minRoi,
+      onlyWithRoi: p.minRoi > 0,
+      minDiscountPct: p.minDiscount,
+      priceMax: p.maxPrice,
+      maxScrapedAgeDays: p.maxAgeDays > 0 ? p.maxAgeDays : null,
+    }));
+    setSort(p.defaultSort);
+    setViewMode(p.defaultView);
+  }, [user]);
+
   const loadFeed = useCallback(async (cp?: string | null) => {
     setLoading(true);
     setLoadError(null);
@@ -176,6 +205,7 @@ function OportunidadesPageContent() {
         totalQualified?: number;
         source?: "stored" | "computed" | "escaparate" | "fallback" | "national" | "zone";
         error?: string;
+        hiddenByPlan?: number;
       };
       if (!res.ok) {
         setLoadError(body.error ?? "No se pudo cargar oportunidades");
@@ -185,6 +215,7 @@ function OportunidadesPageContent() {
       setItems(body.items ?? []);
       setTotalQualified(body.totalQualified ?? 0);
       setFeedSource(body.source ?? null);
+      setHiddenByPlan(body.hiddenByPlan ?? 0);
     } catch {
       setLoadError("Error de red");
       setItems([]);
@@ -406,6 +437,36 @@ function OportunidadesPageContent() {
     return `/app/oportunidades?${fp.toString()}`;
   }, [filters, sort, activeCp, selected]);
 
+  const exportCsv = useCallback(() => {
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const head = ["Título", "Municipio", "CP", "Precio (€)", "m²", "Habitaciones", "Baños", "Descuento (%)", "Score", "ROI bruto (%)", "Renta est. (€/mes)", "Portal", "Enlace"];
+    const lines = filtered.map((r) =>
+      [
+        r.title,
+        r.city,
+        r.postalCode,
+        Math.round(r.price),
+        r.sqm,
+        r.bedrooms,
+        r.bathrooms,
+        r.discountPct != null ? Math.round(r.discountPct * 10) / 10 : "",
+        r.score,
+        r.roi != null ? Math.round(r.roi * 100) / 100 : "",
+        r.rentEst != null ? Math.round(r.rentEst) : "",
+        r.sourcePortal,
+        r.sourceUrl,
+      ]
+        .map(esc)
+        .join(";")
+    );
+    const csv = "\uFEFF" + [head.map(esc).join(";"), ...lines].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `oportunidades-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }, [filtered]);
+
   const selectedIndex = useMemo(
     () => (selected ? filtered.findIndex((r) => r.id === selected) : -1),
     [selected, filtered]
@@ -551,6 +612,13 @@ function OportunidadesPageContent() {
         advancedOpen={advancedOpen}
         onAdvancedOpenChange={setAdvancedOpen}
         zoneLabel={zone?.label ?? null}
+        onApplyView={(v) => {
+          setFilters({ ...defaultOportunidadFilters(), ...v.filters });
+          setSort(v.sort);
+          setViewMode(v.view);
+        }}
+        onExport={exportCsv}
+        canExport={ent.canExportListings}
         zoneCpNote={
           zone && zone.cp
             ? `CP ${zone.cp} · ${Math.round(zone.radiusM / 1000)} km a la redonda`
@@ -566,6 +634,17 @@ function OportunidadesPageContent() {
       />
       <OpportunityQuickChips filters={filters} onChange={setFilters} />
 
+      {hiddenByPlan > 0 && (
+        <div className="px-4 pb-3 lg:px-8">
+          <PaywallCard
+            compact
+            title="Más oportunidades en planes de pago"
+            description={`En vista previa solo mostramos ${ent.showcaseLimit ?? 10} inmuebles. Hay al menos ${hiddenByPlan.toLocaleString("es-ES")} más en el catálogo nacional.`}
+            primaryLabel="Desbloquear escaparate completo"
+          />
+        </div>
+      )}
+
       <AppPageBody wide>
           {loadError && (
             <p className="mb-4 rounded-xl border border-line bg-raised px-4 py-3 text-sm text-ink">
@@ -573,7 +652,19 @@ function OportunidadesPageContent() {
             </p>
           )}
 
-          {loading && <OpportunityFeedSkeleton count={20} />}
+          {loading && (
+            <>
+              <InlineProgress
+                messages={[
+                  "Escaneando el mercado nacional…",
+                  "Comparando precios con las escrituras del Notariado…",
+                  "Calculando rentabilidad y descuento de cada inmueble…",
+                  "Ordenando por score de oportunidad…",
+                ]}
+              />
+              <OpportunityFeedSkeleton count={20} />
+            </>
+          )}
 
           {!loading && filtered.length === 0 && !loadError && !zone && !activeCp && (
             <AppEmptyState
