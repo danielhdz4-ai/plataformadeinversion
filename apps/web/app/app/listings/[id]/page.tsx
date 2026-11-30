@@ -7,13 +7,20 @@ import {
   returnNavLabel,
   sanitizeReturnPath,
 } from "@/lib/listing/return-navigation";
+import { markOnboardingStep } from "@/lib/platform/mark-onboarding-step";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 
 function ListingDetailPageContent() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
+  const ent = useEntitlements();
+
+  useEffect(() => {
+    if (!ent.loading && ent.loggedIn && ent.previewMode) markOnboardingStep("listing");
+  }, [ent.loading, ent.loggedIn, ent.previewMode]);
   const backHref = sanitizeReturnPath(searchParams.get("from")) ?? defaultReturnPath();
   const backLabel = returnNavLabel(backHref);
   const { data, loadError, summary, summaryLoading, enriching, enrichError, enrichCatastro } =

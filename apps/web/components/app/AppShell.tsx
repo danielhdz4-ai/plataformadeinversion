@@ -2,6 +2,7 @@
 
 import { AccountMenu } from "@/components/app/AccountMenu";
 import { AppSidebar } from "@/components/app/AppSidebar";
+import { ScanQuotaChip } from "@/components/app/ScanQuotaChip";
 import { PreviewModeBanner } from "@/components/platform/PaywallCard";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { isFullscreenRequested, useAppFullscreen } from "@/lib/ui/use-app-fullscreen";
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <ScanQuotaChip />
             <button
               type="button"
               onClick={toggle}

@@ -62,8 +62,8 @@ export function PreviewModeBanner() {
     <div className="border-b border-lime/25 bg-lime/5 px-4 py-2.5 text-center text-[12px] text-ink lg:px-8">
       <span className="font-medium text-ink">Vista previa del plan Gratis.</span>{" "}
       <span className="text-ink-muted">
-        Explora la plataforma con límites. Para fichas completas, análisis de mercado, enlaces al anuncio original y
-        análisis IA necesitas{" "}
+        Hasta 10 oportunidades, 1 scan/mes y vistas previa de ficha. Para catálogo completo, fichas, mercado, enlaces al
+        portal y análisis IA necesitas{" "}
       </span>
       <Link href="/app/premium" className="font-semibold text-lime underline underline-offset-2">
         Starter o Plus

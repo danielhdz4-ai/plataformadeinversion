@@ -31,6 +31,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { SpainLocationSearch } from "@/components/location/SpainLocationSearch";
 import { filtersFromUrlSearchParams } from "@/lib/filters/url-sync";
 import { PaywallCard } from "@/components/platform/PaywallCard";
+import { markOnboardingStep } from "@/lib/platform/mark-onboarding-step";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -268,6 +269,7 @@ function NewScanPageContent() {
   pickPlaceRef.current = pickPlace;
 
   async function startScan() {
+    markOnboardingStep("scan");
     setLoading(true);
     try {
       const zone = polygon ?? DEMO_POLYGON;

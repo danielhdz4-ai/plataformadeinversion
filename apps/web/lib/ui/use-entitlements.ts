@@ -11,6 +11,9 @@ export type EntitlementsState = Entitlements & {
   scansUsed?: number;
   scansLimit?: number | null;
   scansRemaining?: number | null;
+  onboardingSteps?: Record<string, string> | null;
+  onboardingDismissedAt?: string | null;
+  onboardingCompletedAt?: string | null;
 };
 
 const FALLBACK: EntitlementsState = {

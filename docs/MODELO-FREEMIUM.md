@@ -19,4 +19,5 @@
 
 - Permisos: `lib/platform/entitlements.ts`.
 - API: `GET /api/me/entitlements`; recorte en `api/opportunities`, `api/listings/*`, `api/listings/summary`.
-- UI: `useEntitlements()`, `PaywallCard`, banner en cabecera de la app.
+- UI: `useEntitlements()`, `PaywallCard`, banner en cabecera de la app, checklist `FreemiumOnboarding` en inicio.
+- Onboarding: `POST /api/me/onboarding` guarda pasos en `user_metadata.onboarding_steps` (`explore`, `listing`, `scan`, `plans`).

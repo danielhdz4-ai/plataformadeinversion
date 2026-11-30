@@ -22,6 +22,7 @@ import { decodeListingTitle } from "@/lib/decode-html";
 import { PaywallCard } from "@/components/platform/PaywallCard";
 import { prefsFromUser } from "@/lib/profile";
 import { useSession } from "@/lib/ui/use-session";
+import { markOnboardingStep } from "@/lib/platform/mark-onboarding-step";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { InlineProgress } from "@/components/ui/AnalysisProgress";
 import { useListingSummaries } from "@/lib/listing/use-listing-summaries";
@@ -119,6 +120,10 @@ function OportunidadesPageContent() {
   const { user } = useSession();
   const ent = useEntitlements();
   const [hiddenByPlan, setHiddenByPlan] = useState(0);
+
+  useEffect(() => {
+    if (!ent.loading && ent.loggedIn && ent.previewMode) markOnboardingStep("explore");
+  }, [ent.loading, ent.loggedIn, ent.previewMode]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

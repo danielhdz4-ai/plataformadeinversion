@@ -29,6 +29,8 @@ export async function GET() {
   }
   if (isAdmin) scansLimit = null;
 
+  const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+
   return NextResponse.json({
     ...ent,
     email: user?.email ?? null,
@@ -38,5 +40,8 @@ export async function GET() {
     scansLimit,
     scansRemaining:
       scansLimit == null ? null : Math.max(0, scansLimit - scansUsed),
+    onboardingSteps: (meta.onboarding_steps as Record<string, string> | undefined) ?? null,
+    onboardingDismissedAt: (meta.onboarding_dismissed_at as string | undefined) ?? null,
+    onboardingCompletedAt: (meta.onboarding_completed_at as string | undefined) ?? null,
   });
 }
