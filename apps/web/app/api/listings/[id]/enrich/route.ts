@@ -1,4 +1,6 @@
 import { fetchBuildingFromRc, fetchRcFromCoords } from "@pi/catastro-client";
+import { entitlementsFor } from "@/lib/platform/entitlements";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextResponse } from "next/server";
@@ -6,6 +8,14 @@ import { NextResponse } from "next/server";
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await requireAppUser();
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const { planId, isAdmin } = await getRequestPlanContext();
+  const ent = entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: true });
+  if (!ent.canViewFullListing) {
+    return NextResponse.json(
+      { error: "Catastro y ficha completa en planes Starter y Plus.", premiumRequired: true },
+      { status: 402 }
+    );
+  }
   const { id } = await ctx.params;
   const admin = createAdminClient();
   const supabase = await getDbClient();

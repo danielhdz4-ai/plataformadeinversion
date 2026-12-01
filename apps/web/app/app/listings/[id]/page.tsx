@@ -23,8 +23,16 @@ function ListingDetailPageContent() {
   }, [ent.loading, ent.loggedIn, ent.previewMode]);
   const backHref = sanitizeReturnPath(searchParams.get("from")) ?? defaultReturnPath();
   const backLabel = returnNavLabel(backHref);
-  const { data, loadError, summary, summaryLoading, enriching, enrichError, enrichCatastro } =
-    useListingDetail(id);
+  const {
+    data,
+    loadError,
+    summary,
+    summaryLoading,
+    enriching,
+    enrichError,
+    enrichCatastro,
+    contentLocked,
+  } = useListingDetail(id);
 
   if (loadError) {
     return (
@@ -57,6 +65,7 @@ function ListingDetailPageContent() {
       onEnrichCatastro={() => void enrichCatastro()}
       enriching={enriching}
       enrichError={enrichError}
+      contentLocked={contentLocked}
     />
   );
 }

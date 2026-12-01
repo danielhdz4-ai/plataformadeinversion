@@ -62,6 +62,32 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       }
     : null;
 
+  if (!ent.canViewFullListing) {
+    return NextResponse.json({
+      id,
+      title: (data as { title?: string }).title,
+      property_kind: (data as { property_kind?: string | null }).property_kind ?? null,
+      price: (data as { price?: number }).price,
+      city: (data as { city?: string }).city,
+      postal_code: (data as { postal_code?: string }).postal_code,
+      sqm: (data as { sqm?: number }).sqm,
+      bedrooms: (data as { bedrooms?: number }).bedrooms,
+      bathrooms: (data as { bathrooms?: number }).bathrooms,
+      thumbnail_url: (data as { thumbnail_url?: string }).thumbnail_url,
+      source_portal: (data as { source_portal?: string }).source_portal,
+      source_url: "",
+      investment: investment
+        ? {
+            rent_est: investment.rent_est,
+            roi_gross: investment.roi_gross,
+            rent_confidence: investment.rent_confidence,
+            comparables_count: 0,
+          }
+        : null,
+      premiumRequired: true,
+    });
+  }
+
   const payload = {
     ...data,
     investment,
@@ -69,27 +95,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     notary,
     officialMarket: official,
   };
-  if (!ent.canViewSourcePortal && payload && typeof payload === "object" && "source_url" in payload) {
-    return NextResponse.json(redactSourceUrl(payload as { source_url?: string | null }, ent));
-  }
-  if (!ent.canViewFullListing) {
-    return NextResponse.json(
-      {
-        id,
-        title: (data as { title?: string }).title,
-        price: (data as { price?: number }).price,
-        city: (data as { city?: string }).city,
-        postal_code: (data as { postal_code?: string }).postal_code,
-        sqm: (data as { sqm?: number }).sqm,
-        bedrooms: (data as { bedrooms?: number }).bedrooms,
-        bathrooms: (data as { bathrooms?: number }).bathrooms,
-        thumbnail_url: (data as { thumbnail_url?: string }).thumbnail_url,
-        source_portal: (data as { source_portal?: string }).source_portal,
-        premiumRequired: true,
-        error: "Ficha completa disponible en planes Starter y Plus.",
-      },
-      { status: 402 }
-    );
-  }
-  return NextResponse.json(payload);
+  return NextResponse.json(
+    redactSourceUrl(payload as { source_url?: string | null }, ent)
+  );
 }
