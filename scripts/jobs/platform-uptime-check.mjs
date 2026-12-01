@@ -8,7 +8,8 @@ const site =
   "https://plataformadeinversion-three.vercel.app";
 
 const resendKey = process.env.RESEND_API_KEY;
-const to = process.env.OPS_ALERT_EMAIL ?? process.env.ALERT_EMAIL_TO;
+const OPS_INBOX = "info@radarinversion.com";
+const to = process.env.OPS_ALERT_EMAIL ?? process.env.CONTACT_TO_EMAIL ?? process.env.ALERT_EMAIL_TO ?? OPS_INBOX;
 const from = process.env.EMAIL_FROM ?? "onboarding@resend.dev";
 
 async function fetchJson(path) {

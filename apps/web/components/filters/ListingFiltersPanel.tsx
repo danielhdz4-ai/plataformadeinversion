@@ -13,7 +13,9 @@ export type ListingSort =
   | "price_desc"
   | "sqm_desc"
   | "score_desc"
-  | "discount_desc";
+  | "discount_desc"
+  | "newest"
+  | "price_sqm_asc";
 
 type Props = {
   filters: ScanRunFilters;
@@ -71,6 +73,8 @@ export function ListingFiltersPanel({
             <option value="price_asc">Precio ↑</option>
             <option value="price_desc">Precio ↓</option>
             <option value="sqm_desc">m² ↓</option>
+            <option value="newest">Más recientes</option>
+            <option value="price_sqm_asc">€/m² ↑</option>
           </select>
           {onReset && (
             <button type="button" onClick={onReset} className="text-[11px] text-ink-muted underline">

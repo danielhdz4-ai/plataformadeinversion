@@ -2,6 +2,11 @@ import { cleanListingTitle } from "@/lib/listing/display-title";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { buildSummariesBatch } from "@/lib/listing/build-summaries-batch";
 import {
+  diversifyByPostalPrefix,
+  loadNationalBrowseRows,
+  scoreBrowseRow,
+} from "@/lib/listing/national-browse-feed";
+import {
   OPPORTUNITY_FEED_DEFAULTS,
   listingWithinFreshWindow,
 } from "@/lib/listing/opportunity-qualify";
@@ -11,12 +16,20 @@ import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import {
   dbErrorFromUnknown,
-  ensureSupabaseReachable,
   isLikelyUnreachable,
   publicDbError,
   unreachableSupabasePayload,
 } from "@/lib/ops/db-api-errors";
 import { probeSupabase } from "@/lib/ops/verify-supabase";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { unstable_cache } from "next/cache";
+import {
+  applyShowcaseLimit,
+  entitlementsFor,
+  redactSourceUrl,
+  type Entitlements,
+} from "@/lib/platform/entitlements";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -29,7 +42,9 @@ import { NextRequest, NextResponse } from "next/server";
  * /api/opportunities?summary=ID. Antes cada tarjeta arrastraba ~2 KB de resumen:
  * 447 KB por 200 pisos y 8,7 s de respuesta.
  */
-const RETURN_LIMIT = 200;
+const RETURN_LIMIT = 120;
+/** Mínimo de oportunidades marcadas para priorizarlas; el catálogo siempre se rellena hasta `limit`. */
+const ESCAPARATE_MIN_STORED = 1;
 const FEED_PRICE_MIN = 25_000;
 const FEED_PRICE_MAX = 600_000;
 const FEED_SQM_MIN = 30;
@@ -68,15 +83,29 @@ function isFeedWorthy(discountPct: number | null, roiGross: number | null, price
   return false;
 }
 
+async function loadEntitlements(): Promise<Entitlements> {
+  const { planId, user, isAdmin } = await getRequestPlanContext();
+  return entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
+}
+
+function packageItems(items: ReturnType<typeof rowToCard>[], ent: Entitlements) {
+  const redacted = items.map((i) => redactSourceUrl(i, ent));
+  const { items: slice, totalHidden } = applyShowcaseLimit(redacted, ent);
+  return { items: slice, hiddenByPlan: totalHidden };
+}
+
 /** Tarjeta ligera: sin `summary`. El cliente calcula el score con estos campos. */
 function rowToCard(r: Row) {
   const inv = invRow(r.listing_investment);
   const price = Number(r.price);
   const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
   const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-  const roiRaw = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
-  const roi =
-    grossRoiForDisplay(roiRaw, inv?.rent_confidence ?? null, inv?.comparables_count ?? null) ?? roiRaw;
+  const roi = grossRoiForDisplay(
+    resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null),
+    inv?.rent_confidence ?? null,
+    inv?.comparables_count ?? null,
+    { salePrice: price, rentEstMonthly: rent }
+  );
   const discount =
     r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
   const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;
@@ -159,7 +188,7 @@ async function loadStoredFlags(
     .neq("source_portal", "demo")
     .order("opportunity_score", { ascending: false, nullsFirst: false })
     .order("scraped_at", { ascending: false })
-    .limit(Math.min(500, max * 2));
+    .limit(Math.min(160, max * 2));
 
   if (cp?.length === 5) q = q.eq("postal_code", cp);
 
@@ -189,7 +218,7 @@ async function loadNationalEscaparate(
     .gte("sqm", FEED_SQM_MIN)
     .neq("source_portal", "demo")
     .order("scraped_at", { ascending: false })
-    .limit(Math.min(600, max * 3));
+    .limit(Math.min(150, max * 2));
 
   if (cp?.length === 5) q = q.eq("postal_code", cp);
 
@@ -228,7 +257,7 @@ async function loadFallback(
     .neq("source_portal", "demo")
     .gt("price", 5000)
     .order("scraped_at", { ascending: false })
-    .limit(Math.min(600, max * 3));
+    .limit(Math.min(150, max * 2));
   if (cp?.length === 5) q = q.eq("postal_code", cp);
   const { data, error } = await q;
   if (error) throw error;
@@ -236,6 +265,17 @@ async function loadFallback(
 }
 
 /** Recap precalculado para un piso concreto (al abrir la ficha). */
+/** Oportunidades marcadas (rápido); el GET siempre mezcla catálogo nacional después. */
+const cachedNationalStoredCards = unstable_cache(
+  async (rowLimit: number) => {
+    const admin = createAdminClient();
+    const rows = await loadStoredFlags(admin, undefined, rowLimit);
+    return rows.map(rowToCard);
+  },
+  ["api-opportunities-stored-national-v2"],
+  { revalidate: 30 }
+);
+
 async function summarizeOne(
   supabase: Awaited<ReturnType<typeof getDbClient>>,
   row: Row
@@ -266,20 +306,24 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
   }
 
-  const reach = await ensureSupabaseReachable();
-  if (!reach.ok) {
-    return NextResponse.json(reach.body, { status: reach.status });
-  }
-
   const supabase = await getDbClient();
   const p = req.nextUrl.searchParams;
   const cp = p.get("cp")?.replace(/\D/g, "").slice(0, 5);
-  const max = Math.min(Number(p.get("limit") ?? RETURN_LIMIT), 500);
+  const max = Math.min(Number(p.get("limit") ?? RETURN_LIMIT), 240);
+  const offset = Math.max(0, Number(p.get("offset") ?? 0));
   const withSummaryId = p.get("summary");
+  const withPins = p.get("pins") !== "0";
 
   try {
     // Resumen de un solo inmueble (ficha abierta).
     if (withSummaryId) {
+      const ent = await loadEntitlements();
+      if (!ent.canViewMarketAnalysis) {
+        return NextResponse.json(
+          { premiumRequired: true, error: "Análisis de mercado en planes de pago." },
+          { status: 402 }
+        );
+      }
       const { data, error } = await supabase
         .from("listings")
         .select(LISTING_SELECT)
@@ -291,48 +335,87 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ summary });
     }
 
-    const rows = await loadStoredFlags(supabase, cp, max);
-    const source: "stored" | "fallback" = "stored";
+    const entPromise = loadEntitlements();
 
-    if (rows.length < Math.min(12, max)) {
-      const esc = await loadNationalEscaparate(supabase, cp, max);
-      if (esc.length > rows.length) {
-        const seen = new Set(rows.map((r) => r.id as string));
-        const merged = [...rows.map(rowToCard), ...esc.filter((e) => !seen.has(e.id))];
-        const slice = merged.slice(0, max);
-        await attachPins(supabase, slice);
-        return NextResponse.json({
-          items: slice,
-          totalQualified: merged.length,
-          scanned: merged.length,
-          source: "escaparate",
-          cp: cp ?? null,
-        });
-      }
+    let items: ReturnType<typeof rowToCard>[];
+    let source: "stored" | "fallback" | "escaparate" | "national" = "national";
+
+    const storedCards = !cp
+      ? await cachedNationalStoredCards(Math.min(160, max + offset))
+      : (await loadStoredFlags(supabase, cp, max + offset)).map(rowToCard);
+
+    items = storedCards.slice(offset, offset + max);
+    if (items.length === 0 && offset === 0) {
+      const rows = await loadStoredFlags(supabase, cp, max);
+      items = rows.map(rowToCard);
     }
+    const scanned = storedCards.length;
 
-    if (!rows.length) {
-      const fb = await loadFallback(supabase, cp, max);
-      const slice = fb.slice(0, max);
-      await attachPins(supabase, slice);
-      return NextResponse.json({
-        items: slice,
-        totalQualified: fb.length,
-        scanned: fb.length,
-        source: "fallback",
-        cp: cp ?? null,
+    const seen = new Set(items.map((r) => r.id));
+    const need = max - items.length;
+    if (need > 0) {
+      const browseRows = await loadNationalBrowseRows(supabase, {
+        cp,
+        limit: need + 80,
+        offset,
+        preferThumbnail: true,
       });
+      const browseCards = browseRows
+        .map((r) => ({ row: r, card: rowToCard(r), sort: scoreBrowseRow(r) }))
+        .sort((a, b) => b.sort - a.sort)
+        .map((x) => x.card);
+      const diversified = diversifyByPostalPrefix(browseCards, need + 40);
+      for (const card of diversified) {
+        if (seen.has(card.id)) continue;
+        items.push(card);
+        seen.add(card.id);
+        if (items.length >= max) break;
+      }
+      if (items.length > storedCards.length) source = "national";
     }
 
-    const items = rows.map(rowToCard);
-    const slice = items.slice(0, max);
-    await attachPins(supabase, slice);
+    if (items.length < Math.min(12, max)) {
+      const esc = await loadNationalEscaparate(supabase, cp, max);
+      for (const e of esc) {
+        if (seen.has(e.id)) continue;
+        items.push(e);
+        seen.add(e.id);
+        if (items.length >= max) break;
+      }
+      if (esc.length) source = "escaparate";
+    }
+
+    if (items.length < Math.min(6, max)) {
+      const fb = await loadFallback(supabase, cp, max);
+      for (const e of fb) {
+        if (seen.has(e.id)) continue;
+        items.push(e);
+        seen.add(e.id);
+        if (items.length >= max) break;
+      }
+      source = "fallback";
+    }
+
+    if (storedCards.length >= ESCAPARATE_MIN_STORED && source === "national") {
+      source = "stored";
+    }
+
+    const ent = await entPromise;
+    const packaged = packageItems(items.slice(0, max), ent);
+    if (withPins) await attachPins(supabase, packaged.items);
+
     return NextResponse.json({
-      items: slice,
-      totalQualified: items.length,
-      scanned: rows.length,
+      items: packaged.items,
+      totalQualified: Math.max(items.length, scanned),
+      scanned,
       source,
       cp: cp ?? null,
+      offset,
+      hasMore: packaged.items.length >= max || items.length > max,
+      preview: ent.previewMode,
+      plan: ent.planId,
+      showcaseLimit: ent.showcaseLimit,
+      hiddenByPlan: packaged.hiddenByPlan,
     });
   } catch (e) {
     const message = dbErrorFromUnknown(e);

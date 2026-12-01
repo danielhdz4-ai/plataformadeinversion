@@ -99,7 +99,7 @@ export default function GuardadosPage() {
 
       {needsAuth && (
         <p className="mt-6 rounded-xl border border-line bg-surface p-4 text-sm text-ink-muted">
-          <Link href="/login" className="font-medium underline">
+          <Link href="/iniciar-sesion" className="font-medium underline">
             Inicia sesión
           </Link>{" "}
           para ver y sincronizar tus guardados.

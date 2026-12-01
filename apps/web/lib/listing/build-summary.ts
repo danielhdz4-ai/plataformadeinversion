@@ -1,8 +1,10 @@
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveCoherentSqm } from "@/lib/listing/listing-data-quality";
+import { computeInvestmentPerspective } from "@/lib/listing/investment-perspective";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
-import type { ListingSummary, RentComparable } from "@/lib/listing/summary-types";
+import type { ListingSummary, RentComparable, SerpaviMunicipalRent } from "@/lib/listing/summary-types";
+import { enrichNotaryPortal } from "@/lib/notariado/enrich-portal-from-stats";
 import { portalFromNotaryRaw } from "@/lib/notariado/normalize-portal";
 
 import type { ListingCensusSection } from "@/lib/listing/census-types";
@@ -57,7 +59,8 @@ export function buildListingSummary(
   officialMarket: { source: string; period: string; metrics: Record<string, unknown> }[],
   itpPct: number = DEFAULT_ITP_PCT,
   census: ListingCensusSection | null = null,
-  catastralSurfaceM2: number | null = null
+  catastralSurfaceM2: number | null = null,
+  serpavi: SerpaviMunicipalRent | null = null
 ): ListingSummary {
   const inv = row.listing_investment;
   const price = Number(row.price);
@@ -73,7 +76,10 @@ export function buildListingSummary(
   const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
   const purchaseTaxAmount = price * (itpPct / 100);
   const totalCashInvested = price + purchaseTaxAmount;
-  const grossRoiPct = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
+  const grossRoiPct = resolveDisplayGrossRoiPct(price, rent, inv?.roi_gross ?? null, {
+    rent_confidence: inv?.rent_confidence ?? null,
+    comparables_count: inv?.comparables_count ?? null,
+  });
 
   const listingPriceM2 = sqmResolved != null ? price / sqmResolved : null;
   const cpAvg = notary?.price_m2 != null ? Number(notary.price_m2) : null;
@@ -91,7 +97,13 @@ export function buildListingSummary(
           notary.operations_count != null ? Number(notary.operations_count) : null,
         period: (notary.period as string) ?? null,
         esEstimado: Boolean(notary.es_estimado),
-        portal: portalFromNotaryRaw(notary.raw ?? null),
+        portal: enrichNotaryPortal(portalFromNotaryRaw(notary.raw ?? null), {
+          priceM2: notary.price_m2 != null ? Number(notary.price_m2) : null,
+          operationsCount:
+            notary.operations_count != null ? Number(notary.operations_count) : null,
+          period: (notary.period as string) ?? null,
+          postalCode: row.postal_code,
+        }),
       }
     : null;
 
@@ -120,6 +132,17 @@ export function buildListingSummary(
       vsCpPct,
     },
     officialMarket,
+    serpavi: serpavi
+      ? {
+          ...serpavi,
+          vsEstimatedRentPct:
+            rent != null && sqmResolved != null && sqmResolved > 0 && serpavi.rentM2Month > 0
+              ? Math.round(
+                  ((rent / sqmResolved - serpavi.rentM2Month) / serpavi.rentM2Month) * 1000
+                ) / 10
+              : null,
+        }
+      : null,
     priceEvolution: buildPriceEvolutionFromNotary(cpAvg, notarySummary),
     demographics: census ?? {
       note: "Sin sección censal INE para este punto. Usa mercado notarial del CP como proxy.",
@@ -145,5 +168,9 @@ export function buildListingSummary(
     draft as ListingSummary
   );
 
-  return { ...draft, opportunity };
+  const full = { ...draft, opportunity };
+  return {
+    ...full,
+    investmentPerspective: computeInvestmentPerspective(full, price),
+  };
 }

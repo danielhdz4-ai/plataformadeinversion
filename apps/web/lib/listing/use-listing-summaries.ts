@@ -1,7 +1,8 @@
 "use client";
 
 import type { ListingSummary } from "@/lib/listing/summary-types";
-import { useEffect, useState } from "react";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
+import { useEffect, useRef, useState } from "react";
 
 async function fetchSummaries(
   ids: string[],
@@ -14,9 +15,12 @@ async function fetchSummaries(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ids: ids.slice(0, 60), mode, light }),
   });
-  if (!res.ok) return {};
-  const data = (await res.json()) as { summaries: Record<string, ListingSummary> };
-  return data.summaries ?? {};
+  const data = (await res.json().catch(() => ({}))) as {
+    summaries?: Record<string, ListingSummary>;
+  };
+  if (res.ok) return data.summaries ?? {};
+  if (res.status === 402 && data.summaries) return data.summaries;
+  return {};
 }
 
 export function useListingSummaries(
@@ -25,21 +29,26 @@ export function useListingSummaries(
 ) {
   const mode = options?.mode ?? "whole";
   const detailId = options?.detailId ?? null;
+  const ent = useEntitlements();
+  const detailLight = ent.loading || ent.previewMode;
   const [summaries, setSummaries] = useState<Record<string, ListingSummary>>({});
   const [listLoading, setListLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const key = ids.slice().sort().join(",");
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
 
   useEffect(() => {
-    if (ids.length === 0) {
-      setSummaries({});
+    const current = idsRef.current;
+    if (current.length === 0) {
+      setSummaries((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       setListLoading(false);
       return;
     }
     let cancelled = false;
     setListLoading(true);
     (async () => {
-      const batch = await fetchSummaries(ids, mode, true);
+      const batch = await fetchSummaries(current, mode, true);
       if (cancelled) return;
       setSummaries((prev) => ({ ...prev, ...batch }));
       setListLoading(false);
@@ -47,7 +56,7 @@ export function useListingSummaries(
     return () => {
       cancelled = true;
     };
-  }, [key, ids, mode]);
+  }, [key, mode]);
 
   useEffect(() => {
     if (!detailId) {
@@ -57,7 +66,7 @@ export function useListingSummaries(
     let cancelled = false;
     setDetailLoading(true);
     (async () => {
-      const batch = await fetchSummaries([detailId], mode, false);
+      const batch = await fetchSummaries([detailId], mode, detailLight);
       if (cancelled) return;
       setSummaries((prev) => ({ ...prev, ...batch }));
       setDetailLoading(false);
@@ -65,7 +74,7 @@ export function useListingSummaries(
     return () => {
       cancelled = true;
     };
-  }, [detailId, mode]);
+  }, [detailId, mode, detailLight]);
 
   const waitingDetail =
     detailId != null && detailLoading && summaries[detailId] == null;

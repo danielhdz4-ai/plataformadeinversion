@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const web = join(root, "apps/web");
-const scope = process.env.VERCEL_SCOPE ?? "danielhdz5-ai";
+const scope = process.env.VERCEL_SCOPE ?? "danielhdz4-ais-projects";
 
 /** Repo con los workflows de scrape/ingest (cuenta del PAT GH). */
 const CANONICAL_GITHUB_REPO =
@@ -25,6 +25,11 @@ const KEYS = [
   "GITHUB_REPOSITORY",
   "GITHUB_WORKFLOW_TOKEN",
   "GH_TOKEN",
+  "RESEND_API_KEY",
+  "EMAIL_FROM",
+  "CONTACT_TO_EMAIL",
+  "OPS_ALERT_EMAIL",
+  "NEXT_PUBLIC_CONTACT_EMAIL",
 ];
 
 function loadEnv(path) {

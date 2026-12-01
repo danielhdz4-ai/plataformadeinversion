@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { NavIcon } from "@/components/app/NavIcon";
 import { BrandLogo, BrandMark } from "@/components/brand/BrandMark";
-import { APP_NAV, navItemActive } from "@/lib/app-nav";
+import { APP_NAV, APP_NAV_FOOTER, APP_NAV_RESOURCES, navItemActive, type AppNavItem } from "@/lib/app-nav";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -75,34 +75,27 @@ export function AppSidebar() {
             Explorar
           </p>
         )}
-        {APP_NAV.map((item) => {
-          const active = navItemActive(pathname, item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={collapsed ? item.label : undefined}
-              className={`group relative flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-[13px] font-semibold transition ${
-                active
-                  ? "bg-lime/12 text-lime"
-                  : "text-ink-muted hover:bg-raised hover:text-ink"
-              } ${collapsed ? "justify-center px-0" : ""}`}
-            >
-              <span
-                aria-hidden
-                className={`absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-lime transition-opacity ${
-                  active ? "opacity-100" : "opacity-0"
-                }`}
-              />
-              <NavIcon name={item.icon} className="h-[18px] w-[18px] shrink-0" />
-              {!collapsed && <span className="truncate">{item.label}</span>}
-            </Link>
-          );
-        })}
+        {APP_NAV.map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+        ))}
       </nav>
 
+      <div className="flex flex-col gap-0.5 border-t border-line px-2 py-2">
+        {!collapsed && (
+          <p className="px-2.5 pb-1 text-[9px] font-bold uppercase tracking-[0.22em] text-ink-muted/60">
+            Recursos
+          </p>
+        )}
+        {APP_NAV_RESOURCES.map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+        ))}
+        {APP_NAV_FOOTER.map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+        ))}
+      </div>
+
       {!collapsed && (
-        <div className="m-2 rounded-xl border border-line bg-surface/60 p-3">
+        <div className="m-2 rounded-md border border-line p-3">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted/70">
             Datos
           </p>
@@ -112,6 +105,37 @@ export function AppSidebar() {
         </div>
       )}
     </aside>
+  );
+}
+
+function NavLink({
+  item,
+  pathname,
+  collapsed,
+}: {
+  item: AppNavItem;
+  pathname: string;
+  collapsed: boolean;
+}) {
+  const active = navItemActive(pathname, item.href);
+  return (
+    <Link
+      href={item.href}
+      title={collapsed ? item.label : undefined}
+      aria-current={active ? "page" : undefined}
+      className={`group relative flex items-center gap-3 rounded-sm px-2.5 py-2.5 text-[13px] transition ${
+        active ? "bg-lime/10 font-medium text-lime" : "text-ink-muted hover:bg-raised hover:text-ink"
+      } ${collapsed ? "justify-center px-0" : ""}`}
+    >
+      <span
+        aria-hidden
+        className={`absolute left-0 top-1/2 h-5 w-px -translate-y-1/2 bg-lime transition-opacity ${
+          active ? "opacity-100" : "opacity-0"
+        }`}
+      />
+      <NavIcon name={item.icon} className="h-[18px] w-[18px] shrink-0" />
+      {!collapsed && <span className="truncate">{item.label}</span>}
+    </Link>
   );
 }
 

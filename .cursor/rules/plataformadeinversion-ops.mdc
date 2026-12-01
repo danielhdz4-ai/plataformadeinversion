@@ -5,6 +5,8 @@ alwaysApply: true
 
 # Operación — Plataforma de inversión
 
+**Memoria operativa CLI (agente + móvil OAuth):** `docs/MEMORIA-PROYECTO-OPS.md` — ejecutar siempre ahí los flujos; no pedir al usuario dashboards salvo §2 de ese doc.
+
 ## Cuenta canónica (usuario)
 
 - **GitHub / Vercel / Supabase:** `danielhdz4-ai` (organización Supabase: `plataformadeinversion`).

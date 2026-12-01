@@ -17,7 +17,7 @@ const tryUrl = async (id, url, as = "json") => {
 };
 
 // 1) MIVAU SERPAVI (alquiler €/m² por municipio/sección)
-await tryUrl("mivau-servavi-cat", "https://cdn.mivau.gob.es/portal-web-mivau/Datos_MIVAU/CSV/SERPAVI_01.csv");
+await tryUrl("mivau-serpavi-vdp001", "https://cdn.mivau.gob.es/portal-web-mivau/Datos_MIVAU/CSV/VDP001_01.csv");
 await tryUrl("mivau-vdp012", "https://cdn.mivau.gob.es/portal-web-mivau/Datos_MIVAU/CSV/VDP012_01.csv");
 
 // 2) Idealista open data (histórico €/m² por provincia desde fuentes abiertas)

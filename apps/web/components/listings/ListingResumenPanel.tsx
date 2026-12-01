@@ -4,7 +4,9 @@ import { ListingAiAnalysisBlock } from "@/components/listings/ListingAiAnalysisB
 import { MetricDetailModal } from "@/components/listings/MetricDetailModal";
 import { NotariadoPortalPanel } from "@/components/notariado/NotariadoPortalPanel";
 import { MetricCard, MetricRow, MetricSection } from "@/components/ui/MetricCard";
+import { InvestmentPerspectivePanel } from "@/components/listings/InvestmentPerspectivePanel";
 import { dealNumbersFromSummary } from "@/lib/listing/deal-numbers";
+import { formatOfficialMetricValue, officialSourceLabel } from "@/lib/listing/format-official-metric";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 
 import Link from "next/link";
@@ -33,7 +35,7 @@ export function ListingResumenPanel({
   embedded?: boolean;
   showAi?: boolean;
 }) {
-  const { roi, comparables, roomRent, notary, neighborhood, officialMarket, priceEvolution, postalCode } =
+  const { roi, comparables, roomRent, notary, neighborhood, officialMarket, serpavi, priceEvolution, postalCode } =
     summary;
   const deal = dealNumbersFromSummary(summary, roi.purchasePrice);
 
@@ -62,7 +64,17 @@ export function ListingResumenPanel({
           )}
         </div>
 
-        {showAi && !embedded && <ListingAiAnalysisBlock listingId={listingId} compact />}
+        {summary.investmentPerspective && (
+          <InvestmentPerspectivePanel perspective={summary.investmentPerspective} compact={embedded} />
+        )}
+
+        {showAi && !embedded && (
+          <ListingAiAnalysisBlock
+            listingId={listingId}
+            compact
+            rulePerspective={summary.investmentPerspective ?? undefined}
+          />
+        )}
 
         {/* ── Cifras de cabecera: mismo formato para todo ── */}
         <div className="grid grid-cols-2 gap-2.5">
@@ -228,6 +240,41 @@ export function ListingResumenPanel({
           </MetricSection>
         )}
 
+        {serpavi && (
+          <MetricSection
+            title="SERPAVI — alquiler declarado (municipio)"
+            hint={`${serpavi.municipalityName} · año ${serpavi.period}`}
+          >
+            <MetricRow
+              label="Mediana €/m²/mes (contratos IRPF)"
+              value={`${fmt(serpavi.rentM2Month, 2)} €/m²`}
+              hint="Fuente: MIVAU VDP001 · vivienda colectiva"
+            />
+            <MetricRow
+              label="Renta mediana (m² municipal)"
+              value={`${fmt(serpavi.rentMonthlyMedianEur)} €/mes`}
+              hint={`Superficie mediana ${fmt(serpavi.surfaceMedianM2)} m²`}
+            />
+            {serpavi.vsEstimatedRentPct != null && (
+              <MetricRow
+                label="Tu estimación vs SERPAVI"
+                value={`${serpavi.vsEstimatedRentPct > 0 ? "+" : ""}${fmt(serpavi.vsEstimatedRentPct, 1)} %`}
+                hint="€/m² del anuncio frente a mediana municipal declarada"
+              />
+            )}
+            {(serpavi.rentM2P25 != null || serpavi.rentM2P75 != null) && (
+              <MetricRow
+                label="Rango P25–P75 (€/m²)"
+                value={
+                  serpavi.rentM2P25 != null && serpavi.rentM2P75 != null
+                    ? `${fmt(serpavi.rentM2P25, 2)} – ${fmt(serpavi.rentM2P75, 2)} €/m²`
+                    : "—"
+                }
+              />
+            )}
+          </MetricSection>
+        )}
+
         {/* ── Comparables ── */}
         <MetricSection
           title={roomRent ? "Alquiler piso entero (referencia)" : "Comparables de alquiler (500 m)"}
@@ -283,16 +330,15 @@ export function ListingResumenPanel({
 
         {/* ── Índices oficiales ── */}
         {officialMarket.length > 0 && (
-          <MetricSection title="Índices oficiales (provincia)">
+          <MetricSection title="Datos oficiales (provincia)">
             {officialMarket.map((o) => {
               const m = o.metrics as Record<string, unknown>;
-              const idx = m.priceIndexLibre ?? (m.barcelonaLibre as { priceIndex?: number } | undefined)?.priceIndex;
               return (
                 <MetricRow
                   key={`${o.source}-${o.period}`}
-                  label={o.source}
-                  hint={`Periodo ${o.period}`}
-                  value={idx != null ? Number(idx).toLocaleString("es-ES") : "—"}
+                  label={officialSourceLabel(o.source)}
+                  hint={`Periodo ${o.period} · Ministerio / INE / Registradores`}
+                  value={formatOfficialMetricValue(o.source, m)}
                 />
               );
             })}

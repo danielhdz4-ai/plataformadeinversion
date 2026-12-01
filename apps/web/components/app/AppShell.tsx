@@ -1,17 +1,24 @@
 "use client";
 
+import { AccountMenu } from "@/components/app/AccountMenu";
 import { AppSidebar } from "@/components/app/AppSidebar";
-import { isFullscreenRequested, useAppFullscreen } from "@/lib/ui/use-app-fullscreen";
-import { usePathname, useSearchParams } from "next/navigation";
+import { ScanQuotaChip } from "@/components/app/ScanQuotaChip";
+import { PreviewModeBanner } from "@/components/platform/PaywallCard";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
+import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const scanMode = pathname.startsWith("/app/scan");
-  const { fullscreen, toggle } = useAppFullscreen(isFullscreenRequested(searchParams?.toString() ?? null));
+  const ent = useEntitlements();
 
+  useEffect(() => {
+    document.documentElement.classList.add("app-boutique");
+    return () => document.documentElement.classList.remove("app-boutique");
+  }, []);
   return (
-    <div className="app-shell flex h-screen overflow-hidden bg-void text-ink">
+    <div className="app-shell app-boutique flex h-screen overflow-hidden bg-void text-ink">
       <AppSidebar />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="app-header-bar flex shrink-0 items-center justify-between gap-4 border-b border-line bg-void px-4 py-2.5 text-ink md:px-6">
@@ -31,23 +38,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         ? "Calculadora"
                         : pathname.startsWith("/app/listings")
                           ? "Ficha del inmueble"
-                          : "Inicio"}
+                          : pathname.startsWith("/app/premium")
+                            ? "Planes"
+                            : pathname.startsWith("/app/ajustes") || pathname.startsWith("/app/configuracion")
+                              ? "Ajustes"
+                              : "Inicio"}
             </span>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={toggle}
-              title={fullscreen ? "Salir de pantalla completa (F)" : "Pantalla completa (F)"}
-              aria-pressed={fullscreen}
-              className="btn btn-ghost px-2.5 py-1.5 text-xs"
-            >
-              <span aria-hidden>{fullscreen ? "⤡" : "⤢"}</span>
-              {fullscreen ? "Contraer" : "Pantalla completa"}
-            </button>
+            <ScanQuotaChip />
+            <AccountMenu />
           </div>
         </header>
+        {!ent.loading && ent.previewMode && <PreviewModeBanner />}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
       </div>
     </div>

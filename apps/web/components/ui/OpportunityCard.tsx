@@ -32,6 +32,8 @@ export type OpportunityCardData = {
   bathrooms: number | null;
   daysAgo: number | null;
   sourceUrl?: string | null;
+  /** Desglose del score (puntos por factor) para el modal. */
+  scoreParts?: { label: string; points: number }[];
 };
 
 export type OpportunityCardVariant = "compact" | "default" | "featured";

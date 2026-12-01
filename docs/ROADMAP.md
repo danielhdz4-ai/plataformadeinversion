@@ -1,7 +1,7 @@
 # Roadmap vivo — Radar Inversión
 
 > Documento operativo. Se actualiza con cada bloque de trabajo.
-> Última revisión: 2026-11-29.
+> Última revisión: 2026-11-30.
 
 ## Estado actual (resumen)
 
@@ -16,6 +16,7 @@
 | Catastro | 🟢 nuevo job masivo | OVC abierto: RC + superficie + año por anuncio con CP |
 | INE | 🟡 parcial | Mapa de censo piloto (4 secciones); API IPV/IPVA inventariada |
 | Notariado | 🟡 108 CPs | 30 CPs Tier 1 activos; portal reescrito, falta adaptar scraper |
+| Datos oficiales P0 (`official_market_stats`) | 🟡 | Job `sync-official.mjs`: MIVAU VDP001 (SERPAVI municipal) + VDP003/004/006 + INE/Registradores opcional |
 | Dark / light | 🟢 | Auditoría de contraste: opacidades < 60 % eliminadas |
 | Imágenes | 🟢 | Proxy con fallback, 52/56 OK; resto son anuncios sin foto |
 
@@ -27,12 +28,14 @@
 |---|---|---|
 | P0.1 | Job masivo de Catastro (OVC abierto, cobertura de superficie ~98 %) | 🟢 activo, 2 pasadas/día |
 | P0.2 | Usar superficie catastral (solo vivienda 18–1.000 m²) cuando falta m² | 🟢 |
-| P0.3 | Aplicar `rent_reference_for_cp` (SQL manual) | 🟡 pendiente usuario |
+| P0.3 | `rent_reference_for_cp` + caché `rent_stats_by_postal` | 🟢 prod |
 | P0.4 | Notariado real por CP — portal en mantenimiento (bloquea con 502 desde 29/11) | 🔴 externo |
 | P0.4b | Los CPs estimados ya no inflan descuentos ni valoraciones | 🟢 |
 | P0.5 | Rehacer scraper penotariado (portal nuevo) | 🔴 |
 | P0.6 | Cobertura de censo INE: pasar de 4 a ~3.000 secciones | 🔴 |
 | P0.7 | Superficie del anuncio incoherente con Catastro (>40 %): se valora con la oficial | 🟢 |
+| P0.8 | **SERPAVI** (MIVAU VDP001 municipal) → ficha con contraste vs renta estimada | 🟢 código; ejecutar `sync-official` en prod |
+| P0.9 | Tier 1 provincial en ficha (VDP003/004/006 + Registradores) | 🟢 (PR #33) |
 
 ## P1 — Detección de oportunidades
 
@@ -70,10 +73,22 @@
 
 | # | Tarea | Estado |
 |---|---|---|
-| P4.1 | Plan de precios (free / pro), límites de scan | 🔴 |
+| P4.1 | Plan de precios (free / pro), límites de scan | 🟡 PR #6 (sin Stripe) |
 | P4.2 | Onboarding guiado con primer scan en < 60 s | 🔴 |
 | P4.3 | Métricas de producto (activación, retención, scans/semana) | 🔴 |
 | P4.4 | Términos, privacidad y avisos legales de datos oficiales | 🟡 |
+| P4.5 | Captación propietarios `/vender`, leads, CRM admin, ficha ciega | 🟡 PR #7; SQL aplicado; Resend cableado en local; falta sync Vercel prod |
+| P4.6 | Cobro real (Stripe ↔ `subscriptions`) | 🔴 |
+
+---
+
+## Prioridad crítica (orden sugerido, nov 2026)
+
+1. **Producción captación:** leads en prod + `pnpm ops:smoke:owner-lead` → info@; CRM admin (rama 09) si falta merge #7.
+2. **Monetización:** merge [PR #6](https://github.com/danielhdz4-ai/plataformadeinversion/pull/6) tras migraciones `subscriptions` / `admin_access` en Supabase; luego Stripe.
+3. **Credibilidad datos:** notariado (portal caído), censo INE masivo, `rent_reference_for_cp` en prod.
+4. **Operación leads:** CRM admin con estados/notas (rama 09); guías largas y PDF ficha ciega = siguiente contenido.
+5. **Calidad:** tests API leads + Lighthouse en preview antes de merge grande.
 
 ---
 

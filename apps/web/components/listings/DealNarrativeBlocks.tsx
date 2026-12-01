@@ -17,6 +17,9 @@ export function DealNumbersBlock({ summary, price }: { summary: ListingSummary; 
   const cash = deal.cashInvested;
   const rent = deal.rentMonthly;
 
+  const perspective = summary.investmentPerspective;
+  const renoMid = perspective?.renovation.estimateEurMid;
+
   const rows = [
     { label: "Precio del anuncio", value: fmtEur(price), sub: null },
     {
@@ -30,6 +33,21 @@ export function DealNumbersBlock({ summary, price }: { summary: ListingSummary; 
       sub: "Estimación habitual del 1 % + 300 €.",
     },
     { label: "Coste total si no hay reforma", value: fmtEur(totalCost), sub: null, strong: true },
+    ...(renoMid
+      ? [
+          {
+            label: "Reforma orientativa (punto medio)",
+            value: fmtEur(renoMid),
+            sub: perspective?.renovation.scopeLabel ?? null,
+          },
+          {
+            label: "Inversión total con reforma",
+            value: fmtEur(perspective!.cash.totalInvested),
+            sub: "Compra + impuestos + cierre + reforma estimada",
+            strong: true as const,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -59,7 +77,7 @@ export function DealNumbersBlock({ summary, price }: { summary: ListingSummary; 
           </div>
         ))}
       </dl>
-      <div className="grid grid-cols-2 gap-2 border-t border-line p-3">
+      <div className="grid grid-cols-2 gap-2 border-t border-line p-3 sm:grid-cols-3">
         <MetricCard
           label="Inversión total"
           value={fmtEur(totalCost)}
@@ -72,9 +90,18 @@ export function DealNumbersBlock({ summary, price }: { summary: ListingSummary; 
           label="Rentabilidad neta"
           value={roiNet != null ? roiNet.toFixed(2) : "—"}
           unit={roiNet != null ? "%" : undefined}
-          sub={rent != null ? `${fmtEur(rent)}/mes − 18 % gastos` : "Sin renta fiable"}
+          sub={rent != null ? `${fmtEur(rent)}/mes − 18 % gastos` : "Sin renta fiable — mostramos caja igualmente"}
           size="sm"
         />
+        {perspective?.roiAfterRenovationGrossPct != null && (
+          <MetricCard
+            label="ROI bruto tras reforma"
+            value={perspective.roiAfterRenovationGrossPct.toFixed(2)}
+            unit="%"
+            size="sm"
+            sub="Sobre efectivo total con reforma punto medio"
+          />
+        )}
       </div>
     </section>
   );

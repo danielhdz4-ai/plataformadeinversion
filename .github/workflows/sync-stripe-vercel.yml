@@ -1,0 +1,61 @@
+name: Sync Stripe env to Vercel
+
+on:
+  repository_dispatch:
+    types: [sync-stripe-vercel]
+  workflow_dispatch:
+    inputs:
+      stripe_publishable_key:
+        description: "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (pk_live_…)"
+        required: true
+        type: string
+      stripe_secret_key:
+        description: "STRIPE_SECRET_KEY (sk_live_… o rk_live_…)"
+        required: true
+        type: string
+      stripe_webhook_secret:
+        description: "STRIPE_WEBHOOK_SECRET (opcional, whsec_…)"
+        required: false
+        type: string
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Push env to Vercel project web
+        env:
+          VERCEL_TOKEN: ${{ github.event.client_payload.vercel_token || secrets.VERCEL_TOKEN }}
+          TEAM: ${{ secrets.VERCEL_ORG_ID || 'team_rHcVB3GSmR2jYuRDbivWbbHu' }}
+          PROJECT: prj_xdn7VWISpdrnwhWZmkACtk7nwFwe
+          PK: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.stripe_publishable_key || inputs.stripe_publishable_key }}
+          SK: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.stripe_secret_key || inputs.stripe_secret_key }}
+          WH: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.stripe_webhook_secret || inputs.stripe_webhook_secret }}
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            echo "Falta secret VERCEL_TOKEN en el repo"
+            exit 1
+          fi
+          upsert_env() {
+            key="$1"
+            value="$2"
+            type="$3"
+            body=$(jq -nc --arg k "$key" --arg v "$value" --arg t "$type" \
+              '{key:$k,value:$v,type:$t,target:["production","preview","development"]}')
+            http=$(curl -sS -w "%{http_code}" -o /tmp/vercel-env-resp.json -X POST \
+              "https://api.vercel.com/v10/projects/${PROJECT}/env?teamId=${TEAM}&upsert=true" \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "$body")
+            if [ "$http" != "200" ] && [ "$http" != "201" ]; then
+              echo "vercel env $key failed HTTP $http: $(cat /tmp/vercel-env-resp.json)"
+              exit 1
+            fi
+            echo "ok $key"
+          }
+          upsert_env "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY" "$PK" "plain"
+          upsert_env "STRIPE_SECRET_KEY" "$SK" "plain"
+          if [ -n "${WH:-}" ]; then
+            upsert_env "STRIPE_WEBHOOK_SECRET" "$WH" "encrypted"
+          fi

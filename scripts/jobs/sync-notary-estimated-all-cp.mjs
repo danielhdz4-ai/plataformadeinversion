@@ -13,14 +13,27 @@ import fs from "node:fs";
 
 const dry = process.argv.includes("--dry-run");
 
-const env = Object.fromEntries(
-  fs
-    .readFileSync(".env.local", "utf8")
-    .split(/\r?\n/)
-    .filter((l) => l.includes("=") && !l.trim().startsWith("#"))
-    .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()])
-);
-const URL_ = env.NEXT_PUBLIC_SUPABASE_URL;
+function loadEnvFile(path) {
+  try {
+    return Object.fromEntries(
+      fs
+        .readFileSync(path, "utf8")
+        .split(/\r?\n/)
+        .filter((l) => l.includes("=") && !l.trim().startsWith("#"))
+        .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()])
+    );
+  } catch {
+    return {};
+  }
+}
+const env = {
+  ...loadEnvFile("apps/web/.env.local"),
+  ...loadEnvFile(".env.local"),
+  ...loadEnvFile("/tmp/vercel-prod.env"),
+  NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+};
+const URL_ = env.NEXT_PUBLIC_SUPABASE_URL ?? env.SUPABASE_URL;
 const KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 const H = { apikey: KEY, authorization: `Bearer ${KEY}`, "content-type": "application/json" };
 

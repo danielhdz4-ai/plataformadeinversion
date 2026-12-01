@@ -146,7 +146,14 @@ export function PremiumListingCard({
           {markedOpportunity && <OpportunityVerifiedBadge />}
           <DiscountPctBadge pct={opportunity.discountPct} />
           <SellerKindBadge kind={opportunity.sellerKind} />
-          <OpportunityScoreBadge score={opportunity.opportunityScore} />
+          <OpportunityScoreBadge
+            score={summary?.investmentPerspective?.globalScore ?? opportunity.opportunityScore}
+          />
+          {summary?.investmentPerspective?.lowProfitability && (
+            <span className="rounded-full bg-raised/90 px-2 py-0.5 text-[9px] font-bold uppercase text-ink-muted backdrop-blur">
+              Baja rent.
+            </span>
+          )}
         </div>
         <Link
           href={fichaHref}

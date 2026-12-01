@@ -7,13 +7,12 @@ export async function GET() {
   for (const portal of [
     "kelify",
     "pisos_com",
-    "pisos.com",
-    "pisos",
     "hipoges",
     "solvia",
     "fotocasa",
     "habitaclia",
-    "idealista",
+    "altamira",
+    "servihabitat",
   ]) {
     const { count } = await admin
       .from("listings")
@@ -44,11 +43,33 @@ export async function GET() {
   const lastRunning = (runs ?? []).find((r) => r.status === "running") ?? null;
   const { data: coverage } = await admin.from("coverage_regions").select("slug, last_scrape_at, tier");
 
+  const { count: opportunities } = await admin
+    .from("listings")
+    .select("id", { count: "exact", head: true })
+    .eq("operation", "sale")
+    .eq("status", "active")
+    .eq("is_opportunity", true);
+
+  const { count: withInvestment } = await admin
+    .from("listing_investment")
+    .select("listing_id, listings!inner(id)", { count: "exact", head: true })
+    .eq("listings.operation", "sale")
+    .eq("listings.status", "active");
+
+  const saleN = saleActive.count ?? 0;
+  const investmentCoveragePct =
+    saleN > 0 ? Math.round(((withInvestment ?? 0) / saleN) * 1000) / 10 : null;
+
   return NextResponse.json({
     listings: {
-      saleActive: saleActive.count ?? 0,
+      saleActive: saleN,
       rentActive: rentActive.count ?? 0,
       saleByPortal: portalCounts,
+    },
+    quality: {
+      opportunities: opportunities ?? 0,
+      investmentCoveragePct,
+      highConfRoiHint: "ROI visible solo con rent_confidence defendible",
     },
     scrapeRuns: runs ?? [],
     lastScrape: lastCompleted,

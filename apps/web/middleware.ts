@@ -27,7 +27,7 @@ export async function middleware(request: NextRequest) {
   if (!supabaseUrl || !supabaseAnon) {
     if (request.nextUrl.pathname.startsWith("/app") && !isOpenAccess()) {
       const url = request.nextUrl.clone();
-      url.pathname = "/login";
+      url.pathname = "/iniciar-sesion";
       return NextResponse.redirect(url);
     }
     return NextResponse.next({ request });
@@ -56,7 +56,7 @@ export async function middleware(request: NextRequest) {
   } catch {
     if (!isOpenAccess() && request.nextUrl.pathname.startsWith("/app")) {
       const url = request.nextUrl.clone();
-      url.pathname = "/login";
+      url.pathname = "/iniciar-sesion";
       return NextResponse.redirect(url);
     }
     return NextResponse.next({ request });
@@ -64,7 +64,7 @@ export async function middleware(request: NextRequest) {
 
   if (request.nextUrl.pathname.startsWith("/app") && !user && !isOpenAccess()) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = "/iniciar-sesion";
     url.searchParams.set("next", request.nextUrl.pathname);
     return NextResponse.redirect(url);
   }

@@ -1,7 +1,29 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
+
+function tokenFromEnvFiles() {
+  for (const rel of [".env.local", "apps/web/.env.local"]) {
+    try {
+      const raw = readFileSync(join(repoRoot, rel), "utf8");
+      const m = raw.match(/^VERCEL_TOKEN=(.+)$/m);
+      if (m) return m[1].trim().replace(/^["']|["']$/g, "");
+    } catch {
+      /* */
+    }
+  }
+  return process.env.VERCEL_TOKEN?.trim() || null;
+}
 
 /** Añade la credencial de la CLI de Vercel (config.json) a las cabeceras de la API. */
 export function addVercelAuth(headers) {
+  const fromEnv = tokenFromEnvFiles();
+  if (fromEnv) {
+    headers.authorization = `Bearer ${fromEnv}`;
+    return true;
+  }
   const home = process.env.USERPROFILE ?? process.env.HOME ?? "";
   const paths = [
     process.env.VERCEL_CONFIG_DIR,

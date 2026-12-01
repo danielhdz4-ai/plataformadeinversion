@@ -1,6 +1,6 @@
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { interleaveByPortal } from "@/lib/map/balance-listings-by-portal";
 import { cpStockBaseRadiusM } from "@/lib/map/cp-priority";
@@ -181,8 +181,16 @@ export async function GET(req: NextRequest) {
     sqm: number | null;
     scraped_at: string | null;
     listing_investment:
-      | { rent_est: number | null; rent_confidence: string | null }
-      | { rent_est: number | null; rent_confidence: string | null }[]
+      | {
+          rent_est: number | null;
+          rent_confidence: string | null;
+          comparables_count: number | null;
+        }
+      | {
+          rent_est: number | null;
+          rent_confidence: string | null;
+          comparables_count: number | null;
+        }[]
       | null;
   };
 
@@ -191,7 +199,7 @@ export async function GET(req: NextRequest) {
     meta = await fetchListingRowsInChunks<MetaRow>(
       supabase,
       "listings",
-      "id, title, property_kind, source_url, city, thumbnail_url, bedrooms, bathrooms, sqm, scraped_at, listing_investment(rent_est, rent_confidence)",
+      "id, title, property_kind, source_url, city, thumbnail_url, bedrooms, bathrooms, sqm, scraped_at, listing_investment(rent_est, rent_confidence, comparables_count)",
       ids
     );
   }
@@ -207,7 +215,10 @@ export async function GET(req: NextRequest) {
     const invRow = Array.isArray(inv) ? inv[0] : inv;
     const rentRaw = invRow?.rent_est != null ? Number(invRow.rent_est) : null;
     const rent = resolveRentEstMonthly(row.price, rentRaw);
-    const roi = resolveListingGrossRoiPct(row.price, rent, row.roi_gross);
+    const roi = resolveDisplayGrossRoiPct(row.price, rent, row.roi_gross, {
+      rent_confidence: row.rent_confidence ?? invRow?.rent_confidence ?? null,
+      comparables_count: invRow?.comparables_count ?? null,
+    });
     return {
       id: row.id,
       lng: row.lng,

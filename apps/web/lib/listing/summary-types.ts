@@ -1,7 +1,23 @@
 import type { ListingCensusSection } from "@/lib/listing/census-types";
+import type { InvestmentPerspective } from "@/lib/listing/investment-perspective";
 import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import type { RoomRentComparable } from "@/lib/listing/room-rent";
 import type { NotaryPortalStats } from "@/lib/notariado/types";
+
+/** Renta oficial SERPAVI (MIVAU VDP001) a nivel municipio INE. */
+export type SerpaviMunicipalRent = {
+  municipalityIneCode: string;
+  municipalityName: string;
+  period: string;
+  rentMonthlyMedianEur: number;
+  rentM2Month: number;
+  rentM2P25: number | null;
+  rentM2P75: number | null;
+  surfaceMedianM2: number;
+  contractsMedian: number | null;
+  /** Renta estimada del anuncio vs mediana SERPAVI (mismo m²), en %. */
+  vsEstimatedRentPct?: number | null;
+};
 
 export type RentComparable = {
   id: string;
@@ -60,6 +76,8 @@ export type ListingSummary = {
     vsCpPct: number | null;
   };
   officialMarket: { source: string; period: string; metrics: Record<string, unknown> }[];
+  /** Referencia alquiler declarado (SERPAVI) en el municipio del anuncio. */
+  serpavi?: SerpaviMunicipalRent | null;
   priceEvolution: {
     saleM2: { x: string; y: number }[];
     rentM2: { x: string; y: number }[];
@@ -77,4 +95,6 @@ export type ListingSummary = {
   }[];
   nearbyPlaces: { note: string };
   opportunity: OpportunityMetrics;
+  /** Scoring, fortalezas/debilidades y caja de inversión (siempre, también con ROI bajo). */
+  investmentPerspective?: InvestmentPerspective;
 };

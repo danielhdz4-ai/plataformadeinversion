@@ -2,6 +2,7 @@ import { buildListingSummary } from "@/lib/listing/build-summary";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { notaryRowForListingValuation } from "@/lib/listing/notary-valuation-scope";
 import { fetchOfficialMarketForPostals } from "@/lib/listing/official-market-query";
+import { fetchSerpaviForListings } from "@/lib/listing/serpavi-query";
 import { fetchItpPctForCcaa } from "@/lib/listing/tax-itp";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -53,6 +54,11 @@ export async function buildSummariesBatch(
     rows.map((l) => l.postal_code)
   );
 
+  const serpaviById = await fetchSerpaviForListings(
+    supabase,
+    rows.map((r) => ({ id: r.id, city: r.city, postal_code: r.postal_code }))
+  );
+
   const summaries: Record<string, ListingSummary> = {};
   const ccaaItp = new Map<string, number>();
 
@@ -89,7 +95,9 @@ export async function buildSummariesBatch(
       notaryForListing(row.postal_code),
       row.postal_code ? officialByPostal.get(row.postal_code) ?? [] : [],
       itpPct,
-      null
+      null,
+      null,
+      serpaviById.get(row.id) ?? null
     );
   }
 

@@ -1,7 +1,9 @@
 import { analyzeListingWithGemini, type ListingContextForAi } from "@/lib/ai/analyze-listing";
 import type { ListingAiAnalysisResponse } from "@/lib/ai/listing-analysis-types";
 import { listingAiAnalysisSchema } from "@/lib/ai/listing-analysis-types";
-import { serverAllowsAiAnalysis } from "@/lib/platform/features";
+import { entitlementsFor } from "@/lib/platform/entitlements";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
+import { serverAllowsAiAnalysisForPlan } from "@/lib/platform/features";
 import { publicDbError } from "@/lib/ops/db-api-errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAppUser } from "@/lib/supabase/request-client";
@@ -100,17 +102,23 @@ async function writeCache(listingId: string, analysis: unknown, model: string) {
   );
 }
 
+async function entitlementsOr402() {
+  const { planId, user, isAdmin } = await getRequestPlanContext();
+  const ent = entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
+  if (!serverAllowsAiAnalysisForPlan(ent.canUseAiAnalysis)) {
+    return { ok: false as const, res: NextResponse.json({ premiumRequired: true, error: "Análisis IA incluido en planes Starter y Plus." }, { status: 402 }) };
+  }
+  return { ok: true as const, ent };
+}
+
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await requireAppUser();
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
+  const gate = await entitlementsOr402();
+  if (!gate.ok) return gate.res;
+
   const { id } = await ctx.params;
-  if (!serverAllowsAiAnalysis()) {
-    return NextResponse.json(
-      { premiumRequired: true, error: "Análisis IA disponible en Premium" },
-      { status: 402 }
-    );
-  }
 
   const cached = await readCache(id);
   if (cached) {
@@ -130,13 +138,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const auth = await requireAppUser();
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
+  const gate = await entitlementsOr402();
+  if (!gate.ok) return gate.res;
+
   const { id } = await ctx.params;
-  if (!serverAllowsAiAnalysis()) {
-    return NextResponse.json(
-      { premiumRequired: true, error: "Análisis IA disponible en Premium" },
-      { status: 402 }
-    );
-  }
 
   const url = new URL(req.url);
   const force = url.searchParams.get("force") === "1";

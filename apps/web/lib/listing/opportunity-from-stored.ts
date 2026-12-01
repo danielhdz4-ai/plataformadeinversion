@@ -2,7 +2,7 @@ import { classifySellerKind } from "@/lib/listing/seller-kind";
 import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { DEFAULT_ITP_PCT } from "@/lib/listing/tax-itp";
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 
 export type StoredOpportunityListing = {
@@ -20,7 +20,12 @@ export type StoredOpportunityListing = {
   opportunity_discount_pct?: number | null;
   opportunity_valuation_mid?: number | null;
   listing_investment?:
-    | { rent_est?: number | null; roi_gross?: number | null; rent_confidence?: string | null }
+    | {
+        rent_est?: number | null;
+        roi_gross?: number | null;
+        rent_confidence?: string | null;
+        comparables_count?: number | null;
+      }
     | null;
 };
 
@@ -57,7 +62,10 @@ export function summaryFromStoredOpportunity(row: StoredOpportunityListing): Lis
   const price = Number(row.price);
   const inv = row.listing_investment;
   const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-  const grossRoi = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
+  const grossRoi = resolveDisplayGrossRoiPct(price, rent, inv?.roi_gross ?? null, {
+    rent_confidence: inv?.rent_confidence ?? null,
+    comparables_count: inv?.comparables_count ?? null,
+  });
   const opportunity = opportunityMetricsFromStored(row);
 
   return {
@@ -72,12 +80,13 @@ export function summaryFromStoredOpportunity(row: StoredOpportunityListing): Lis
       totalCashInvested: price * (1 + DEFAULT_ITP_PCT / 100),
       grossRoiPct: grossRoi,
       rentConfidence: inv?.rent_confidence ?? null,
-      comparablesCount: 0,
+      comparablesCount: inv?.comparables_count ?? 0,
     },
     comparables: [],
     notary: null,
     neighborhood: { listingPriceM2: null, cpAvgPriceM2: null, vsCpPct: null },
     officialMarket: [],
+    serpavi: null,
     priceEvolution: { saleM2: [], rentM2: [], saleChangePct: 0, rentChangePct: 0 },
     demographics: { note: "Demografía INE al abrir ficha completa." },
     localDevelopments: [],

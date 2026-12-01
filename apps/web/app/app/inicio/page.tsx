@@ -2,9 +2,15 @@
 
 import type { HeroDeal } from "@/components/home/CinematicMarquee";
 import { CinematicMarquee } from "@/components/home/CinematicMarquee";
+import { LatestArticlesSection } from "@/components/home/LatestArticlesSection";
+import { RecentlyAddedSection } from "@/components/home/RecentlyAddedSection";
 import { RadarOpportunityCard } from "@/components/oportunidades/RadarOpportunityCard";
+import { FreemiumOnboarding } from "@/components/app/FreemiumOnboarding";
+import { PaywallCard } from "@/components/platform/PaywallCard";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { AppEmptyState, AppPage, AppPageBody, AppPillButton } from "@/components/ui/AppPage";
+import { withShowcaseTeasers } from "@/lib/platform/showcase-teaser";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { decodeListingTitle } from "@/lib/decode-html";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import Link from "next/link";
@@ -33,6 +39,8 @@ type FeedItem = {
 type FeedResponse = {
   items?: FeedItem[];
   totalQualified?: number;
+  hiddenByPlan?: number;
+  preview?: boolean;
 };
 
 function Carousel({
@@ -112,64 +120,71 @@ function cardProps(item: FeedItem, index: number) {
   };
 }
 
-const CarouselCard = ({ item, index }: { item: FeedItem; index: number }) => (
+const CarouselCard = ({
+  item,
+  index,
+  teaserLocked,
+}: {
+  item: FeedItem;
+  index: number;
+  teaserLocked?: boolean;
+}) => (
   <div className="w-[272px]">
-    <RadarOpportunityCard {...cardProps(item, index)} />
+    <RadarOpportunityCard {...cardProps(item, index)} teaserLocked={teaserLocked} />
   </div>
 );
 
 export default function InicioPage() {
+  const ent = useEntitlements();
   const [items, setItems] = useState<FeedItem[]>([]);
   const [total, setTotal] = useState<number | null>(null);
+  const [hiddenByPlan, setHiddenByPlan] = useState(0);
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState(false);
   const [marquee, setMarquee] = useState<HeroDeal[]>([]);
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 45_000);
     (async () => {
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 90_000);
       try {
-        const [feedRes, heroRes] = await Promise.all([
-          fetch("/api/opportunities?limit=200", { signal: controller.signal }).catch(() => null),
-          fetch("/api/public/hero-deals", { signal: controller.signal }).catch(() => null),
-        ]);
+        const feedRes = await fetch("/api/opportunities?limit=120", { signal: controller.signal });
         if (cancelled) return;
-        const body = (feedRes && feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
-        const hero = (heroRes && heroRes.ok ? await heroRes.json() : { items: [] }) as { items?: HeroDeal[] };
+        const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
         const fetched = body.items ?? [];
-        const checked = await Promise.all(
-          fetched.slice(0, 12).map(async (it) => {
-            const thumb = it.thumbnailUrl;
-            if (!thumb) return { ...it, thumbnailUrl: null };
-            try {
-              // Siempre por el proxy: los CDN de portal rechazan el hotlink.
-              const proxied = /^https?:\/\//i.test(thumb)
-                ? `/api/image-proxy?u=${encodeURIComponent(thumb)}`
-                : thumb;
-              const r = await fetch(proxied, { method: "HEAD" });
-              if (!r.ok) return { ...it, thumbnailUrl: null };
-            } catch {
-              return { ...it, thumbnailUrl: null };
-            }
-            return it;
+        setItems(fetched);
+        setTotal(body.totalQualified ?? fetched.length);
+        setHiddenByPlan(body.hiddenByPlan ?? 0);
+        setLoading(false);
+        if (!feedRes.ok) setFeedError(true);
+
+        void fetch("/api/opportunities/count", { signal: controller.signal })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((c: { total?: number } | null) => {
+            if (cancelled || !c?.total) return;
+            setTotal(c.total);
           })
-        );
-        const all = [...checked, ...fetched.slice(12)];
-        setItems(all);
-        setTotal(Math.max(body.totalQualified ?? 0, all.length));
-        setMarquee(hero.items ?? []);
-        if (!feedRes || !feedRes.ok) setFeedError(true);
+          .catch(() => {});
+
+        void fetch("/api/public/hero-deals", { signal: controller.signal })
+          .then((r) => (r.ok ? r.json() : { items: [] }))
+          .then((hero: { items?: HeroDeal[] }) => {
+            if (!cancelled) setMarquee(hero.items ?? []);
+          })
+          .catch(() => {});
       } catch {
-        if (!cancelled) setFeedError(true);
+        if (!cancelled) {
+          setFeedError(true);
+          setLoading(false);
+        }
       } finally {
         window.clearTimeout(timeout);
-        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, []);
 
@@ -200,17 +215,40 @@ export default function InicioPage() {
     return d > bd ? it : best;
   }, null);
 
-  /** Top por score: solo pisos «interesantes» de inversión (100–350k). */
   const scoreTop = (n: number) =>
     [...items]
-      .filter((it) => it.price >= 60_000 && it.price <= 350_000 && (it.sqm ?? 0) >= 45)
+      .filter((it) => it.price >= 28_000 && it.price <= 350_000)
       .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
       .slice(0, n);
+
+  const catalogGrid = useMemo(
+    () => [...items].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 36),
+    [items]
+  );
 
   return (
     <AppPage>
       <AppPageBody wide>
         <div className="space-y-10">
+          {!ent.loading && ent.previewMode && ent.loggedIn && (
+            <FreemiumOnboarding
+              dismissedAt={ent.onboardingDismissedAt}
+              serverSteps={ent.onboardingSteps}
+            />
+          )}
+
+          {!ent.loading && ent.previewMode && hiddenByPlan > 0 && (
+            <PaywallCard
+              compact
+              title="Vista previa del escaparate"
+              description={`En plan Gratis mostramos ${ent.showcaseLimit ?? 10} inmuebles en esta página. Hay al menos ${hiddenByPlan.toLocaleString("es-ES")} más en el catálogo nacional.`}
+              primaryHref="/app/premium?plan=starter"
+              primaryLabel="Ver Starter"
+              secondaryHref="/app/oportunidades"
+              secondaryLabel="Ir a oportunidades"
+            />
+          )}
+
           {/* ── Hero ── */}
           <div className="brasa-glow brasa-rise relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-deep via-deep to-void px-5 pb-7 pt-6 lg:px-7">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
@@ -326,22 +364,47 @@ export default function InicioPage() {
                 hint="Precios de entrada bajos, con descuento frente a valoración cuando existe."
                 href="/app/oportunidades?sort=price_asc"
               >
-                {cheapest.map((it, i) => (
-                  <CarouselCard key={it.id} item={it} index={i} />
+                {withShowcaseTeasers(cheapest, ent.previewMode && !ent.loading).map((it, i) => (
+                  <CarouselCard key={it.id} item={it} index={i} teaserLocked={it.teaserLocked} />
                 ))}
               </Carousel>
 
               <Carousel title="Top 5 por score" hint="Los que mejor puntúan en descuento, rentabilidad y frescura." href="/app/oportunidades">
-                {scoreTop(5).map((it, i) => (
-                  <CarouselCard key={it.id} item={it} index={i} />
+                {withShowcaseTeasers(scoreTop(5), ent.previewMode && !ent.loading).map((it, i) => (
+                  <CarouselCard key={it.id} item={it} index={i} teaserLocked={it.teaserLocked} />
                 ))}
               </Carousel>
 
               <Carousel title="Top 3 del radar" hint="Lo que un inversor debería mirar hoy." href="/app/oportunidades">
-                {scoreTop(3).map((it, i) => (
-                  <CarouselCard key={it.id} item={it} index={i} />
+                {withShowcaseTeasers(scoreTop(3), ent.previewMode && !ent.loading).map((it, i) => (
+                  <CarouselCard key={it.id} item={it} index={i} teaserLocked={it.teaserLocked} />
                 ))}
               </Carousel>
+
+              <RecentlyAddedSection returnTo="/app/inicio" />
+
+              <section className="brasa-rise space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold tracking-tight text-ink">Catálogo en scroll</h2>
+                    <p className="mt-0.5 text-xs text-ink-muted">
+                      Viviendas accesibles de toda España con foto y datos de rentabilidad.
+                    </p>
+                  </div>
+                  <AppPillButton href="/app/oportunidades" variant="accent">
+                    Ver más oportunidades
+                  </AppPillButton>
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                  {withShowcaseTeasers(catalogGrid, ent.previewMode && !ent.loading).map((it, i) => (
+                    <div key={it.id} className="min-w-0">
+                      <RadarOpportunityCard {...cardProps(it, i)} teaserLocked={it.teaserLocked} />
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <LatestArticlesSection />
 
               {/* Diferenciador: comparador de las 3 mejores compras del día */}
               <section className="brasa-rise">
