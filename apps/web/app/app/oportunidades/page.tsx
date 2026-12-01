@@ -13,6 +13,7 @@ import { RoiScanMap } from "@/components/map/RoiScanMapLazy";
 import type { GeocodeHit } from "@/lib/map/geocode-spain";
 import { radiusFromBbox, ZONE_STOCK_TARGET } from "@/lib/map/cp-zone-stock";
 import { cpFromGeocodeLabel } from "@/lib/map/geocode-spain";
+import { zoneFromGeocodeHit } from "@/lib/map/zone-from-geocode";
 import { applyListingViewPipeline } from "@/lib/listing/apply-opportunity-view";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { defaultListingFilters } from "@/lib/scan/listing-filter-defaults";
@@ -411,10 +412,19 @@ function OportunidadesPageContent() {
     [filters.maxScrapedAgeDays]
   );
 
+  const awaitingLocationPick = locationQuery.trim().length >= 2 && !zone && !activeCp;
+
   useEffect(() => {
     if (zone) void loadZoneFeed(zone, { live: true, waitScrape: false });
-    else void loadFeed(activeCp, { pins: viewMode === "map" });
-  }, [zone, activeCp, loadFeed, loadZoneFeed, filters.maxScrapedAgeDays, viewMode]);
+    else if (activeCp) void loadFeed(activeCp, { pins: viewMode === "map" });
+    else if (awaitingLocationPick) {
+      setItems([]);
+      setTotalQualified(0);
+      setFeedSource(null);
+      setLoading(false);
+      setLoadError(null);
+    } else void loadFeed(undefined, { pins: viewMode === "map" });
+  }, [zone, activeCp, awaitingLocationPick, loadFeed, loadZoneFeed, filters.maxScrapedAgeDays, viewMode]);
 
   useEffect(() => {
     if (zone || !activeCp) return;
@@ -542,17 +552,21 @@ function OportunidadesPageContent() {
 
   const onLocationPick = useCallback((hit: GeocodeHit) => {
     scanZoneUrlRef.current = null;
-    setLocationQuery(hit.label);
-    const cp = cpFromGeocodeLabel(hit.label);
-    setActiveCp(cp);
-    setZone({
-      lat: hit.lat,
-      lng: hit.lng,
-      cp,
-      radiusM: radiusFromGeocodeHit(hit),
-      label: hit.label,
-      bbox: hit.bbox,
-    });
+    const z = zoneFromGeocodeHit(hit);
+    setLocationQuery(z.label);
+    setActiveCp(z.cp);
+    setZone(z);
+  }, []);
+
+  const onLocationQueryChange = useCallback((q: string) => {
+    setLocationQuery(q);
+    if (q.trim().length >= 2) {
+      scanZoneUrlRef.current = null;
+      setZone(null);
+      setActiveCp(null);
+      setTotalInZone(null);
+      setZoneImporting(false);
+    }
   }, []);
 
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -728,7 +742,7 @@ function OportunidadesPageContent() {
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         locationQuery={locationQuery}
-        onLocationQueryChange={setLocationQuery}
+        onLocationQueryChange={onLocationQueryChange}
         onLocationPick={onLocationPick}
         activeCp={activeCp}
         onClearCp={() => {

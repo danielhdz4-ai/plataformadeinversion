@@ -14,6 +14,7 @@ import { ListingFiltersPanel, type ListingSort } from "@/components/filters/List
 import { SpainLocationSearch } from "@/components/location/SpainLocationSearch";
 import { AppPanelHeader } from "@/components/app/AppPanelHeader";
 import { cpFromGeocodeLabel, type GeocodeHit } from "@/lib/map/geocode-spain";
+import { zoneFromGeocodeHit } from "@/lib/map/zone-from-geocode";
 import { radiusFromBbox } from "@/lib/map/cp-zone-stock";
 import { applyListingViewPipeline } from "@/lib/listing/apply-opportunity-view";
 import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
@@ -393,24 +394,35 @@ function ExplorarPageContent() {
   const onLocationPick = useCallback(
     (hit: GeocodeHit) => {
       scanZoneRef.current = null;
-      const cp = cpFromGeocodeLabel(hit.label);
-      setLocationQuery(hit.label);
-      if (cp) {
-        setCpQuery(cp);
-        void loadByPostalCode(cp);
+      const z = zoneFromGeocodeHit(hit);
+      setLocationQuery(z.label);
+      if (z.cp) {
+        setCpQuery(z.cp);
+        void loadByPostalCode(z.cp);
         return;
       }
       setCpQuery("");
       activeCpRef.current = null;
       setActiveCp(null);
-      void loadByArea(hit, null);
+      void loadByArea(
+        { label: z.label, lat: z.lat, lng: z.lng, bbox: z.bbox },
+        z.cp,
+        { radiusM: z.radiusM }
+      );
     },
     [loadByPostalCode, loadByArea]
   );
 
-  /** El buscador es controlado: al escribir se limpia el resultado anterior. */
+  /** Al escribir se limpia el inventario anterior hasta confirmar ubicación. */
   const onLocationQueryChange = useCallback((q: string) => {
     setLocationQuery(q);
+    if (q.trim().length >= 2) {
+      scanZoneRef.current = null;
+      activeCpRef.current = null;
+      setActiveCp(null);
+      setListings([]);
+      setCpSummary(null);
+    }
   }, []);
 
   const loadMap = useCallback(
