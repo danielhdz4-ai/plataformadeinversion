@@ -116,6 +116,8 @@ function ExplorarPageContent() {
     if (vm === "map") setMapFocus("fullscreen");
     else if (vm === "list") setInventoryView("list");
     else if (vm === "grid") setInventoryView("grid");
+    const listingInit = params.get("listing");
+    if (listingInit) setSelected(listingInit);
     filtersUrlReady.current = true;
   }, []);
 
@@ -130,17 +132,30 @@ function ExplorarPageContent() {
     fp.set("sort", sort);
     if (mapFocus === "fullscreen") fp.set("view", "map");
     else if (inventoryView !== "grid") fp.set("view", inventoryView);
-    const listing = searchParams.get("listing");
-    if (listing) fp.set("listing", listing);
+    if (selected) fp.set("listing", selected);
     if (activeCp) fp.set("cp", activeCp);
     const qs = fp.toString();
     router.replace(qs ? `/app/explorar?${qs}` : "/app/explorar", { scroll: false });
-  }, [filters, sort, inventoryView, mapFocus, activeCp, router, searchParams]);
+  }, [filters, sort, inventoryView, mapFocus, activeCp, selected, router]);
 
   useEffect(() => {
     const lid = searchParams.get("listing");
     if (lid) setSelected(lid);
   }, [searchParams]);
+
+  useEffect(() => {
+    if (selected && !listings.some((l) => l.id === selected)) {
+      setSelected(null);
+    }
+  }, [listings, selected]);
+
+  const closeQuickView = useCallback(() => {
+    setSelected(null);
+  }, []);
+
+  const selectListing = useCallback((id: string) => {
+    setSelected(id);
+  }, []);
 
   const explorarReturnTo = useMemo(
     () => (selected ? `/app/explorar?listing=${selected}` : "/app/explorar"),
@@ -562,7 +577,7 @@ function ExplorarPageContent() {
   const mapProps = {
     pins: roiPins,
     selectedId: selected,
-    onSelectPin: setSelected,
+    onSelectPin: selectListing,
     onBboxChange: loadMap,
     flyTo,
     initialView: SPAIN_VIEW,
@@ -739,8 +754,7 @@ function ExplorarPageContent() {
                     scrapedAt={l.scrapedAt}
                     markedOpportunity={l.isOpportunity === true}
                     selected={selected === l.id}
-                    onHover={() => setSelected(l.id)}
-                    onSelect={() => setSelected(l.id)}
+                    onSelect={() => selectListing(l.id)}
                     compact
                     summary={summaries[l.id] ?? null}
                     summaryLoading={summariesLoading}
@@ -766,7 +780,7 @@ function ExplorarPageContent() {
           listing={selectedListing}
           summary={summaries[selected] ?? null}
           summaryLoading={summariesLoading}
-          onClose={() => setSelected(null)}
+          onClose={closeQuickView}
         />
       )}
     </div>
