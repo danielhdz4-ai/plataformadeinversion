@@ -27,6 +27,21 @@ const SOURCES = [
   { id: "edificio-moderno", dir: "interiorespisos", match: "shox" },
   { id: "reunion-1", dir: "gestor", match: "businesspeople-shaking-hands" },
   { id: "reunion-2", dir: "gestor", match: "close-up-people-working" },
+  // Captación propietarios — imagenes/localesnaves (prompt 09)
+  { id: "solar-urbano-grua", dir: "localesnaves", match: "jakub-pabis-147246622" },
+  { id: "suelo-urbanizacion-atardecer", dir: "localesnaves", match: "eliezer-fernandes", saturation: 0.7 },
+  { id: "suelo-vista-aerea-viviendas", dir: "localesnaves", match: "jorge-alvarado-gutierrez" },
+  { id: "nave-industrial-fachada", dir: "localesnaves", match: "jan-van-der-wolf-11680885-20170984" },
+  { id: "nave-estructura-metalica", dir: "localesnaves", match: "phatvo76-13261149" },
+  { id: "naves-logisticas-aerea", dir: "localesnaves", match: "aerodronmx", saturation: 0.7 },
+  { id: "locales-soportal", dir: "localesnaves", match: "brayan-ramirez-1648892253" },
+  { id: "calle-comercial-peatonal", dir: "localesnaves", match: "mert-ocak-1182809874" },
+  { id: "local-restauracion-esquina", dir: "localesnaves", match: "village-landscape" },
+  { id: "piso-a-reformar-obra", dir: "localesnaves", match: "francesco-ungaro-15798784", saturation: 0.65 },
+  { id: "piso-a-reformar-salon", dir: "localesnaves", match: "francesco-ungaro-15798781", saturation: 0.65 },
+  { id: "edificio-ladrillo-balcones", dir: "localesnaves", match: "duartefotografia-17919672", saturation: 0.7 },
+  { id: "edificio-patio-rehabilitar", dir: "localesnaves", match: "ciypho-12128818" },
+  { id: "local-cerrado-bn", dir: "localesnaves", match: "aysegul-aytoren-46790226" },
 ];
 
 const MAX_WIDTH = 2400;
@@ -40,7 +55,7 @@ async function findFile(dir, match) {
   return { file: hit, abs: path.join(full, hit) };
 }
 
-const grade = (img) => img.modulate({ saturation: 0.85 });
+const grade = (img, saturation = 0.85) => img.modulate({ saturation });
 
 await mkdir(outDir, { recursive: true });
 const manifest = {};
@@ -48,7 +63,7 @@ const manifest = {};
 for (const src of SOURCES) {
   const { file, abs } = await findFile(src.dir, src.match);
   const base = sharp(abs).rotate().resize({ width: MAX_WIDTH, withoutEnlargement: true });
-  const graded = grade(base);
+  const graded = grade(base, src.saturation ?? 0.85);
   const buf = await graded.clone().toBuffer();
   const meta = await sharp(buf).metadata();
 

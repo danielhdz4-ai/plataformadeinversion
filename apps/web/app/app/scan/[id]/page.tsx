@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  ListingDetailSidePanel,
-  type SidePanelListing,
-} from "@/components/listings/ListingDetailSidePanel";
+import { ListingQuickView } from "@/components/listings/ListingQuickView";
+import type { SidePanelListing } from "@/components/listings/ListingDetailSidePanel";
 import { RoiScanMap } from "@/components/map/RoiScanMapLazy";
 import { ResultListingCard } from "@/components/scan/ResultListingCard";
 import { pinFallbackListing } from "@/lib/listing/resolve-side-panel-listing";
@@ -585,22 +583,13 @@ function ScanResultsPageContent() {
           />
         </div>
         {selected && selectedListing && (
-          <button
-            type="button"
-            aria-label="Cerrar panel"
-            className="fixed inset-0 z-30 bg-black/25 xl:hidden"
-            onClick={() => setSelected(null)}
+          <ListingQuickView
+            listing={selectedListing}
+            summary={summaries[selected] ?? null}
+            summaryLoading={summariesLoading}
+            onClose={() => setSelected(null)}
           />
         )}
-        <ListingDetailSidePanel
-          listing={selectedListing}
-          summary={selected ? (summaries[selected] ?? null) : null}
-          summaryLoading={summariesLoading}
-          onClose={() => setSelected(null)}
-          preferRoomsTab={scanOperation === "buy_to_rent_rooms"}
-          summaryMode={summaryMode}
-          onSummaryModeChange={setSummaryMode}
-        />
       </div>
     </div>
   );

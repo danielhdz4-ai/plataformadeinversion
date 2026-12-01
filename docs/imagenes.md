@@ -32,6 +32,10 @@ pnpm capture:shots                      # capturas de producto (requiere platafo
 
 La carpeta `imagenes/testimonios/` (si existe) **no se usa**: los testimonios solo salen de `content/testimonials.json` con `verified: true`.
 
+### Captación propietarios (`imagenes/localesnaves/`)
+
+14 originales procesados con los mismos ids que en `lib/images.ts` (`solar-urbano-grua`, `nave-industrial-fachada`, etc.). Detalle de asignación por landing en [`docs/imagenes-vender.md`](imagenes-vender.md).
+
 ### Textos `alt`
 
 | Id | `alt` |

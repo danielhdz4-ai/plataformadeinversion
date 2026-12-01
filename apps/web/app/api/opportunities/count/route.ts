@@ -3,7 +3,6 @@ import { SALE_PRICE_CEILING, SALE_PRICE_FLOOR } from "@/lib/listing/price-sanity
 import { cachedOpportunityCount } from "@/lib/listing/opportunity-feed-cache";
 import {
   dbErrorFromUnknown,
-  ensureSupabaseReachable,
   isLikelyUnreachable,
   publicDbError,
   unreachableSupabasePayload,
@@ -23,9 +22,6 @@ export async function GET(req: NextRequest) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
   }
-  const reach = await ensureSupabaseReachable();
-  if (!reach.ok) return NextResponse.json(reach.body, { status: reach.status });
-
   const supabase = await getDbClient();
   const cp = req.nextUrl.searchParams.get("cp")?.replace(/\D/g, "").slice(0, 5) ?? null;
   const freshSince = new Date(

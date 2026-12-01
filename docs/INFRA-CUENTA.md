@@ -62,6 +62,8 @@
 
 ## CLI en máquina de desarrollo
 
+Guía completa: **`docs/MEMORIA-PROYECTO-OPS.md`** (Vercel login desde móvil, `pnpm ops:*`, verificación `curl`).
+
 | Herramienta | Estado típico | Acción agente |
 |-------------|---------------|---------------|
 | `gh` | Debe operar como **`danielhdz4-ai`**. Si solo aparece `danielhdz-ai` en `gh api user`, no puede crear repos en `danielhdz4-ai` hasta `gh auth login` en esa cuenta (único paso que puede requerir navegador). |

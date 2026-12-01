@@ -6,6 +6,11 @@ import "./globals.css";
 
 const appName = process.env.NEXT_PUBLIC_APP_NAME ?? "Radar Inversión";
 
+/** Search Console — meta `google-site-verification` (público; override con env). */
+const googleSiteVerification =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() ||
+  "9pe4WLsy9kjRoj5xCLA1g3tyoyOm7Ntm-6nR9kQGLRQ";
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
@@ -27,6 +32,7 @@ export const metadata: Metadata = {
   },
   robots: { index: true, follow: true },
   twitter: { card: "summary_large_image" },
+  verification: { google: googleSiteVerification },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { ListingDetailSidePanel, type SidePanelListing } from "@/components/listings/ListingDetailSidePanel";
+import { useEffect, useState } from "react";
+import type { SidePanelListing } from "@/components/listings/ListingDetailSidePanel";
+import { ListingQuickView } from "@/components/listings/ListingQuickView";
 import { useListingSummaries } from "@/lib/listing/use-listing-summaries";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 
@@ -9,6 +9,15 @@ export type PinListingHint = {
   id: string;
   price?: number | null;
   roi?: number | null;
+  title?: string | null;
+  city?: string | null;
+  sourcePortal?: string | null;
+  sourceUrl?: string | null;
+  thumbnailUrl?: string | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  sqm?: number | null;
+  rentEst?: number | null;
 };
 
 type ApiListing = {
@@ -35,14 +44,11 @@ export function MapListingDetailModal({
   listingId,
   hint,
   onClose,
-  returnTo,
 }: {
   listingId: string | null;
   hint?: PinListingHint | null;
   onClose: () => void;
-  returnTo?: string;
 }) {
-  const searchParams = useSearchParams();
   const [apiListing, setApiListing] = useState<ApiListing | null>(null);
   const [loading, setLoading] = useState(false);
   const [summaryMode, setSummaryMode] = useState<"whole" | "rooms">("whole");
@@ -77,54 +83,38 @@ export function MapListingDetailModal({
     detailId: listingId,
   });
 
-  const resolveReturnTo = useCallback(() => {
-    if (returnTo) return returnTo;
-    const q = searchParams.toString();
-    return q ? `?${q}` : "/app/scan";
-  }, [returnTo, searchParams]);
-
   const listing: SidePanelListing | null = listingId
     ? {
         id: listingId,
-        title: apiListing?.title ?? (loading ? null : "Inmueble seleccionado"),
+        title:
+          apiListing?.title ??
+          hint?.title ??
+          (loading && !hint?.title ? null : "Inmueble seleccionado"),
         propertyKind: apiListing?.property_kind ?? null,
         price: apiListing?.price ?? hint?.price ?? 0,
-        city: apiListing?.city ?? null,
-        sourcePortal: apiListing?.source_portal ?? null,
-        thumbnailUrl: apiListing?.thumbnail_url ?? null,
-        bedrooms: apiListing?.bedrooms ?? null,
-        bathrooms: apiListing?.bathrooms ?? null,
+        city: apiListing?.city ?? hint?.city ?? null,
+        sourcePortal: apiListing?.source_portal ?? hint?.sourcePortal ?? null,
+        thumbnailUrl: apiListing?.thumbnail_url ?? hint?.thumbnailUrl ?? null,
+        bedrooms: apiListing?.bedrooms ?? hint?.bedrooms ?? null,
+        bathrooms: apiListing?.bathrooms ?? hint?.bathrooms ?? null,
         sqm:
           apiListing?.sqm != null
             ? resolveListingSqm(apiListing.sqm, apiListing.title)
-            : undefined,
+            : hint?.sqm != null
+              ? resolveListingSqm(hint.sqm, hint.title ?? null)
+              : undefined,
         roi: apiListing?.investment?.roi_gross ?? hint?.roi ?? null,
-        rentEst: apiListing?.investment?.rent_est ?? null,
-        sourceUrl: apiListing?.source_url ?? null,
+        rentEst: apiListing?.investment?.rent_est ?? hint?.rentEst ?? null,
+        sourceUrl: apiListing?.source_url ?? hint?.sourceUrl ?? null,
       }
     : null;
 
   return (
-    <>
-      {listing && (
-        <button
-          type="button"
-          aria-label="Cerrar ficha"
-          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]"
-          onClick={onClose}
-        />
-      )}
-      <ListingDetailSidePanel
-        listing={listing}
-        summary={listingId ? summaries[listingId] ?? null : null}
-        summaryLoading={Boolean(listingId && !summaries[listingId] && (listLoading || loading))}
-        detailLoading={detailLoading}
-        summaryMode={summaryMode}
-        onSummaryModeChange={setSummaryMode}
-        onClose={onClose}
-        showEmptyState={false}
-        returnTo={resolveReturnTo()}
-      />
-    </>
+    <ListingQuickView
+      listing={listing}
+      summary={listingId ? summaries[listingId] ?? null : null}
+      summaryLoading={Boolean(listingId && !summaries[listingId] && (listLoading || loading || detailLoading))}
+      onClose={onClose}
+    />
   );
 }

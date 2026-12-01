@@ -1,7 +1,10 @@
 "use client";
 
 import type { GeocodeHit } from "@/lib/map/geocode-spain";
+import { extractPostalFromQuery } from "@/lib/map/geocode-spain";
+import { normalizePlaceQuery } from "@/lib/map/normalize-place-query";
 import { useSpainGeocodeSuggestions } from "@/lib/hooks/use-spain-geocode-suggestions";
+import { useEffect, useRef } from "react";
 
 type Props = {
   value: string;
@@ -21,6 +24,30 @@ export function SpainLocationSearch({
   inputClassName,
 }: Props) {
   const { suggestions, loading, error, isCompleteCp } = useSpainGeocodeSuggestions(value);
+  const lastAutoCp = useRef<string | null>(null);
+
+  useEffect(() => {
+    const parsed = extractPostalFromQuery(value.trim());
+    if (!parsed || suggestions.length === 0) return;
+    const { postal: cp } = parsed;
+    if (lastAutoCp.current === cp) return;
+    const exact = suggestions.find((s) => s.label.includes(cp)) ?? suggestions[0];
+    if (!exact) return;
+    lastAutoCp.current = cp;
+    onPick(exact);
+  }, [suggestions, value, onPick]);
+
+  useEffect(() => {
+    const q = value.trim();
+    if (q.length < 3 || suggestions.length === 0) return;
+    if (extractPostalFromQuery(q)) return;
+    const qNorm = normalizePlaceQuery(q);
+    const strong = suggestions.filter((s) => {
+      const label = normalizePlaceQuery(s.label);
+      return label.startsWith(qNorm) || label.includes(`, ${qNorm},`);
+    });
+    if (strong.length === 1) onPick(strong[0]!);
+  }, [suggestions, value, onPick]);
 
   /** Enter resuelve directo si aún no había sugerencias (CP recién escrito, red lenta…). */
   async function resolveAndPick() {
@@ -32,7 +59,7 @@ export function SpainLocationSearch({
     if (q.length < 2) return;
     try {
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.timeout(20_000),
       });
       if (!res.ok) return;
       const data = (await res.json()) as { results?: GeocodeHit[] };

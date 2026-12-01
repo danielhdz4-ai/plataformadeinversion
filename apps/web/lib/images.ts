@@ -1,6 +1,6 @@
 import generated from "./images.generated.json";
 
-export type ImageId =
+export type AmbientImageId =
   | "fachada-beige"
   | "interior-claro"
   | "interior-calido"
@@ -10,6 +10,24 @@ export type ImageId =
   | "edificio-moderno"
   | "reunion-1"
   | "reunion-2";
+
+export type VenderImageId =
+  | "solar-urbano-grua"
+  | "suelo-urbanizacion-atardecer"
+  | "suelo-vista-aerea-viviendas"
+  | "nave-industrial-fachada"
+  | "nave-estructura-metalica"
+  | "naves-logisticas-aerea"
+  | "locales-soportal"
+  | "calle-comercial-peatonal"
+  | "local-restauracion-esquina"
+  | "piso-a-reformar-obra"
+  | "piso-a-reformar-salon"
+  | "edificio-ladrillo-balcones"
+  | "edificio-patio-rehabilitar"
+  | "local-cerrado-bn";
+
+export type ImageId = AmbientImageId | VenderImageId;
 
 export type ImageEntry = {
   id: ImageId;
@@ -63,6 +81,62 @@ const DEFINITIONS: Record<ImageId, { alt: string; objectPosition: string }> = {
     alt: "Dos profesionales se saludan con un apretón de manos",
     objectPosition: "40% 40%",
   },
+  "solar-urbano-grua": {
+    alt: "Solar urbano sin edificar con grúa y edificios al fondo",
+    objectPosition: "50% 40%",
+  },
+  "suelo-urbanizacion-atardecer": {
+    alt: "Terreno en urbanización con viales al atardecer",
+    objectPosition: "50% 55%",
+  },
+  "suelo-vista-aerea-viviendas": {
+    alt: "Vista aérea de suelo junto a una promoción de viviendas",
+    objectPosition: "50% 45%",
+  },
+  "nave-industrial-fachada": {
+    alt: "Fachada de nave industrial con ventanas",
+    objectPosition: "50% 45%",
+  },
+  "nave-estructura-metalica": {
+    alt: "Estructura metálica de una nave industrial",
+    objectPosition: "45% 50%",
+  },
+  "naves-logisticas-aerea": {
+    alt: "Vista aérea de naves logísticas en un polígono",
+    objectPosition: "50% 50%",
+  },
+  "locales-soportal": {
+    alt: "Soportal con locales comerciales a pie de calle",
+    objectPosition: "50% 55%",
+  },
+  "calle-comercial-peatonal": {
+    alt: "Calle comercial peatonal con tiendas",
+    objectPosition: "70% 40%",
+  },
+  "local-restauracion-esquina": {
+    alt: "Local comercial de hostelería con terraza en una calle",
+    objectPosition: "40% 35%",
+  },
+  "piso-a-reformar-obra": {
+    alt: "Vivienda en obra con paredes de ladrillo y escombro pendiente de reforma",
+    objectPosition: "50% 50%",
+  },
+  "piso-a-reformar-salon": {
+    alt: "Salón de una vivienda sin acabados con balconera, a medio reformar",
+    objectPosition: "50% 45%",
+  },
+  "edificio-ladrillo-balcones": {
+    alt: "Fachada de edificio residencial de ladrillo con balcones",
+    objectPosition: "50% 30%",
+  },
+  "edificio-patio-rehabilitar": {
+    alt: "Fachada interior de un edificio antiguo pendiente de rehabilitar",
+    objectPosition: "50% 40%",
+  },
+  "local-cerrado-bn": {
+    alt: "Local comercial cerrado en planta baja con rejas, en blanco y negro",
+    objectPosition: "55% 60%",
+  },
 };
 
 export const IMAGES = Object.fromEntries(
@@ -79,6 +153,10 @@ export const IMAGES = Object.fromEntries(
     } satisfies ImageEntry,
   ])
 ) as Record<ImageId, ImageEntry>;
+
+export function ogImageUrl(id: ImageId): string {
+  return IMAGES[id].src;
+}
 
 /** Imágenes de interior usadas cuando un anuncio no tiene foto válida. */
 export const LISTING_FALLBACK_IDS: ImageId[] = ["interior-claro", "interior-calido"];

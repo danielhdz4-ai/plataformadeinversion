@@ -1,4 +1,5 @@
 import { grossRoiPct } from "@pi/roi-engine";
+import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 
 const RENT_MIN = 150;
 const RENT_MAX = 15_000;
@@ -26,4 +27,20 @@ export function resolveListingGrossRoiPct(
     return storedRoiGross;
   }
   return null;
+}
+
+/** ROI bruto tras reglas de visualización (sin 7,8 % heurístico en mapa/feed). */
+export function resolveDisplayGrossRoiPct(
+  price: number,
+  rentEstMonthly: number | null | undefined,
+  storedRoiGross: number | null | undefined,
+  meta?: { rent_confidence?: string | null; comparables_count?: number | null }
+): number | null {
+  const raw = resolveListingGrossRoiPct(price, rentEstMonthly, storedRoiGross);
+  return grossRoiForDisplay(
+    raw,
+    meta?.rent_confidence ?? null,
+    meta?.comparables_count ?? null,
+    { salePrice: price, rentEstMonthly: rentEstMonthly ?? null }
+  );
 }

@@ -1,6 +1,8 @@
 # Conexiones para dejar la plataforma operativa
 
-Estado objetivo: **https://plataformadeinversion-three.vercel.app** con mapa, scan demo Barcelona y datos en Supabase.
+> **Operación día a día (CLI, agente, móvil):** `docs/MEMORIA-PROYECTO-OPS.md`.
+
+Estado objetivo: **https://radarinversion.com** con mapa, scan y datos en Supabase.
 
 ## 1. Supabase — esquema y seed (obligatorio, una vez)
 
@@ -35,7 +37,7 @@ Añadir secrets en `danielhdz4-ai/plataformadeinversion`:
 
 | Secret | Origen |
 |--------|--------|
-| `SUPABASE_ACCESS_TOKEN` | Supabase → Account → Access tokens |
+| `SUPABASE_ACCESS_TOKEN` | Supabase → Account → Access tokens. También en **Cursor Secrets** (agente) o `node scripts/ops/gh-secret-from-env.mjs SUPABASE_ACCESS_TOKEN` si hay PAT admin |
 | `SUPABASE_DB_PASSWORD` | Database password del proyecto |
 
 Ejecutar workflow **Supabase db push** (`workflow_dispatch`).
