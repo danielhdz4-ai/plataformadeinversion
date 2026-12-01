@@ -195,7 +195,7 @@ export async function loadOfficialMarketByPostal(
         .eq("geo_level", "province")
         .eq("geo_code", prov)
         .order("scraped_at", { ascending: false })
-        .limit(3);
+        .limit(12);
       const rows = (data ?? []).map((o) => ({
         source: o.source as string,
         period: o.period as string,

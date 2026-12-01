@@ -5,6 +5,7 @@ import { MetricDetailModal } from "@/components/listings/MetricDetailModal";
 import { NotariadoPortalPanel } from "@/components/notariado/NotariadoPortalPanel";
 import { MetricCard, MetricRow, MetricSection } from "@/components/ui/MetricCard";
 import { dealNumbersFromSummary } from "@/lib/listing/deal-numbers";
+import { formatOfficialMetricValue, officialSourceLabel } from "@/lib/listing/format-official-metric";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 
 import Link from "next/link";
@@ -283,16 +284,15 @@ export function ListingResumenPanel({
 
         {/* ── Índices oficiales ── */}
         {officialMarket.length > 0 && (
-          <MetricSection title="Índices oficiales (provincia)">
+          <MetricSection title="Datos oficiales (provincia)">
             {officialMarket.map((o) => {
               const m = o.metrics as Record<string, unknown>;
-              const idx = m.priceIndexLibre ?? (m.barcelonaLibre as { priceIndex?: number } | undefined)?.priceIndex;
               return (
                 <MetricRow
                   key={`${o.source}-${o.period}`}
-                  label={o.source}
-                  hint={`Periodo ${o.period}`}
-                  value={idx != null ? Number(idx).toLocaleString("es-ES") : "—"}
+                  label={officialSourceLabel(o.source)}
+                  hint={`Periodo ${o.period} · Ministerio / INE / Registradores`}
+                  value={formatOfficialMetricValue(o.source, m)}
                 />
               );
             })}
