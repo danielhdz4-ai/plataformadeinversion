@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { SectionShell } from "@/components/ui/SectionShell";
 import { FinalCta } from "@/components/marketing/FinalCta";
 import { PageHero } from "@/components/marketing/PageHero";
-import { GUIDES, GUIDE_CATEGORIES, guideHref } from "@/lib/marketing/guides";
+import { GUIDES, GUIDE_CATEGORIES, blogHref } from "@/lib/marketing/guides";
 import { pageMetadata } from "@/lib/seo";
 
 type Params = { categoria: string };
@@ -50,7 +50,7 @@ export default async function CategoriaPage({ params }: { params: Promise<Params
           {items.map((g) => (
             <li key={g.slug}>
               <Link
-                href={guideHref(g)}
+                href={blogHref(g)}
                 className="block h-full rounded-tile border border-[var(--ds-line-strong)] bg-[var(--ds-surface)] p-5 transition-colors hover:border-[var(--ds-accent-line)]"
               >
                 <span className="font-heading font-medium">{g.title}</span>

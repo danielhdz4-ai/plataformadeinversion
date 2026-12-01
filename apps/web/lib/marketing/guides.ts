@@ -1,5 +1,7 @@
 export type GuideSection = { h: string; p?: string[]; ul?: string[] };
 
+export type GuideFaq = { q: string; a: string };
+
 export type Guide = {
   category: string;
   slug: string;
@@ -9,6 +11,11 @@ export type Guide = {
   intro: string;
   sections: GuideSection[];
   related: string[];
+  /** Fecha ISO para listados del blog y schema.org. */
+  publishedAt?: string;
+  /** Imagen de cabecera (URL absoluta o ruta pública). */
+  coverImage?: string;
+  faq?: GuideFaq[];
 };
 
 export const GUIDE_CATEGORIES: Record<string, { name: string; description: string }> = {
@@ -481,8 +488,20 @@ export const GUIDES: Guide[] = [
   },
 ];
 
+import { applyFeaturedBlogPatches } from "@/lib/marketing/blog-featured-content";
+applyFeaturedBlogPatches(GUIDES);
+
 export function guideHref(g: Guide): string {
   return `/guias/${g.category}/${g.slug}`;
+}
+
+export function blogHref(g: Guide | string): string {
+  const slug = typeof g === "string" ? g : g.slug;
+  return `/blog/${slug}`;
+}
+
+export function findGuideBySlug(slug: string): Guide | undefined {
+  return GUIDES.find((g) => g.slug === slug);
 }
 
 export function findGuide(category: string, slug: string): Guide | undefined {
