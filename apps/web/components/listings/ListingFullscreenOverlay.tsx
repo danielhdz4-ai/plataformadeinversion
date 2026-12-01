@@ -1,10 +1,8 @@
 "use client";
 
 import { ListingDetailFullView } from "@/components/listings/ListingDetailFullView";
-import { PaywallCard } from "@/components/platform/PaywallCard";
 import { AnalysisProgress, useAutoStep, type ProgressStep } from "@/components/ui/AnalysisProgress";
 import { useListingDetail } from "@/lib/listing/use-listing-detail";
-import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
@@ -25,11 +23,10 @@ export function ListingFullscreenOverlay({
   onClose: () => void;
   backLabel?: string;
 }) {
-  const ent = useEntitlements();
-  const { data, loadError, summary, summaryLoading, enriching, enrichError, enrichCatastro } =
-    useListingDetail(ent.canViewFullListing ? listingId : null);
+  const { data, loadError, summary, summaryLoading, enriching, enrichError, enrichCatastro, contentLocked } =
+    useListingDetail(listingId);
 
-  const step = useAutoStep(FICHA_STEPS.length, ent.canViewFullListing && !data, 1600);
+  const step = useAutoStep(FICHA_STEPS.length, !contentLocked && !data, 1600);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -45,33 +42,6 @@ export function ListingFullscreenOverlay({
   }, [onClose]);
 
   if (typeof document === "undefined") return null;
-
-  if (!ent.loading && !ent.canViewFullListing) {
-    return createPortal(
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="fixed inset-0 z-[200] grid place-items-center bg-void/90 p-4 backdrop-blur-sm"
-      >
-        <div className="w-full max-w-lg space-y-4">
-          <PaywallCard
-            title="Ficha completa"
-            description="La ficha con mercado, notariado, Catastro y calculadora integrada es parte de Starter y Plus."
-            bullets={[
-              "Enlaces al anuncio publicado en el portal",
-              "Histórico y comparables de la zona",
-              "Exportación e informes",
-            ]}
-            secondaryHref={undefined}
-          />
-          <button type="button" onClick={onClose} className="btn btn-ghost w-full">
-            ← {backLabel}
-          </button>
-        </div>
-      </div>,
-      document.body
-    );
-  }
 
   return createPortal(
     <div
@@ -114,6 +84,7 @@ export function ListingFullscreenOverlay({
           onEnrichCatastro={() => void enrichCatastro()}
           enriching={enriching}
           enrichError={enrichError}
+          contentLocked={contentLocked}
         />
       )}
     </div>,

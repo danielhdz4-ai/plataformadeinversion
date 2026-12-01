@@ -2,10 +2,13 @@
 
 import type { ListingDetailData } from "@/components/listings/ListingDetailFullView";
 import type { ListingSummary } from "@/lib/listing/summary-types";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { useCallback, useEffect, useState } from "react";
 
 /** Carga ficha + resumen completo de un anuncio (página y overlay a pantalla completa). */
 export function useListingDetail(id: string | null) {
+  const ent = useEntitlements();
+  const summaryLight = ent.loading || ent.previewMode;
   const [data, setData] = useState<ListingDetailData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [summary, setSummary] = useState<ListingSummary | null>(null);
@@ -19,13 +22,18 @@ export function useListingDetail(id: string | null) {
     try {
       const res = await fetch(`/api/listings/${id}`);
       const body = (await res.json()) as Record<string, unknown>;
-      if (!res.ok || body.error) {
+      if (!res.ok) {
         setData(null);
         setLoadError(
           res.status === 404
             ? "Este inmueble no existe o ya no está activo."
             : String(body.error ?? "Error al cargar la ficha.")
         );
+        return;
+      }
+      if (body.error && !body.premiumRequired) {
+        setData(null);
+        setLoadError(String(body.error));
         return;
       }
       setData(body as unknown as ListingDetailData);
@@ -50,7 +58,7 @@ export function useListingDetail(id: string | null) {
         const res = await fetch("/api/listings/summary", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ids: [id], light: false }),
+          body: JSON.stringify({ ids: [id], light: summaryLight }),
         });
         if (cancelled) return;
         if (!res.ok) return;
@@ -65,9 +73,10 @@ export function useListingDetail(id: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, summaryLight]);
 
   const enrichCatastro = useCallback(async () => {
+    if (!ent.canViewFullListing) return;
     if (!id) return;
     setEnriching(true);
     setEnrichError(null);
@@ -87,7 +96,17 @@ export function useListingDetail(id: string | null) {
     } finally {
       setEnriching(false);
     }
-  }, [id, reload]);
+  }, [id, reload, ent.canViewFullListing]);
 
-  return { data, loadError, summary, summaryLoading, enriching, enrichError, enrichCatastro, reload };
+  return {
+    data,
+    loadError,
+    summary,
+    summaryLoading,
+    enriching,
+    enrichError,
+    enrichCatastro,
+    reload,
+    contentLocked: !ent.loading && !ent.canViewFullListing,
+  };
 }

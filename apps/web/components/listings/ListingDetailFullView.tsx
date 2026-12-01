@@ -15,6 +15,7 @@ import { NotariadoPortalPanel } from "@/components/notariado/NotariadoPortalPane
 import { PriceValuationSlider } from "@/components/listings/PriceValuationSlider";
 import { FullscreenToggle } from "@/components/listings/FullscreenToggle";
 import { SaveListingButton } from "@/components/listings/SaveListingButton";
+import { PaywallCard } from "@/components/platform/PaywallCard";
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { portalBadge } from "@/lib/portals";
@@ -42,7 +43,14 @@ export type ListingDetailData = {
   };
   enrichment?: { rc: string | null; catastral_surface: number | null; year_built: number | null };
   scraped_at?: string | null;
+  premiumRequired?: boolean;
 };
+
+const FICHA_PAYWALL_BULLETS = [
+  "Resumen, inversión, mercado y Catastro en la misma ficha",
+  "Enlace al anuncio en el portal y valoración vs Notariado",
+  "Análisis IA, comparables y calculadora integrada",
+] as const;
 
 type Tab = "resumen" | "inversion" | "mercado" | "catastro";
 
@@ -64,6 +72,7 @@ export function ListingDetailFullView({
   onEnrichCatastro,
   enriching,
   enrichError,
+  contentLocked = false,
 }: {
   listing: ListingDetailData;
   summary: ListingSummary | null;
@@ -75,6 +84,8 @@ export function ListingDetailFullView({
   onEnrichCatastro: () => void;
   enriching: boolean;
   enrichError: string | null;
+  /** Plan Gratis: vista previa sin pestañas de análisis. */
+  contentLocked?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>("resumen");
   const portal = portalBadge(listing.source_portal);
@@ -141,7 +152,7 @@ export function ListingDetailFullView({
 
           <div className="mt-auto space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              {summary?.opportunity && (
+              {!contentLocked && summary?.opportunity && (
                 <>
                   <SellerKindBadge kind={summary.opportunity.sellerKind} />
                   <OpportunityScoreBadge score={summary.opportunity.opportunityScore} />
@@ -166,15 +177,21 @@ export function ListingDetailFullView({
         <div className="shrink-0 border-b border-line bg-deep px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <PriceVsValuationHeadline
-                price={price}
-                valuationMid={summary?.opportunity.valuationMid ?? null}
-                valuationLow={summary?.opportunity.valuationLow ?? null}
-                valuationHigh={summary?.opportunity.valuationHigh ?? null}
-                discountPct={summary?.opportunity.discountPct ?? null}
-                propertyLabel="esta vivienda"
-              />
-              {summary?.priceDrop && summary.priceDrop.pct > 0 && (
+              {contentLocked ? (
+                <p className="text-3xl font-extrabold tabular-nums tracking-tight text-ink sm:text-4xl">
+                  {price.toLocaleString("es-ES")} €
+                </p>
+              ) : (
+                <PriceVsValuationHeadline
+                  price={price}
+                  valuationMid={summary?.opportunity.valuationMid ?? null}
+                  valuationLow={summary?.opportunity.valuationLow ?? null}
+                  valuationHigh={summary?.opportunity.valuationHigh ?? null}
+                  discountPct={summary?.opportunity.discountPct ?? null}
+                  propertyLabel="esta vivienda"
+                />
+              )}
+              {!contentLocked && summary?.priceDrop && summary.priceDrop.pct > 0 && (
                 <p className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-mint/10 px-2.5 py-1 text-xs font-bold tabular-nums text-mint">
                   ↓ Bajó {summary.priceDrop.pct.toFixed(1)} %
                   <span className="font-medium text-ink-muted">
@@ -199,17 +216,26 @@ export function ListingDetailFullView({
                   </p>
                 </div>
               )}
-              <a
-                href={listing.source_url}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-xl bg-lime px-4 py-2.5 text-sm font-bold text-lime-ink transition hover:brightness-105"
-              >
-                Ver en {portal.name}
-              </a>
+              {contentLocked ? (
+                <Link
+                  href="/app/premium?plan=starter"
+                  className="rounded-xl border border-lime/50 bg-lime/10 px-4 py-2.5 text-sm font-bold text-lime transition hover:bg-lime/20"
+                >
+                  Desbloquear ficha
+                </Link>
+              ) : listing.source_url ? (
+                <a
+                  href={listing.source_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-xl bg-lime px-4 py-2.5 text-sm font-bold text-lime-ink transition hover:brightness-105"
+                >
+                  Ver en {portal.name}
+                </a>
+              ) : null}
             </div>
           </div>
-          {summary?.opportunity && (
+          {!contentLocked && summary?.opportunity && (
             <div className="mt-4">
               <PriceValuationSlider price={price} metrics={summary.opportunity} />
             </div>
@@ -223,11 +249,12 @@ export function ListingDetailFullView({
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
+                aria-disabled={contentLocked}
                 className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition ${
                   tab === t.id
                     ? "bg-lime text-lime-ink"
                     : "text-ink-muted hover:bg-raised hover:text-ink"
-                }`}
+                } ${contentLocked ? "opacity-60" : ""}`}
               >
                 {t.label}
               </button>
@@ -236,6 +263,15 @@ export function ListingDetailFullView({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
+          {contentLocked ? (
+            <PaywallCard
+              title="Ficha completa con Starter o Plus"
+              description="En el plan Gratis puedes ver precio, foto y ROI del escaparate. Resumen, inversión, mercado, Catastro y el enlace al portal se desbloquean al contratar."
+              bullets={[...FICHA_PAYWALL_BULLETS]}
+              primaryLabel="Ver planes"
+            />
+          ) : (
+            <>
           {summary && (
             <div className="mb-6">
               <InteractiveMarketChart summary={summary} listingPriceM2={listingM2} />
@@ -388,6 +424,8 @@ export function ListingDetailFullView({
                 </>
               )}
             </section>
+          )}
+            </>
           )}
         </div>
       </div>
