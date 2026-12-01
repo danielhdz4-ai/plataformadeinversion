@@ -706,14 +706,10 @@ function OportunidadesPageContent() {
           </button>
         }
         meta={
-          !loading ? (
-            <>
-              <span className="font-semibold tabular-nums text-ink">
-                {totalQualified.toLocaleString("es-ES")}
-              </span>{" "}
-              en catálogo
-              {feedSource === "zone" ? " · zona en vivo" : feedSource ? " · actualizado" : ""}
-            </>
+          !loading && (zone || activeCp) ? (
+            <span className="text-ink-muted">
+              {zone?.label ?? (activeCp ? `CP ${activeCp}` : "Tu zona")} · anuncios en vivo
+            </span>
           ) : null
         }
       />
@@ -762,6 +758,7 @@ function OportunidadesPageContent() {
               ? `Área · ${Math.round(zone.radiusM / 1000)} km a la redonda`
               : null
         }
+        hideCatalogTotal={!zone && !activeCp}
         onReset={() => {
           setFilters(defaultOportunidadFilters());
           setSort("score_desc");

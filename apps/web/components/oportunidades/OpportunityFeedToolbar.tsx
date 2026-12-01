@@ -47,6 +47,8 @@ type Props = {
   matchedLabel?: string;
   /** Oculta el enlace «Mapa explorar» (ya estás en Explorar). */
   hideExplorarLink?: boolean;
+  /** Oculta el total del catálogo (p. ej. nacional); solo muestra el recuento filtrado. */
+  hideCatalogTotal?: boolean;
 };
 
 function SelectPill({
@@ -101,6 +103,7 @@ export function OpportunityFeedToolbar({
   canExport = true,
   matchedLabel = "oportunidades",
   hideExplorarLink = false,
+  hideCatalogTotal = false,
 }: Props) {
   const [watchSaved, setWatchSaved] = useState(false);
   const discountVal =
@@ -303,7 +306,7 @@ export function OpportunityFeedToolbar({
           )}
           <span className="font-semibold tabular-nums text-ink">
             {loading ? "…" : matchedCount.toLocaleString("es-ES")}
-            {!loading && catalogTotal > matchedCount && (
+            {!loading && !hideCatalogTotal && catalogTotal > matchedCount && (
               <span className="font-normal text-ink-muted"> / {catalogTotal}</span>
             )}{" "}
             {matchedLabel}
