@@ -30,6 +30,8 @@ const FALLBACK: EntitlementsState = {
   canUseAiAnalysis: false,
   canExportListings: false,
   canRunFullScan: false,
+  canDrawScanZone: false,
+  canUseScanNearMe: false,
   email: null,
   isAdmin: false,
   loading: true,

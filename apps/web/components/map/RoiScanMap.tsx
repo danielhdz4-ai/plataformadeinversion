@@ -8,6 +8,8 @@ import type { MapFeatureCollection } from "@/lib/map/geojson-types";
 import { layoutMapPins } from "@/lib/map/layout-map-pins";
 import { applyOscuroContrast } from "@/lib/map/apply-oscuro-contrast";
 import { mapStyleFor, type MapTheme, type MapVisualMode } from "@/lib/map/map-styles";
+import { circlePolygon } from "@/lib/map/circle-polygon";
+import { distanceKm } from "@/lib/map/distance-km";
 import maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -28,6 +30,8 @@ type Props = {
   /** Un clic en el mapa fija el centro (scan por radio). */
   pickCenterMode?: boolean;
   onMapCenterPick?: (lng: number, lat: number) => void;
+  /** Fin del arrastre en modo dibujar: centro + radio (km). */
+  onCircleDraw?: (lng: number, lat: number, radiusKm: number) => void;
   polygon?: ScanPolygon | null;
   onPolygonChange?: (polygon: ScanPolygon | null) => void;
   onBboxChange?: (bbox: [number, number, number, number], meta?: { zoom: number }) => void;
@@ -226,10 +230,15 @@ function sweepFeature(center: [number, number], radiusM: number, angleDeg: numbe
   };
 }
 
+function clampScanRadiusKm(km: number): number {
+  return Math.min(15, Math.max(0.4, km));
+}
+
 export function RoiScanMap({
   pins = [],
   drawMode = false,  pickCenterMode = false,
   onMapCenterPick,
+  onCircleDraw,
   polygon,
   onPolygonChange,
   onBboxChange,
@@ -261,6 +270,9 @@ export function RoiScanMap({
   const drawModeRef = useRef(drawMode);
   const pickCenterModeRef = useRef(pickCenterMode);
   const onCenterPickRef = useRef(onMapCenterPick);
+  const onCircleDrawRef = useRef(onCircleDraw);
+  const circleDragAnchorRef = useRef<[number, number] | null>(null);
+  const circleDraggingRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [zoom, setZoom] = useState(BARCELONA_VIEW.zoom);
   const [theme, setTheme] = useState<MapTheme>(initialTheme);
@@ -279,6 +291,10 @@ export function RoiScanMap({
   useEffect(() => {
     onCenterPickRef.current = onMapCenterPick;
   }, [onMapCenterPick]);
+
+  useEffect(() => {
+    onCircleDrawRef.current = onCircleDraw;
+  }, [onCircleDraw]);
 
   useEffect(() => {
     drawModeRef.current = drawMode;
@@ -388,6 +404,30 @@ export function RoiScanMap({
     });
     if (containerRef.current) ro.observe(containerRef.current);
 
+    const showCirclePreview = (centerLng: number, centerLat: number, radiusKm: number) => {
+      const poly = circlePolygon(centerLng, centerLat, radiusKm);
+      const ring = poly.coordinates[0]!.slice(0, -1) as [number, number][];
+      drawRingRef.current = ring;
+      updateDrawLayer(map, ring, true);
+    };
+
+    const endCircleDrag = (lng: number, lat: number) => {
+      const anchor = circleDragAnchorRef.current;
+      if (!circleDraggingRef.current || !anchor) return;
+      circleDraggingRef.current = false;
+      circleDragAnchorRef.current = null;
+      map.dragPan.enable();
+      map.getCanvas().style.cursor = "";
+      const [alng, alat] = anchor;
+      const rKm = clampScanRadiusKm(distanceKm(alng, alat, lng, lat));
+      if (rKm < 0.35) {
+        drawRingRef.current = [];
+        updateDrawLayer(map, [], false);
+        return;
+      }
+      onCircleDrawRef.current?.(alng, alat, Math.round(rKm * 10) / 10);
+    };
+
     const onMapClick = (e: maplibregl.MapMouseEvent) => {
       const target = e.originalEvent.target as HTMLElement | null;
       if (target?.closest?.(".roi-pin, .map-view-controls, .map-draw-toolbar, .map-pick-hint")) return;
@@ -399,32 +439,45 @@ export function RoiScanMap({
         onCenterPickRef.current?.(lng, lat);
         return;
       }
-
-      if (!drawModeRef.current) return;
-      if (polygonRef.current) return;
-      drawRingRef.current.push([lng, lat]);
-      updateDrawLayer(map, drawRingRef.current, false);
     };
 
-    const onMapDblClick = (e: maplibregl.MapMouseEvent) => {
+    const onMapMouseDown = (e: maplibregl.MapMouseEvent) => {
       if (!drawModeRef.current) return;
+      const target = e.originalEvent.target as HTMLElement | null;
+      if (target?.closest?.(".roi-pin, .map-view-controls, .map-draw-toolbar, .map-pick-hint")) return;
+      if (e.originalEvent.button !== 0) return;
+      const { lng, lat } = e.lngLat;
+      if (!isInSpain(lng, lat)) return;
+      circleDragAnchorRef.current = [lng, lat];
+      circleDraggingRef.current = true;
+      map.dragPan.disable();
+      map.getCanvas().style.cursor = "crosshair";
+      showCirclePreview(lng, lat, 0.4);
       e.preventDefault();
-      const ring = drawRingRef.current;
-      if (ring.length < 3) return;
-      const closed: ScanPolygon = {
-        type: "Polygon",
-        coordinates: [[...ring, ring[0]!]],
-      };
-      updateDrawLayer(map, ring, true);
-      onPolyRef.current?.(closed);
+    };
+
+    const onMapMouseMove = (e: maplibregl.MapMouseEvent) => {
+      if (!circleDraggingRef.current || !circleDragAnchorRef.current) return;
+      const [alng, alat] = circleDragAnchorRef.current;
+      const rKm = clampScanRadiusKm(distanceKm(alng, alat, e.lngLat.lng, e.lngLat.lat));
+      showCirclePreview(alng, alat, rKm);
+    };
+
+    const onMapMouseUp = (e: maplibregl.MapMouseEvent) => {
+      if (!drawModeRef.current || !circleDraggingRef.current) return;
+      endCircleDrag(e.lngLat.lng, e.lngLat.lat);
     };
 
     map.on("click", onMapClick);
-    map.on("dblclick", onMapDblClick);
+    map.on("mousedown", onMapMouseDown);
+    map.on("mousemove", onMapMouseMove);
+    map.on("mouseup", onMapMouseUp);
 
     return () => {
       map.off("click", onMapClick);
-      map.off("dblclick", onMapDblClick);
+      map.off("mousedown", onMapMouseDown);
+      map.off("mousemove", onMapMouseMove);
+      map.off("mouseup", onMapMouseUp);
       ro.disconnect();
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
@@ -774,18 +827,6 @@ export function RoiScanMap({
     };
   }, [centerMarker, mapReady]);
 
-  function closePolygon() {
-    const map = mapRef.current;
-    const ring = drawRingRef.current;
-    if (!map || ring.length < 3) return;
-    const closed: ScanPolygon = {
-      type: "Polygon",
-      coordinates: [[...ring, ring[0]!]],
-    };
-    updateDrawLayer(map, ring, true);
-    onPolyRef.current?.(closed);
-  }
-
   function resetDraw() {
     drawRingRef.current = [];
     const map = mapRef.current;
@@ -795,7 +836,7 @@ export function RoiScanMap({
 
   return (
     <div
-      className={`map-surface relative h-full min-h-0 ${pickCenterMode ? "cursor-crosshair" : ""} ${className}`}
+      className={`map-surface relative h-full min-h-0 ${pickCenterMode || drawMode ? "cursor-crosshair" : ""} ${className}`}
       data-map-theme={theme}
     >
       <div
@@ -818,31 +859,13 @@ export function RoiScanMap({
         <div className="map-draw-toolbar absolute bottom-4 left-4 flex max-w-lg flex-wrap gap-2">
           <button
             type="button"
-            onClick={closePolygon}
-            className="rounded-lg bg-raised px-4 py-2 text-sm font-medium text-white shadow"
-          >
-            Cerrar zona
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              drawRingRef.current = drawRingRef.current.slice(0, -1);
-              const map = mapRef.current;
-              if (map) updateDrawLayer(map, drawRingRef.current, false);
-            }}
-            className="rounded-lg border border-line bg-surface px-4 py-2 text-sm shadow"
-          >
-            Deshacer punto
-          </button>
-          <button
-            type="button"
             onClick={resetDraw}
             className="rounded-lg border border-line bg-surface px-4 py-2 text-sm shadow"
           >
-            Borrar
+            Borrar zona
           </button>
-          <span className="rounded-lg bg-raised px-3 py-2 text-xs text-ink-muted shadow">
-            Clic en el mapa = vértice · doble clic o «Cerrar zona» (mín. 3) · los pins se seleccionan sin dibujar
+          <span className="rounded-lg bg-raised px-3 py-2 text-xs text-white shadow">
+            Mantén pulsado y arrastra para dibujar el círculo · suelta para confirmar
           </span>
         </div>
       )}

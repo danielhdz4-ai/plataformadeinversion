@@ -8,7 +8,7 @@ import { useEntitlements } from "@/lib/ui/use-entitlements";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
-export type PaywallFeature = "portal_link" | "listing_analyze";
+export type PaywallFeature = "portal_link" | "listing_analyze" | "scan_draw_zone" | "scan_near_me";
 
 const FEATURE_COPY: Record<
   PaywallFeature,
@@ -33,6 +33,18 @@ const FEATURE_COPY: Record<
       "Calculadora de compra para alquilar",
       "Exportación y guardados ampliados",
     ],
+  },
+  scan_draw_zone: {
+    title: "Dibujar zona en el mapa",
+    description:
+      "Arrastra en el mapa para delimitar un círculo de búsqueda con el radio que elijas. Función incluida en planes de pago.",
+    bullets: ["Radio a medida arrastrando", "Centro del scan visible al instante", "Compatible con el radar animado"],
+  },
+  scan_near_me: {
+    title: "Cerca de mí",
+    description:
+      "Centra el scan en tu ubicación GPS y ajusta el radio del área. Requiere permiso del navegador y plan de pago.",
+    bullets: ["Un clic para tu posición", "Zoom automático al barrio", "Mismo flujo que buscar por CP"],
   },
 };
 

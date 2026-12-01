@@ -18,6 +18,10 @@ export type Entitlements = {
   canUseAiAnalysis: boolean;
   canExportListings: boolean;
   canRunFullScan: boolean;
+  /** Dibujar círculo de zona en el mapa (scan). */
+  canDrawScanZone: boolean;
+  /** Geolocalización «Cerca de mí» en scan. */
+  canUseScanNearMe: boolean;
 };
 
 export function entitlementsFor(planId: PlanId, opts?: { loggedIn?: boolean }): Entitlements {
@@ -38,6 +42,8 @@ export function entitlementsFor(planId: PlanId, opts?: { loggedIn?: boolean }): 
     canUseAiAnalysis: (plan.limits.aiAnalysesPerMonth ?? 0) > 0,
     canExportListings: isPaid,
     canRunFullScan: loggedIn && (isPaid || (plan.limits.scansPerMonth ?? 0) > 0),
+    canDrawScanZone: isPaid,
+    canUseScanNearMe: isPaid,
   };
 }
 
