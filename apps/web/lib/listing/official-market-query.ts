@@ -28,15 +28,17 @@ export async function fetchOfficialMarketForPostals(
         .eq("geo_level", "province")
         .eq("geo_code", prov)
         .order("scraped_at", { ascending: false })
-        .limit(3);
-      officialByProvince.set(
-        prov,
-        (data ?? []).map((o) => ({
-          source: o.source as string,
-          period: o.period as string,
-          metrics: (o.metrics as Record<string, unknown>) ?? {},
-        }))
-      );
+        .limit(12);
+      const mapped = (data ?? []).map((o) => ({
+        source: o.source as string,
+        period: o.period as string,
+        metrics: (o.metrics as Record<string, unknown>) ?? {},
+      }));
+      const bySource = new Map<string, (typeof mapped)[0]>();
+      for (const row of mapped) {
+        if (!bySource.has(row.source)) bySource.set(row.source, row);
+      }
+      officialByProvince.set(prov, [...bySource.values()]);
     })
   );
 
