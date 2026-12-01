@@ -32,9 +32,9 @@
 | P0.4 | Notariado real por CP — portal en mantenimiento (bloquea con 502 desde 29/11) | 🔴 externo |
 | P0.4b | Los CPs estimados ya no inflan descuentos ni valoraciones | 🟢 |
 | P0.5 | Rehacer scraper penotariado (portal nuevo) | 🔴 |
-| P0.6 | Cobertura de censo INE: pasar de 4 a ~3.000 secciones | 🔴 |
+| P0.6 | Cobertura de censo INE: pasar de 4 a ~3.000 secciones | 🟡 job OGC por provincia + workflow; ejecutar 08/28 en Actions |
 | P0.7 | Superficie del anuncio incoherente con Catastro (>40 %): se valora con la oficial | 🟢 |
-| P0.8 | **SERPAVI** (MIVAU VDP001 municipal) → ficha con contraste vs renta estimada | 🟢 código; ejecutar `sync-official` en prod |
+| P0.8 | **SERPAVI** (MIVAU VDP001 municipal) → ficha con contraste vs renta estimada | 🟡 código en prod; **Run workflow** Sync official CSV (`docs/P0-OPERACION.md`) |
 | P0.9 | Tier 1 provincial en ficha (VDP003/004/006 + Registradores) | 🟢 (PR #33) |
 
 ## P1 — Detección de oportunidades

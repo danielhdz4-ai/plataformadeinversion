@@ -118,9 +118,20 @@ function toUpsertRows(src, parsed, file_hash) {
   return rows;
 }
 
+const only = (process.env.OFFICIAL_SOURCES_ONLY ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+const activeSources =
+  only.length > 0 ? SOURCES.filter((s) => only.includes(s.id)) : SOURCES;
+if (only.length > 0 && activeSources.length === 0) {
+  console.error(`OFFICIAL_SOURCES_ONLY sin coincidencias: ${only.join(", ")}`);
+  process.exit(1);
+}
+
 let failures = 0;
 
-for (const src of SOURCES) {
+for (const src of activeSources) {
   try {
     const text = await fetchText(src);
     const file_hash = createHash("sha256").update(text).digest("hex");

@@ -2,11 +2,18 @@ name: Sync official CSV
 on:
   schedule:
     - cron: "0 5 * * 1"
+    - cron: "0 6 * * 4"
   workflow_dispatch:
+    inputs:
+      sources_only:
+        description: "IDs comma-separated (vacío = todos). Ej. mivau-serpavi-vdp001"
+        required: false
+        default: ""
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,3 +24,4 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          OFFICIAL_SOURCES_ONLY: ${{ inputs.sources_only }}
