@@ -4,6 +4,7 @@ export const MAIN_NAV: NavLink[] = [
   { href: "/como-funciona", label: "Cómo funciona" },
   { href: "/servicios", label: "Servicios" },
   { href: "/precios", label: "Precios" },
+  { href: "/blog", label: "Blog" },
   { href: "/guias", label: "Guías" },
   { href: "/herramientas", label: "Herramientas" },
 ];
@@ -24,6 +25,7 @@ export const FOOTER_COLUMNS: { title: string; links: NavLink[] }[] = [
   {
     title: "Recursos",
     links: [
+      { href: "/blog", label: "Blog" },
       { href: "/guias", label: "Guías de inversión" },
       { href: "/metodologia", label: "Metodología del score" },
       { href: "/fuentes-de-datos", label: "Fuentes de datos" },
