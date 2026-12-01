@@ -56,6 +56,7 @@ export function buildListingSummaryPreview(row: {
       vsCpPct: null,
     },
     officialMarket: [],
+    serpavi: null,
     priceEvolution: {
       saleM2: [],
       rentM2: [],

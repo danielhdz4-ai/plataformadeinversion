@@ -9,6 +9,7 @@ import {
   parseMivauVdp003,
   parseMivauVdp004,
   parseMivauVdp006,
+  parseMivauVdp001Serpavi,
   parseRegistradoresCompraventa,
 } from "./lib/parse-official-csv.mjs";
 
@@ -55,6 +56,13 @@ const SOURCES = [
     required: false,
   },
   {
+    id: "mivau-serpavi-vdp001",
+    url: "https://cdn.mivau.gob.es/portal-web-mivau/Datos_MIVAU/CSV/VDP001_01.csv",
+    geo_level: "municipality",
+    parse: (text) => ({ provinces: parseMivauVdp001Serpavi(text) }),
+    required: false,
+  },
+  {
     id: "registradores-compraventa",
     url: "https://opendata.registradores.org/dataset/eu/dataset/3d2cc420-3aa4-482e-8114-834511aae1c7/resource/b779dd2c-db5c-4771-9a50-571bf04ecb15/download",
     geo_level: "province",
@@ -71,7 +79,7 @@ if (!url || !key) {
 }
 
 const supabase = createClient(url, key);
-const CHUNK = 80;
+const CHUNK = 120;
 
 async function fetchText(src) {
   const res = await fetch(src.url, {

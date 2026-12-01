@@ -86,6 +86,7 @@ export function summaryFromStoredOpportunity(row: StoredOpportunityListing): Lis
     notary: null,
     neighborhood: { listingPriceM2: null, cpAvgPriceM2: null, vsCpPct: null },
     officialMarket: [],
+    serpavi: null,
     priceEvolution: { saleM2: [], rentM2: [], saleChangePct: 0, rentChangePct: 0 },
     demographics: { note: "Demografía INE al abrir ficha completa." },
     localDevelopments: [],

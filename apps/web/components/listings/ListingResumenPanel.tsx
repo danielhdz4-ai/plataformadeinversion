@@ -34,7 +34,7 @@ export function ListingResumenPanel({
   embedded?: boolean;
   showAi?: boolean;
 }) {
-  const { roi, comparables, roomRent, notary, neighborhood, officialMarket, priceEvolution, postalCode } =
+  const { roi, comparables, roomRent, notary, neighborhood, officialMarket, serpavi, priceEvolution, postalCode } =
     summary;
   const deal = dealNumbersFromSummary(summary, roi.purchasePrice);
 
@@ -226,6 +226,41 @@ export function ListingResumenPanel({
               value={`${fmt(roomRent.conservativePerRoom ?? 0)} €/hab`}
               tone="muted"
             />
+          </MetricSection>
+        )}
+
+        {serpavi && (
+          <MetricSection
+            title="SERPAVI — alquiler declarado (municipio)"
+            hint={`${serpavi.municipalityName} · año ${serpavi.period}`}
+          >
+            <MetricRow
+              label="Mediana €/m²/mes (contratos IRPF)"
+              value={`${fmt(serpavi.rentM2Month, 2)} €/m²`}
+              hint="Fuente: MIVAU VDP001 · vivienda colectiva"
+            />
+            <MetricRow
+              label="Renta mediana (m² municipal)"
+              value={`${fmt(serpavi.rentMonthlyMedianEur)} €/mes`}
+              hint={`Superficie mediana ${fmt(serpavi.surfaceMedianM2)} m²`}
+            />
+            {serpavi.vsEstimatedRentPct != null && (
+              <MetricRow
+                label="Tu estimación vs SERPAVI"
+                value={`${serpavi.vsEstimatedRentPct > 0 ? "+" : ""}${fmt(serpavi.vsEstimatedRentPct, 1)} %`}
+                hint="€/m² del anuncio frente a mediana municipal declarada"
+              />
+            )}
+            {(serpavi.rentM2P25 != null || serpavi.rentM2P75 != null) && (
+              <MetricRow
+                label="Rango P25–P75 (€/m²)"
+                value={
+                  serpavi.rentM2P25 != null && serpavi.rentM2P75 != null
+                    ? `${fmt(serpavi.rentM2P25, 2)} – ${fmt(serpavi.rentM2P75, 2)} €/m²`
+                    : "—"
+                }
+              />
+            )}
           </MetricSection>
         )}
 

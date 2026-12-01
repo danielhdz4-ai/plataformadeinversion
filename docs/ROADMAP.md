@@ -16,7 +16,7 @@
 | Catastro | 🟢 nuevo job masivo | OVC abierto: RC + superficie + año por anuncio con CP |
 | INE | 🟡 parcial | Mapa de censo piloto (4 secciones); API IPV/IPVA inventariada |
 | Notariado | 🟡 108 CPs | 30 CPs Tier 1 activos; portal reescrito, falta adaptar scraper |
-| Datos oficiales P0 (`official_market_stats`) | 🟡 | Job `sync-official.mjs`: MIVAU VDP003/004/006 + INE/Registradores opcional; semanal Actions |
+| Datos oficiales P0 (`official_market_stats`) | 🟡 | Job `sync-official.mjs`: MIVAU VDP001 (SERPAVI municipal) + VDP003/004/006 + INE/Registradores opcional |
 | Dark / light | 🟢 | Auditoría de contraste: opacidades < 60 % eliminadas |
 | Imágenes | 🟢 | Proxy con fallback, 52/56 OK; resto son anuncios sin foto |
 
@@ -34,6 +34,8 @@
 | P0.5 | Rehacer scraper penotariado (portal nuevo) | 🔴 |
 | P0.6 | Cobertura de censo INE: pasar de 4 a ~3.000 secciones | 🔴 |
 | P0.7 | Superficie del anuncio incoherente con Catastro (>40 %): se valora con la oficial | 🟢 |
+| P0.8 | **SERPAVI** (MIVAU VDP001 municipal) → ficha con contraste vs renta estimada | 🟢 código; ejecutar `sync-official` en prod |
+| P0.9 | Tier 1 provincial en ficha (VDP003/004/006 + Registradores) | 🟢 (PR #33) |
 
 ## P1 — Detección de oportunidades
 

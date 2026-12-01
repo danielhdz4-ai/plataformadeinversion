@@ -247,3 +247,87 @@ export function parseIneTabular(text, metricKey) {
     : null;
   return { national, provinces };
 }
+
+function stripBom(text) {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
+/**
+ * MIVAU VDP001 — agregado municipal SERPAVI (rentas declaradas en IRPF).
+ * COD_POSTAL en el fichero = código municipio INE (5 dígitos), no CP postal.
+ */
+export function parseMivauVdp001Serpavi(text) {
+  const { rows } = parseSemicolonCsv(stripBom(text));
+  /** @type {Map<string, { _sort: number, geo_code: string, geo_name: string | null, period: string, metrics: Record<string, unknown> }>} */
+  const byMunYear = new Map();
+
+  for (const r of rows) {
+    if ((r.TIPO_VIVIENDA ?? "").toUpperCase() !== "COLECTIVA") continue;
+    const mun = String(r.COD_POSTAL ?? "").trim();
+    if (!/^\d{5}$/.test(mun)) continue;
+    const prov = padProv(r.COD_PROVINCIA);
+    if (!prov || mun.slice(0, 2) !== prov) continue;
+    const year = parseIntEs(r.AÑO ?? r.ANIO);
+    if (year == null) continue;
+    const elemento = (r.ELEMENTO ?? "").toUpperCase();
+    const medida = (r.TIPO_MEDIDA ?? "").toUpperCase();
+    const val = parseNumEs(r.VALOR);
+    if (val == null) continue;
+
+    const key = `${mun}|${year}`;
+    let bucket = byMunYear.get(key);
+    if (!bucket) {
+      bucket = {
+        _sort: year,
+        geo_code: mun,
+        geo_name: r.NOMBRE_MUNICIPIO ?? null,
+        period: String(year),
+        metrics: {
+          province_code: prov,
+          province_name: r.PROVINCIA ?? null,
+          housing_kind: "COLECTIVA",
+          year,
+        },
+      };
+      byMunYear.set(key, bucket);
+    }
+
+    if (elemento === "PRECIO") {
+      if (medida === "MEDIANA") bucket.metrics.rent_monthly_median_eur = val;
+      else if (medida === "PERCENT25") bucket.metrics.rent_monthly_p25_eur = val;
+      else if (medida === "PERCENT75") bucket.metrics.rent_monthly_p75_eur = val;
+    } else if (elemento === "SUPERFICIE" && medida === "MEDIANA") {
+      bucket.metrics.surface_median_m2 = val;
+    } else if (elemento === "VIVIENDA" && medida === "MEDIANA") {
+      bucket.metrics.contracts_median = Math.round(val);
+    }
+  }
+
+  const latestPerMun = new Map();
+  for (const item of byMunYear.values()) {
+  if (
+      item.metrics.rent_monthly_median_eur == null ||
+      item.metrics.surface_median_m2 == null ||
+      Number(item.metrics.surface_median_m2) <= 0
+    ) {
+      continue;
+    }
+    const rentM2 =
+      Number(item.metrics.rent_monthly_median_eur) / Number(item.metrics.surface_median_m2);
+    item.metrics.rent_m2_month = Math.round(rentM2 * 100) / 100;
+    if (item.metrics.rent_monthly_p25_eur != null && item.metrics.surface_median_m2 != null) {
+      item.metrics.rent_m2_p25 =
+        Math.round((Number(item.metrics.rent_monthly_p25_eur) / Number(item.metrics.surface_median_m2)) * 100) /
+        100;
+    }
+    if (item.metrics.rent_monthly_p75_eur != null && item.metrics.surface_median_m2 != null) {
+      item.metrics.rent_m2_p75 =
+        Math.round((Number(item.metrics.rent_monthly_p75_eur) / Number(item.metrics.surface_median_m2)) * 100) /
+        100;
+    }
+    const cur = latestPerMun.get(item.geo_code);
+    if (!cur || item._sort > cur._sort) latestPerMun.set(item.geo_code, item);
+  }
+
+  return [...latestPerMun.values()].map(({ _sort, ...rest }) => rest);
+}

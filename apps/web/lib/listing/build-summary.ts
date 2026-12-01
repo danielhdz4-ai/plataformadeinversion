@@ -2,7 +2,7 @@ import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveCoherentSqm } from "@/lib/listing/listing-data-quality";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
-import type { ListingSummary, RentComparable } from "@/lib/listing/summary-types";
+import type { ListingSummary, RentComparable, SerpaviMunicipalRent } from "@/lib/listing/summary-types";
 import { enrichNotaryPortal } from "@/lib/notariado/enrich-portal-from-stats";
 import { portalFromNotaryRaw } from "@/lib/notariado/normalize-portal";
 
@@ -58,7 +58,8 @@ export function buildListingSummary(
   officialMarket: { source: string; period: string; metrics: Record<string, unknown> }[],
   itpPct: number = DEFAULT_ITP_PCT,
   census: ListingCensusSection | null = null,
-  catastralSurfaceM2: number | null = null
+  catastralSurfaceM2: number | null = null,
+  serpavi: SerpaviMunicipalRent | null = null
 ): ListingSummary {
   const inv = row.listing_investment;
   const price = Number(row.price);
@@ -130,6 +131,17 @@ export function buildListingSummary(
       vsCpPct,
     },
     officialMarket,
+    serpavi: serpavi
+      ? {
+          ...serpavi,
+          vsEstimatedRentPct:
+            rent != null && sqmResolved != null && sqmResolved > 0 && serpavi.rentM2Month > 0
+              ? Math.round(
+                  ((rent / sqmResolved - serpavi.rentM2Month) / serpavi.rentM2Month) * 1000
+                ) / 10
+              : null,
+        }
+      : null,
     priceEvolution: buildPriceEvolutionFromNotary(cpAvg, notarySummary),
     demographics: census ?? {
       note: "Sin sección censal INE para este punto. Usa mercado notarial del CP como proxy.",

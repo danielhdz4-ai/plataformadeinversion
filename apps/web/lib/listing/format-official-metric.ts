@@ -6,6 +6,7 @@ const SOURCE_LABEL: Record<string, string> = {
   "ine-vte-39364": "INE — presión vivienda turística",
   "ine-irav-72975": "INE — índice alquiler (IRAV)",
   "registradores-compraventa": "Registradores — compraventa residencial",
+  "mivau-serpavi-vdp001": "SERPAVI — alquiler declarado (municipio)",
 };
 
 export function officialSourceLabel(source: string): string {

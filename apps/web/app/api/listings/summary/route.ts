@@ -5,6 +5,7 @@ import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import { notaryRowForListingValuation } from "@/lib/listing/notary-valuation-scope";
 import { fetchOfficialMarketForPostals } from "@/lib/listing/official-market-query";
+import { fetchSerpaviForListings } from "@/lib/listing/serpavi-query";
 import { fetchItpPctForCcaa } from "@/lib/listing/tax-itp";
 import type { RentComparable } from "@/lib/listing/summary-types";
 import { entitlementsFor } from "@/lib/platform/entitlements";
@@ -83,6 +84,15 @@ export async function POST(req: NextRequest) {
   const officialByPostal = await fetchOfficialMarketForPostals(
     supabase,
     (listings ?? []).map((l) => l.postal_code)
+  );
+
+  const serpaviById = await fetchSerpaviForListings(
+    supabase,
+    (listings ?? []).map((l) => ({
+      id: l.id as string,
+      city: (l.city as string | null) ?? null,
+      postal_code: (l.postal_code as string | null) ?? null,
+    }))
   );
 
   const comparablesById = new Map<string, RentComparable[]>();
@@ -198,7 +208,8 @@ export async function POST(req: NextRequest) {
           : (enr as { catastral_surface?: number | null; year_built?: number | null } | null);
         const s = e?.catastral_surface;
         return s != null && Number(s) > 0 ? Number(s) : null;
-      })()
+      })(),
+      serpaviById.get(row.id as string) ?? null
     );
 
     {
