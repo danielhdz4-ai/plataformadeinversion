@@ -27,6 +27,11 @@ import {
   mergeUrlFiltersInto,
   oportunidadesHrefFromFilters,
 } from "@/lib/filters/url-sync";
+import {
+  appendScanZoneToParams,
+  parseScanZoneFromParams,
+  type ScanZoneLocation,
+} from "@/lib/scan/scan-zone-url";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -85,6 +90,8 @@ function ExplorarPageContent() {
   const filtersUrlReady = useRef(false);
   const [activeCp, setActiveCp] = useState<string | null>(null);
   const activeCpRef = useRef<string | null>(null);
+  const scanZoneRef = useRef<ScanZoneLocation | null>(null);
+  const scanZoneBootstrapped = useRef(false);
 
   useEffect(() => {
     let base = defaultListingFilters();
@@ -95,6 +102,8 @@ function ExplorarPageContent() {
       /* ignore */
     }
     const params = new URLSearchParams(window.location.search);
+    const zoneFromUrl = parseScanZoneFromParams(params);
+    if (zoneFromUrl) scanZoneRef.current = zoneFromUrl;
     setFilters(sanitizeExplorarFilters(mergeUrlFiltersInto(base, params) as ScanRunFilters));
     const sortParam = params.get("sort");
     if (
@@ -124,7 +133,8 @@ function ExplorarPageContent() {
     if (viewMode !== "list") fp.set("view", viewMode);
     const listing = searchParams.get("listing");
     if (listing) fp.set("listing", listing);
-    if (activeCp) fp.set("cp", activeCp);
+    if (scanZoneRef.current) appendScanZoneToParams(fp, scanZoneRef.current);
+    else if (activeCp) fp.set("cp", activeCp);
     const qs = fp.toString();
     router.replace(qs ? `/app/explorar?${qs}` : "/app/explorar", { scroll: false });
   }, [filters, sort, viewMode, activeCp, router, searchParams]);
@@ -178,6 +188,7 @@ function ExplorarPageContent() {
     const cp = (cpOverride ?? cpQuery).replace(/\D/g, "").slice(0, 5);
     if (cp.length !== 5) return;
     const seq = ++cpLoadSeq.current;
+    scanZoneRef.current = null;
     setActiveCp(cp);
     activeCpRef.current = cp;
     setCpLoading(true);
@@ -256,26 +267,18 @@ function ExplorarPageContent() {
     }
   }, [cpQuery]);
 
-  useEffect(() => {
-    const cp = searchParams.get("cp")?.replace(/\D/g, "").slice(0, 5);
-    if (cp?.length === 5 && cp !== activeCpRef.current) {
-      setCpQuery(cp);
-      void loadByPostalCode(cp);
-    }
-  }, [searchParams, loadByPostalCode]);
-
   /**
    * Barrio o municipio: mismo feed de zona que Oportunidades, pero como pins del mapa.
    * Antes solo se volaba y no se cargaba inventario del área.
    */
   const loadByArea = useCallback(
-    async (hit: GeocodeHit, cp: string | null) => {
+    async (hit: GeocodeHit, cp: string | null, opts?: { radiusM?: number }) => {
       const seq = ++cpLoadSeq.current;
       activeCpRef.current = null;
       setActiveCp(null);
       setCpLoading(true);
       setCpSummary("Cargando zona…");
-      const radiusM = radiusFromBbox(hit.bbox, 6500);
+      const radiusM = opts?.radiusM ?? radiusFromBbox(hit.bbox, 6500);
       try {
         const body = {
           lat: hit.lat,
@@ -362,8 +365,34 @@ function ExplorarPageContent() {
     []
   );
 
+  useEffect(() => {
+    if (scanZoneBootstrapped.current) return;
+    const zone = parseScanZoneFromParams(searchParams);
+    if (zone) {
+      scanZoneBootstrapped.current = true;
+      scanZoneRef.current = zone;
+      if (zone.q?.trim()) setLocationQuery(zone.q.trim());
+      if (zone.cp) setCpQuery(zone.cp);
+      const hit: GeocodeHit = {
+        label: zone.q?.trim() || "Zona del scan",
+        lat: zone.lat,
+        lng: zone.lng,
+        bbox: null,
+      };
+      void loadByArea(hit, zone.cp ?? null, { radiusM: Math.round(zone.radiusKm * 1000) });
+      return;
+    }
+    scanZoneBootstrapped.current = true;
+    const cp = searchParams.get("cp")?.replace(/\D/g, "").slice(0, 5);
+    if (cp?.length === 5 && cp !== activeCpRef.current) {
+      setCpQuery(cp);
+      void loadByPostalCode(cp);
+    }
+  }, [searchParams, loadByPostalCode, loadByArea]);
+
   const onLocationPick = useCallback(
     (hit: GeocodeHit) => {
+      scanZoneRef.current = null;
       const cp = cpFromGeocodeLabel(hit.label);
       setLocationQuery(hit.label);
       if (cp) {
@@ -390,7 +419,7 @@ function ExplorarPageContent() {
       const zoom = meta?.zoom ?? lastZoomRef.current;
       if (meta?.zoom != null) lastZoomRef.current = meta.zoom;
       const seq = ++mapLoadSeq.current;
-      if (!activeCpRef.current && zoom < EXPLORAR_MIN_ZOOM_FOR_BBOX) {
+      if (!activeCpRef.current && !scanZoneRef.current && zoom < EXPLORAR_MIN_ZOOM_FOR_BBOX) {
         if (seq === mapLoadSeq.current) setListings([]);
         return;
       }
@@ -541,6 +570,17 @@ function ExplorarPageContent() {
 
   const mapMode = viewMode === "map";
 
+  const urlScanZone = useMemo(() => parseScanZoneFromParams(searchParams), [searchParams]);
+  const oportunidadesZoneHref = useMemo(
+    () =>
+      oportunidadesHrefFromFilters(filters, {
+        cp: urlScanZone?.cp ?? activeCp,
+        zone: urlScanZone,
+      }),
+    [filters, activeCp, urlScanZone]
+  );
+  const hasZoneContext = Boolean(urlScanZone || activeCp);
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
       <aside
@@ -559,9 +599,9 @@ function ExplorarPageContent() {
           }
           action={
             <div className="flex flex-wrap gap-2">
-              {activeCp && (
+              {hasZoneContext && (
                 <Link
-                  href={oportunidadesHrefFromFilters(filters, { cp: activeCp })}
+                  href={oportunidadesZoneHref}
                   className="inline-block rounded border border-lime/35 bg-lime/10 px-3 py-1.5 text-xs font-medium text-lime hover:bg-lime/10"
                 >
                   Oportunidades · CP {activeCp}
@@ -703,9 +743,9 @@ function ExplorarPageContent() {
                 Escribe un código postal arriba (cualquier CP de España). También puedes acercar el mapa en una
                 ciudad (zoom {Math.ceil(EXPLORAR_MIN_ZOOM_FOR_BBOX)}+).
               </p>
-              {activeCp && (
+              {hasZoneContext && (
                 <Link
-                  href={oportunidadesHrefFromFilters(filters, { cp: activeCp })}
+                  href={oportunidadesZoneHref}
                   className="mt-3 inline-block text-xs font-semibold text-lime underline"
                 >
                   Ver oportunidades en CP {activeCp} →

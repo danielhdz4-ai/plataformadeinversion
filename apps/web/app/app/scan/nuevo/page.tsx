@@ -30,7 +30,13 @@ import { maxPurchasePriceFromCash } from "@pi/roi-engine";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SpainLocationSearch } from "@/components/location/SpainLocationSearch";
-import { filtersFromUrlSearchParams } from "@/lib/filters/url-sync";
+import {
+  explorarHrefFromFilters,
+  filtersFromUrlSearchParams,
+  oportunidadesHrefFromFilters,
+} from "@/lib/filters/url-sync";
+import { scanZoneFromWizard } from "@/lib/scan/scan-zone-url";
+import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
 import { PaywallCard } from "@/components/platform/PaywallCard";
 import { markOnboardingStep } from "@/lib/platform/mark-onboarding-step";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
@@ -151,6 +157,65 @@ function NewScanPageContent() {
   const bathroomFilter = useMemo(() => bathroomFilterFromToggles(bathrooms), [bathrooms]);
   const bedroomsMin = bedroomFilter.bedroomsMin;
   const usesRoi = scanOperationUsesRoi(operation);
+
+  const wizardViewFilters = useMemo((): ScanRunFilters => {
+    return {
+      priceMin: effectivePriceMin,
+      priceMax: effectivePriceMax,
+      bedroomsMin,
+      allowedBedrooms: bedroomFilter.allowedBedrooms,
+      bedroomsMinPlus: bedroomFilter.bedroomsMinPlus,
+      allowedBathrooms: bathroomFilter.allowedBathrooms,
+      bathroomsMinPlus: bathroomFilter.bathroomsMinPlus,
+      sqmMin,
+      sqmMax,
+      sourcePortals: selectedPortals(portalToggles),
+      minRoiGross: usesRoi ? minRoiGross : undefined,
+      onlyWithRoi: usesRoi ? onlyWithRoi : false,
+    };
+  }, [
+    effectivePriceMin,
+    effectivePriceMax,
+    bedroomsMin,
+    bedroomFilter,
+    bathroomFilter,
+    sqmMin,
+    sqmMax,
+    portalToggles,
+    usesRoi,
+    minRoiGross,
+    onlyWithRoi,
+  ]);
+
+  const scanZoneForLinks = useMemo(
+    () =>
+      scanZoneFromWizard({
+        center,
+        polygon,
+        radiusKm,
+        placeLabel,
+        zoneMode: center ? "near" : "draw",
+      }),
+    [center, polygon, radiusKm, placeLabel]
+  );
+
+  const oportunidadesFromScanHref = useMemo(
+    () =>
+      oportunidadesHrefFromFilters(wizardViewFilters, {
+        cp: cpFromGeocodeLabel(placeLabel),
+        zone: scanZoneForLinks,
+      }),
+    [wizardViewFilters, placeLabel, scanZoneForLinks]
+  );
+
+  const explorarFromScanHref = useMemo(
+    () =>
+      explorarHrefFromFilters(wizardViewFilters, {
+        cp: cpFromGeocodeLabel(placeLabel),
+        zone: scanZoneForLinks,
+      }),
+    [wizardViewFilters, placeLabel, scanZoneForLinks]
+  );
 
   useEffect(() => {
     if (!center) return;
@@ -800,12 +865,12 @@ function NewScanPageContent() {
 
           <div className="mt-6 space-y-2 text-center text-xs">
             <Link
-              href="/app/oportunidades"
+              href={oportunidadesFromScanHref}
               className="block rounded-lg bg-raised py-2.5 text-sm font-semibold text-white hover:bg-raised"
             >
               Ver oportunidades marcadas →
             </Link>
-            <Link href="/app/explorar" className="font-medium text-ink-muted underline">
+            <Link href={explorarFromScanHref} className="font-medium text-ink-muted underline">
               Explorar inventario en mapa
             </Link>
           </div>

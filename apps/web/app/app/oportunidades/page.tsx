@@ -18,6 +18,11 @@ import type { ListingSummary } from "@/lib/listing/summary-types";
 import { defaultListingFilters } from "@/lib/scan/listing-filter-defaults";
 import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
 import { filtersToUrlSearchParams, mergeUrlFiltersInto } from "@/lib/filters/url-sync";
+import {
+  appendScanZoneToParams,
+  parseScanZoneFromParams,
+  type ScanZoneLocation,
+} from "@/lib/scan/scan-zone-url";
 import { decodeListingTitle } from "@/lib/decode-html";
 import { PaywallCard } from "@/components/platform/PaywallCard";
 import { prefsFromUser } from "@/lib/profile";
@@ -120,6 +125,7 @@ function OportunidadesPageContent() {
   const filtersUrlReady = useRef(false);
   const initialUrlEmpty = useRef(false);
   const prefsApplied = useRef(false);
+  const scanZoneUrlRef = useRef<ScanZoneLocation | null>(null);
   const { user } = useSession();
   const ent = useEntitlements();
   const [hiddenByPlan, setHiddenByPlan] = useState(0);
@@ -147,26 +153,45 @@ function OportunidadesPageContent() {
     }
     const vm = params.get("view");
     if (vm === "grid" || vm === "list" || vm === "map") setViewMode(vm);
-    const cp = params.get("cp");
-    if (cp?.length === 5) {
-      setActiveCp(cp);
-      setLocationQuery(cp);
-      void fetch(`/api/geocode?q=${encodeURIComponent(cp)}`)
-        .then((r) => r.json())
-        .then((data: { results?: GeocodeHit[] }) => {
-          const hit = data.results?.[0];
-          if (!hit) return;
-          setLocationQuery(hit.label);
-          setZone({
-            lat: hit.lat,
-            lng: hit.lng,
-            cp,
-            radiusM: radiusFromGeocodeHit(hit),
-            label: hit.label,
-            bbox: hit.bbox,
-          });
-        })
-        .catch(() => undefined);
+    const scanCoords = parseScanZoneFromParams(params);
+    if (scanCoords) {
+      scanZoneUrlRef.current = scanCoords;
+      if (scanCoords.cp) setActiveCp(scanCoords.cp);
+      setLocationQuery(
+        scanCoords.q?.trim() ||
+          scanCoords.cp ||
+          `Zona (${scanCoords.lat.toFixed(4)}, ${scanCoords.lng.toFixed(4)})`
+      );
+      setZone({
+        lat: scanCoords.lat,
+        lng: scanCoords.lng,
+        cp: scanCoords.cp ?? null,
+        radiusM: Math.round(scanCoords.radiusKm * 1000),
+        label: scanCoords.q?.trim() || "Zona del scan",
+        bbox: null,
+      });
+    } else {
+      const cp = params.get("cp");
+      if (cp?.length === 5) {
+        setActiveCp(cp);
+        setLocationQuery(cp);
+        void fetch(`/api/geocode?q=${encodeURIComponent(cp)}`)
+          .then((r) => r.json())
+          .then((data: { results?: GeocodeHit[] }) => {
+            const hit = data.results?.[0];
+            if (!hit) return;
+            setLocationQuery(hit.label);
+            setZone({
+              lat: hit.lat,
+              lng: hit.lng,
+              cp,
+              radiusM: radiusFromGeocodeHit(hit),
+              label: hit.label,
+              bbox: hit.bbox,
+            });
+          })
+          .catch(() => undefined);
+      }
     }
     const listing = params.get("listing");
     if (listing) setSelected(listing);
@@ -178,7 +203,8 @@ function OportunidadesPageContent() {
     const fp = filtersToUrlSearchParams(filters);
     fp.set("sort", sort);
     if (viewMode !== "grid") fp.set("view", viewMode);
-    if (activeCp) fp.set("cp", activeCp);
+    if (scanZoneUrlRef.current) appendScanZoneToParams(fp, scanZoneUrlRef.current);
+    else if (activeCp) fp.set("cp", activeCp);
     const listing = searchParams.get("listing");
     if (listing) fp.set("listing", listing);
     router.replace(`/app/oportunidades?${fp.toString()}`, { scroll: false });
@@ -515,6 +541,7 @@ function OportunidadesPageContent() {
   }, [displayItems, selected]);
 
   const onLocationPick = useCallback((hit: GeocodeHit) => {
+    scanZoneUrlRef.current = null;
     setLocationQuery(hit.label);
     const cp = cpFromGeocodeLabel(hit.label);
     setActiveCp(cp);
@@ -541,10 +568,12 @@ function OportunidadesPageContent() {
   const returnTo = useMemo(() => {
     const fp = filtersToUrlSearchParams(filters);
     fp.set("sort", sort);
-    if (activeCp) fp.set("cp", activeCp);
+    const urlZone = parseScanZoneFromParams(searchParams);
+    if (urlZone) appendScanZoneToParams(fp, urlZone);
+    else if (activeCp) fp.set("cp", activeCp);
     if (selected) fp.set("listing", selected);
     return `/app/oportunidades?${fp.toString()}`;
-  }, [filters, sort, activeCp, selected]);
+  }, [filters, sort, activeCp, selected, searchParams]);
 
   const exportCsv = useCallback(() => {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;

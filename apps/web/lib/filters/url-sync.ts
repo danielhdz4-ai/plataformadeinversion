@@ -1,4 +1,5 @@
 import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
+import { appendScanZoneToParams, type ScanZoneLocation } from "@/lib/scan/scan-zone-url";
 
 /** Serializa filtros de vista en query string (Explorar / scan). */
 export function filtersToUrlSearchParams(filters: ScanRunFilters): URLSearchParams {
@@ -41,20 +42,22 @@ export function opportunityCpToParams(cp: string | null): URLSearchParams {
 
 export function explorarHrefFromFilters(
   filters: ScanRunFilters,
-  opts?: { cp?: string | null }
+  opts?: { cp?: string | null; zone?: ScanZoneLocation | null }
 ): string {
   const p = filtersToUrlSearchParams(filters);
   if (opts?.cp?.length === 5) p.set("cp", opts.cp);
+  if (opts?.zone) appendScanZoneToParams(p, opts.zone);
   const q = p.toString();
   return q ? `/app/explorar?${q}` : "/app/explorar";
 }
 
 export function oportunidadesHrefFromFilters(
   filters: ScanRunFilters,
-  opts?: { cp?: string | null }
+  opts?: { cp?: string | null; zone?: ScanZoneLocation | null }
 ): string {
   const p = filtersToUrlSearchParams(filters);
   if (opts?.cp?.length === 5) p.set("cp", opts.cp);
+  if (opts?.zone) appendScanZoneToParams(p, opts.zone);
   const q = p.toString();
   return q ? `/app/oportunidades?${q}` : "/app/oportunidades";
 }
