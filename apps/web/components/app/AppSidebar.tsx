@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { NavIcon } from "@/components/app/NavIcon";
 import { BrandLogo, BrandMark } from "@/components/brand/BrandMark";
-import { APP_NAV, APP_NAV_FOOTER, navItemActive, type AppNavItem } from "@/lib/app-nav";
+import { APP_NAV, APP_NAV_FOOTER, APP_NAV_RESOURCES, navItemActive, type AppNavItem } from "@/lib/app-nav";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -81,6 +81,14 @@ export function AppSidebar() {
       </nav>
 
       <div className="flex flex-col gap-0.5 border-t border-line px-2 py-2">
+        {!collapsed && (
+          <p className="px-2.5 pb-1 text-[9px] font-bold uppercase tracking-[0.22em] text-ink-muted/60">
+            Recursos
+          </p>
+        )}
+        {APP_NAV_RESOURCES.map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+        ))}
         {APP_NAV_FOOTER.map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
         ))}

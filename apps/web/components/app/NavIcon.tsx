@@ -8,7 +8,8 @@ export type IconName =
   | "calculator"
   | "home"
   | "bell"
-  | "settings";
+  | "settings"
+  | "blog";
 
 const paths: Record<IconName, ReactNode> = {
   home: (
@@ -53,6 +54,13 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
       <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+    </>
+  ),
+  blog: (
+    <>
+      <path d="M6 4h9a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2V4z" />
+      <path d="M8 4v14a2 2 0 0 0 2 2h9" />
+      <path d="M10 9h6M10 13h4" />
     </>
   ),
   settings: (

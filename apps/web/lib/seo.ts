@@ -136,16 +136,39 @@ export function serviceLd(opts: {
   };
 }
 
-export function articleLd(opts: { title: string; description: string; path: string; updated: string }) {
+export function articleLd(opts: {
+  title: string;
+  description: string;
+  path: string;
+  updated: string;
+  published?: string;
+  image?: string;
+}) {
+  const published = opts.published ?? opts.updated;
   return {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: opts.title,
     description: opts.description,
     mainEntityOfPage: absoluteUrl(opts.path),
+    datePublished: published,
     dateModified: opts.updated,
     inLanguage: "es-ES",
+    ...(opts.image ? { image: [opts.image] } : {}),
     author: { "@type": "Organization", name: SITE_NAME },
     publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: absoluteUrl("/brand/isotipo.png") } },
+  };
+}
+
+export function faqLd(items: { q: string; a: string }[], path: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: item.a },
+    })),
+    url: absoluteUrl(path),
   };
 }

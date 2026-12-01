@@ -1,4 +1,4 @@
-import { GUIDES, GUIDE_CATEGORIES, guideHref, type Guide } from "@/lib/marketing/guides";
+import { GUIDES, GUIDE_CATEGORIES, blogHref, type Guide } from "@/lib/marketing/guides";
 
 export type BlogCard = {
   slug: string;
@@ -22,27 +22,23 @@ const BLOG_IMAGES: Record<string, string> = {
   "valoracion-notarial-vs-tasacion": "https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=800&q=80",
 };
 
-const EXTRA_META: Partial<Record<string, { publishedAt: string; imageUrl?: string }>> = {
-  "comprar-piso-ocupado": { publishedAt: "2026-10-07" },
-  "tasacion-judicial-subasta": { publishedAt: "2026-10-04" },
-  "subastas-no-judiciales": { publishedAt: "2026-10-01" },
-  "que-es-el-roi-inmobiliario": { publishedAt: "2026-09-18" },
-  "valoracion-notarial-vs-tasacion": { publishedAt: "2026-09-10" },
-  "itp-por-comunidad-autonoma": { publishedAt: "2026-08-22" },
+const FALLBACK_PUBLISHED: Partial<Record<string, string>> = {
+  "que-es-el-roi-inmobiliario": "2026-09-18",
+  "valoracion-notarial-vs-tasacion": "2026-09-10",
+  "itp-por-comunidad-autonoma": "2026-08-22",
 };
 
 function guideToCard(g: Guide): BlogCard {
-  const meta = EXTRA_META[g.slug];
   const cat = GUIDE_CATEGORIES[g.category];
   return {
     slug: g.slug,
-    href: guideHref(g),
+    href: blogHref(g),
     title: g.title,
     excerpt: g.description,
     category: g.category,
     categoryLabel: cat?.name ?? g.category,
-    publishedAt: meta?.publishedAt ?? "2026-09-01",
-    imageUrl: meta?.imageUrl ?? BLOG_IMAGES[g.slug] ?? BLOG_IMAGES["que-es-el-roi-inmobiliario"]!,
+    publishedAt: g.publishedAt ?? FALLBACK_PUBLISHED[g.slug] ?? "2026-09-01",
+    imageUrl: g.coverImage ?? BLOG_IMAGES[g.slug] ?? BLOG_IMAGES["que-es-el-roi-inmobiliario"]!,
   };
 }
 

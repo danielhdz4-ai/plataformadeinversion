@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { VENDER_BARCELONA, ASSET_TYPES } from "@/content/vender";
-import { GUIDES, GUIDE_CATEGORIES, guideHref } from "@/lib/marketing/guides";
+import { GUIDES, GUIDE_CATEGORIES, blogHref } from "@/lib/marketing/guides";
 import { SERVICES } from "@/lib/marketing/copy";
 import { BAND_CONFIG } from "@/lib/marketing/snapshot";
 import { SITE_URL } from "@/lib/site";
@@ -27,6 +27,7 @@ const STATIC: Entry[] = [
   { path: "/herramientas/calculadora-itp", priority: 0.8, changeFrequency: "monthly" },
   { path: "/herramientas/calculadora-gastos-compra", priority: 0.7, changeFrequency: "monthly" },
   { path: "/guias", priority: 0.8, changeFrequency: "weekly" },
+  { path: "/blog", priority: 0.85, changeFrequency: "weekly" },
   { path: "/legal/aviso-legal", priority: 0.2, changeFrequency: "yearly" },
   { path: "/legal/privacidad", priority: 0.2, changeFrequency: "yearly" },
   { path: "/legal/cookies", priority: 0.2, changeFrequency: "yearly" },
@@ -41,7 +42,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...Object.keys(GUIDE_CATEGORIES)
       .filter((c) => GUIDES.some((g) => g.category === c))
       .map((c) => ({ path: `/guias/${c}`, priority: 0.6, changeFrequency: "weekly" as const })),
-    ...GUIDES.map((g) => ({ path: guideHref(g), priority: 0.7, changeFrequency: "monthly" as const })),
+    ...GUIDES.map((g) => ({ path: blogHref(g), priority: 0.75, changeFrequency: "monthly" as const })),
   ];
   return [...STATIC, ...dynamic].map((e) => ({
     url: `${SITE_URL}${e.path}`,
