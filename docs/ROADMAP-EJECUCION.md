@@ -108,6 +108,18 @@
 | 8.4 | Habitaclia / Hipoges / Solvia en `zone-ingest` | 🔜 parcial bank cron |
 | 8.5 | Dedup RC en prod (job programado) | ✅ job |
 
+## Fase 9 — Inspiración competitiva (ROI Explorer, dic 2026)
+
+> Detalle y criterios “no copia” en `ROADMAP.md` (P3.7–P3.16, backlog). Ideas: `IDEAS-COMPETENCIA.md` §8.
+
+| Paso | Entregable | Estado |
+|------|------------|--------|
+| 9.1 | Layout scan 3 columnas + tabs ficha en panel derecho | 🔜 P3.7 |
+| 9.2 | Pins ROI % + sync lista/map | 🔜 P3.8 |
+| 9.3 | Tarjetas scan + desglose score ejes | 🔜 P3.9, P3.12 |
+| 9.4 | SERPAVI + oficial en mapa (Data Lab lite) | 🔜 P0.8, P3.16 |
+| 9.5 | Export CSV scan (Plus) | 🔜 P3.11, P4.7 |
+
 ## Operación continua
 
 1. Push workflows a GitHub (PAT scope `workflow`).
