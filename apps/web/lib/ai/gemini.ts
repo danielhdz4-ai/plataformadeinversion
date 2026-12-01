@@ -75,8 +75,19 @@ export const listingAiGeminiSchema = {
         estimateEurLow: { type: "number" },
         estimateEurHigh: { type: "number" },
         scope: { type: "string" },
+        workItems: { type: "array", items: { type: "string" } },
       },
       required: ["estimateEurLow", "estimateEurHigh", "scope"],
+    },
+    scoreBreakdown: {
+      type: "object",
+      properties: {
+        priceVsMarket: { type: "number" },
+        location: { type: "number" },
+        growth: { type: "number" },
+        profitability: { type: "number" },
+        dataQuality: { type: "number" },
+      },
     },
     strategy: {
       type: "string",

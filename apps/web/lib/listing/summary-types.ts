@@ -1,4 +1,5 @@
 import type { ListingCensusSection } from "@/lib/listing/census-types";
+import type { InvestmentPerspective } from "@/lib/listing/investment-perspective";
 import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import type { RoomRentComparable } from "@/lib/listing/room-rent";
 import type { NotaryPortalStats } from "@/lib/notariado/types";
@@ -94,4 +95,6 @@ export type ListingSummary = {
   }[];
   nearbyPlaces: { note: string };
   opportunity: OpportunityMetrics;
+  /** Scoring, fortalezas/debilidades y caja de inversión (siempre, también con ROI bajo). */
+  investmentPerspective?: InvestmentPerspective;
 };

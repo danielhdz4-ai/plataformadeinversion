@@ -59,7 +59,9 @@ function buildUserPrompt(ctx: ListingContextForAi): string {
     ),
     "",
     "Devuelve: puntuación global 0-100, titular, resumen, fortalezas, riesgos,",
-    "previsión revalorización anual estimada (prudente), rango reforma €, estrategia recomendada.",
+    "previsión revalorización anual estimada (prudente), rango reforma € con workItems (obras concretas),",
+    "scoreBreakdown (5 ejes 0-100: priceVsMarket, location, growth, profitability, dataQuality),",
+    "estrategia recomendada. Si el ROI es bajo, dilo claro en risks y strategy pass/hold.",
   ].join("\n");
 }
 

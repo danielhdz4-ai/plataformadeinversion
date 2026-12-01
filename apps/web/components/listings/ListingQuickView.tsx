@@ -11,6 +11,7 @@ import type { SidePanelListing } from "@/components/listings/ListingDetailSidePa
 import { decodeListingTitle } from "@/lib/decode-html";
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
+import { InvestmentPerspectivePanel } from "@/components/listings/InvestmentPerspectivePanel";
 import { scoreBreakdownFromMetrics } from "@/lib/listing/opportunity-score-breakdown";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import type { ListingSummary } from "@/lib/listing/summary-types";
@@ -291,6 +292,10 @@ export function ListingQuickView({
                       "Análisis IA y exportación",
                     ]}
                   />
+                )}
+
+                {summary?.investmentPerspective && (
+                  <InvestmentPerspectivePanel perspective={summary.investmentPerspective} compact />
                 )}
 
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

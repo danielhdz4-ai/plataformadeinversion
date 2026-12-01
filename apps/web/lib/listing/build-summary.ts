@@ -1,5 +1,6 @@
 import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveCoherentSqm } from "@/lib/listing/listing-data-quality";
+import { computeInvestmentPerspective } from "@/lib/listing/investment-perspective";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import type { ListingSummary, RentComparable, SerpaviMunicipalRent } from "@/lib/listing/summary-types";
@@ -167,5 +168,9 @@ export function buildListingSummary(
     draft as ListingSummary
   );
 
-  return { ...draft, opportunity };
+  const full = { ...draft, opportunity };
+  return {
+    ...full,
+    investmentPerspective: computeInvestmentPerspective(full, price),
+  };
 }

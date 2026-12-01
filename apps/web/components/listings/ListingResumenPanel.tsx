@@ -4,6 +4,7 @@ import { ListingAiAnalysisBlock } from "@/components/listings/ListingAiAnalysisB
 import { MetricDetailModal } from "@/components/listings/MetricDetailModal";
 import { NotariadoPortalPanel } from "@/components/notariado/NotariadoPortalPanel";
 import { MetricCard, MetricRow, MetricSection } from "@/components/ui/MetricCard";
+import { InvestmentPerspectivePanel } from "@/components/listings/InvestmentPerspectivePanel";
 import { dealNumbersFromSummary } from "@/lib/listing/deal-numbers";
 import { formatOfficialMetricValue, officialSourceLabel } from "@/lib/listing/format-official-metric";
 import type { ListingSummary } from "@/lib/listing/summary-types";
@@ -63,7 +64,17 @@ export function ListingResumenPanel({
           )}
         </div>
 
-        {showAi && !embedded && <ListingAiAnalysisBlock listingId={listingId} compact />}
+        {summary.investmentPerspective && (
+          <InvestmentPerspectivePanel perspective={summary.investmentPerspective} compact={embedded} />
+        )}
+
+        {showAi && !embedded && (
+          <ListingAiAnalysisBlock
+            listingId={listingId}
+            compact
+            rulePerspective={summary.investmentPerspective ?? undefined}
+          />
+        )}
 
         {/* ── Cifras de cabecera: mismo formato para todo ── */}
         <div className="grid grid-cols-2 gap-2.5">

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ListingAiAnalysis, ListingAiAnalysisResponse } from "@/lib/ai/listing-analysis-types";
+import type { InvestmentPerspective } from "@/lib/listing/investment-perspective";
 import { PaywallCard } from "@/components/platform/PaywallCard";
 import { AnalysisProgress, useAutoStep, type ProgressStep } from "@/components/ui/AnalysisProgress";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
@@ -28,9 +29,16 @@ type Props = {
   /** En tarjetas: no auto-cargar (coste API). En ficha: puede precargar cache. */
   compact?: boolean;
   autoLoadCache?: boolean;
+  /** Scoring y caja ya calculados con datos duros (también si ROI es bajo). */
+  rulePerspective?: InvestmentPerspective;
 };
 
-export function ListingAiAnalysisBlock({ listingId, compact = false, autoLoadCache = false }: Props) {
+export function ListingAiAnalysisBlock({
+  listingId,
+  compact = false,
+  autoLoadCache = false,
+  rulePerspective,
+}: Props) {
   const [analysis, setAnalysis] = useState<ListingAiAnalysis | null>(null);
   const [meta, setMeta] = useState<{ model?: string; generatedAt?: string; cached?: boolean }>({});
   const [loading, setLoading] = useState(false);
@@ -116,8 +124,9 @@ export function ListingAiAnalysisBlock({ listingId, compact = false, autoLoadCac
         )}
         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-lime">Análisis con IA</p>
         <p className="mt-1 text-xs text-ink-muted">
-          Score global, revalorización prudente y rango de reforma con{" "}
-          <span className="font-medium">Google Gemini</span> (datos del anuncio + ROI + notariado).
+          {rulePerspective
+            ? `Ya tienes scoring Radar (${rulePerspective.globalScore}/100) con compraventa y reforma. La IA añade matices y estrategia con Gemini.`
+            : "Score global, revalorización prudente y rango de reforma con Google Gemini (datos del anuncio + ROI + notariado)."}
         </p>
         {error && <p className="mt-2 text-xs text-ink">{error}</p>}
         <button
@@ -163,6 +172,31 @@ export function ListingAiAnalysisBlock({ listingId, compact = false, autoLoadCac
                 {analysis.renovation.estimateEurHigh.toLocaleString("es-ES")} €
               </dd>
             </div>
+            {analysis.renovation.workItems && analysis.renovation.workItems.length > 0 && (
+              <ul className="col-span-2 list-inside list-disc text-[11px] text-ink-muted">
+                {analysis.renovation.workItems.slice(0, 5).map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            )}
+            {analysis.scoreBreakdown && (
+              <ul className="col-span-2 space-y-1 border-t border-line/60 pt-2">
+                {(
+                  [
+                    ["Precio vs mercado", analysis.scoreBreakdown.priceVsMarket],
+                    ["Ubicación", analysis.scoreBreakdown.location],
+                    ["Crecimiento", analysis.scoreBreakdown.growth],
+                    ["Rentabilidad", analysis.scoreBreakdown.profitability],
+                    ["Calidad dato", analysis.scoreBreakdown.dataQuality],
+                  ] as const
+                ).map(([label, val]) => (
+                  <li key={label} className="flex justify-between text-[11px]">
+                    <span className="text-ink-muted">{label}</span>
+                    <span className="font-semibold tabular-nums">{Math.round(val)}/100</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="flex justify-between gap-2">
               <dt className="text-ink-muted">Estrategia</dt>
               <dd className="font-semibold text-ink">{STRATEGY_LABEL[analysis.strategy]}</dd>

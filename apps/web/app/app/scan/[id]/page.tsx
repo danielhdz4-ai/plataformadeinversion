@@ -251,6 +251,18 @@ function ScanResultsPageContent() {
       .sort((a, b) => (order.get(a.listing.id)! ?? 0) - (order.get(b.listing.id)! ?? 0));
   }, [rows, viewFilters, sort, summaries]);
 
+  const ROI_SECTION_THRESHOLD = 4.5;
+  const { profitableRows, lowProfitRows } = useMemo(() => {
+    if (!usesRoi) return { profitableRows: sortedRows, lowProfitRows: [] as ResultRow[] };
+    const profitable: ResultRow[] = [];
+    const low: ResultRow[] = [];
+    for (const r of sortedRows) {
+      if (r.roi_gross >= ROI_SECTION_THRESHOLD) profitable.push(r);
+      else low.push(r);
+    }
+    return { profitableRows: profitable, lowProfitRows: low };
+  }, [sortedRows, usesRoi]);
+
   const visiblePinIds = useMemo(() => new Set(sortedRows.map((r) => r.listing.id)), [sortedRows]);
 
   const filteredPins = useMemo(
@@ -334,6 +346,31 @@ function ScanResultsPageContent() {
     if (pin) return pinFallbackListing(selected, pin);
     return null;
   }, [selected, sortedRows, roiPins]);
+
+  function scanCardProps(row: ResultRow) {
+    return {
+      title: row.listing.title ?? "Inmueble",
+      price: row.listing.price,
+      roi: usesRoi ? row.roi_gross : null,
+      rentEst: usesRoi ? row.listing.listing_investment?.rent_est : null,
+      sourceUrl: row.listing.source_url,
+      listingId: row.listing.id,
+      sourcePortal: row.listing.source_portal,
+      thumbnailUrl: row.listing.thumbnail_url,
+      bedrooms: row.listing.bedrooms,
+      bathrooms: row.listing.bathrooms,
+      sqm: row.listing.sqm,
+      city: row.listing.city,
+      postalCode: row.listing.postal_code,
+      selected: selected === row.listing.id,
+      onHover: () => selectListing(row.listing.id, false),
+      onSelect: () => selectListing(row.listing.id, true),
+      compact: true as const,
+      summary: summaries[row.listing.id] ?? null,
+      summaryLoading: summariesLoading,
+      returnTo: listingReturnTo,
+    };
+  }
 
   const running = status !== "completed" && status !== "failed";
   const progressStep =
@@ -520,31 +557,27 @@ function ScanResultsPageContent() {
                 empezar.
               </p>
             )}
-            {sortedRows.map((row) => (
-              <ResultListingCard
-                key={row.listing.id}
-                title={row.listing.title ?? "Inmueble"}
-                price={row.listing.price}
-                roi={usesRoi ? row.roi_gross : null}
-                rentEst={usesRoi ? row.listing.listing_investment?.rent_est : null}
-                sourceUrl={row.listing.source_url}
-                listingId={row.listing.id}
-                sourcePortal={row.listing.source_portal}
-                thumbnailUrl={row.listing.thumbnail_url}
-                bedrooms={row.listing.bedrooms}
-                bathrooms={row.listing.bathrooms}
-                sqm={row.listing.sqm}
-                city={row.listing.city}
-                postalCode={row.listing.postal_code}
-                selected={selected === row.listing.id}
-                onHover={() => selectListing(row.listing.id, false)}
-                onSelect={() => selectListing(row.listing.id, true)}
-                compact
-                summary={summaries[row.listing.id] ?? null}
-                summaryLoading={summariesLoading}
-                returnTo={listingReturnTo}
-              />
+            {usesRoi && profitableRows.length > 0 && (
+              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-lime">
+                Con rentabilidad ≥ {ROI_SECTION_THRESHOLD} % ({profitableRows.length})
+              </p>
+            )}
+            {(usesRoi ? profitableRows : sortedRows).map((row) => (
+              <ResultListingCard key={row.listing.id} {...scanCardProps(row)} />
             ))}
+            {usesRoi && lowProfitRows.length > 0 && (
+              <>
+                <p className="pt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ink-muted">
+                  Baja rentabilidad — análisis y costes igualmente ({lowProfitRows.length})
+                </p>
+                <p className="text-[11px] text-ink-muted">
+                  Mostramos compraventa, reforma estimada y scoring aunque no entren en el ranking premium.
+                </p>
+                {lowProfitRows.map((row) => (
+                  <ResultListingCard key={row.listing.id} {...scanCardProps(row)} />
+                ))}
+              </>
+            )}
           </div>
         </aside>
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-raised">
