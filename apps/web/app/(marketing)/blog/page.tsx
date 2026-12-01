@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BlogInvestCta } from "@/components/marketing/BlogInvestCta";
 import { FinalCta } from "@/components/marketing/FinalCta";
 import { PageHero } from "@/components/marketing/PageHero";
 import { latestBlogPosts } from "@/lib/marketing/blog-feed";
@@ -32,7 +33,8 @@ export default function BlogPage() {
         updated="30 de noviembre de 2026"
       />
       <div className="mx-auto max-w-6xl px-4 py-14 md:py-20">
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <BlogInvestCta />
+        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((p) => (
             <Link
               key={p.slug}

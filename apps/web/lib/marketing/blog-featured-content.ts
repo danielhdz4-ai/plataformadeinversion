@@ -1,12 +1,10 @@
 import type { Guide } from "@/lib/marketing/guides";
 
+/** Las carátulas finales se asignan en `applyBlogCovers`; aquí solo referencia lógica. */
 const COVER = {
-  ocupado:
-    "https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=1200&q=85",
-  judicial:
-    "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1200&q=85",
-  noJudicial:
-    "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=1200&q=85",
+  ocupado: "/marketing/blog/pexels-ciypho-12128818.jpg",
+  judicial: "/marketing/blog/pexels-eliezer-fernandes-515183518-17861146.jpg",
+  noJudicial: "/marketing/blog/pexels-brayan-ramirez-1648892253-37024422.jpg",
 } as const;
 
 /** Contenido editorial largo para los tres artículos destacados del blog. */

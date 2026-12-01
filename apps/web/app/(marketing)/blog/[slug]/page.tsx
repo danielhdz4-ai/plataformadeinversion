@@ -12,7 +12,7 @@ import {
   findGuideBySlug,
   type Guide,
 } from "@/lib/marketing/guides";
-import { articleLd, faqLd, pageMetadata } from "@/lib/seo";
+import { absoluteUrl, articleLd, faqLd, pageMetadata } from "@/lib/seo";
 
 type Params = { slug: string };
 
@@ -37,17 +37,18 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     path: blogHref(g),
   });
   if (g.coverImage) {
+    const ogCover = absoluteUrl(g.coverImage);
     return {
       ...meta,
       openGraph: {
         ...meta.openGraph,
         type: "article",
-        images: [{ url: g.coverImage, alt: g.title }],
+        images: [{ url: ogCover, alt: g.title }],
       },
       twitter: {
         ...meta.twitter,
         card: "summary_large_image",
-        images: g.coverImage ? [g.coverImage] : meta.twitter?.images,
+        images: [ogCover],
       },
     };
   }
@@ -75,7 +76,7 @@ export default async function BlogArticlePage({ params }: { params: Promise<Para
           path,
           updated,
           published: g.publishedAt,
-          image: g.coverImage,
+          image: g.coverImage ? absoluteUrl(g.coverImage) : undefined,
         })}
       />
       {g.faq?.length ? <JsonLd data={faqLd(g.faq, path)} /> : null}

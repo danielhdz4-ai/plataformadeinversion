@@ -1,4 +1,4 @@
-export type GuideSection = { h: string; p?: string[]; ul?: string[] };
+export type GuideSection = { h: string; p?: string[]; ul?: string[]; image?: string };
 
 export type GuideFaq = { q: string; a: string };
 
@@ -489,7 +489,12 @@ export const GUIDES: Guide[] = [
 ];
 
 import { applyFeaturedBlogPatches } from "@/lib/marketing/blog-featured-content";
+import { applyBlogCovers, assignInlineImagesToGuides } from "@/lib/marketing/blog-apply-media";
+import { applyBlogGuideExpansions } from "@/lib/marketing/blog-guide-expansions";
+applyBlogGuideExpansions(GUIDES);
 applyFeaturedBlogPatches(GUIDES);
+applyBlogCovers(GUIDES);
+assignInlineImagesToGuides(GUIDES);
 
 export function guideHref(g: Guide): string {
   return `/guias/${g.category}/${g.slug}`;
