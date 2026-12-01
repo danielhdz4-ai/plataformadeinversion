@@ -8,6 +8,8 @@ import type { MapFeatureCollection } from "@/lib/map/geojson-types";
 import { layoutMapPins } from "@/lib/map/layout-map-pins";
 import { applyOscuroContrast } from "@/lib/map/apply-oscuro-contrast";
 import { mapStyleFor, type MapTheme, type MapVisualMode } from "@/lib/map/map-styles";
+import { circlePolygon } from "@/lib/map/circle-polygon";
+import { distanceKm } from "@/lib/map/distance-km";
 import maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -28,6 +30,8 @@ type Props = {
   /** Un clic en el mapa fija el centro (scan por radio). */
   pickCenterMode?: boolean;
   onMapCenterPick?: (lng: number, lat: number) => void;
+  /** Fin del arrastre en modo dibujar: centro + radio (km). */
+  onCircleDraw?: (lng: number, lat: number, radiusKm: number) => void;
   polygon?: ScanPolygon | null;
   onPolygonChange?: (polygon: ScanPolygon | null) => void;
   onBboxChange?: (bbox: [number, number, number, number], meta?: { zoom: number }) => void;
@@ -54,6 +58,8 @@ type Props = {
   fitKey?: string;
   /** Capa INE (secciones censales) — GeoJSON FeatureCollection. */
   censusOverlay?: MapFeatureCollection | null;
+  /** Tema inicial del mapa (scan/oportunidades: oscuro por defecto). */
+  initialTheme?: MapTheme;
 };
 
 function isInSpain(lng: number, lat: number) {
@@ -69,6 +75,48 @@ const POLY_SOURCE = "scan-polygon";
 const CENSUS_SOURCE = "census-sections";
 const RADAR_SOURCE = "radar-zone";
 const RADAR_SWEEP_SOURCE = "radar-sweep";
+const RADAR_LIME = "#e0fcb9";
+const RADAR_INK = "#0f172a";
+
+function radarPalette(theme: MapTheme) {
+  return theme === "claro"
+    ? {
+        stroke: RADAR_INK,
+        fill: RADAR_INK,
+        fillGlow: 0.08,
+        fillSweep: 0.14,
+        haloOpacity: 0.35,
+        ringOpacity: 0.92,
+      }
+    : {
+        stroke: RADAR_LIME,
+        fill: RADAR_LIME,
+        fillGlow: 0.05,
+        fillSweep: 0.2,
+        haloOpacity: 0.16,
+        ringOpacity: 0.95,
+      };
+}
+
+function paintRadarLayers(map: maplibregl.Map, theme: MapTheme) {
+  const p = radarPalette(theme);
+  if (map.getLayer("radar-fill-glow")) {
+    map.setPaintProperty("radar-fill-glow", "fill-color", p.fill);
+    map.setPaintProperty("radar-fill-glow", "fill-opacity", p.fillGlow);
+  }
+  if (map.getLayer("radar-halo")) {
+    map.setPaintProperty("radar-halo", "line-color", p.stroke);
+    map.setPaintProperty("radar-halo", "line-opacity", p.haloOpacity);
+  }
+  if (map.getLayer("radar-ring")) {
+    map.setPaintProperty("radar-ring", "line-color", p.stroke);
+    map.setPaintProperty("radar-ring", "line-opacity", p.ringOpacity);
+  }
+  if (map.getLayer("radar-sweep-fill")) {
+    map.setPaintProperty("radar-sweep-fill", "fill-color", p.fill);
+    map.setPaintProperty("radar-sweep-fill", "fill-opacity", p.fillSweep);
+  }
+}
 
 function syncCensusOverlay(map: maplibregl.Map, data: MapFeatureCollection | null | undefined) {
   const empty: MapFeatureCollection = { type: "FeatureCollection", features: [] };
@@ -128,7 +176,7 @@ function ensureRadarLayers(map: maplibregl.Map) {
       id: "radar-fill-glow",
       type: "fill",
       source: RADAR_SOURCE,
-      paint: { "fill-color": "#b7ff2e", "fill-opacity": 0.05 },
+      paint: { "fill-color": "#e0fcb9", "fill-opacity": 0.05 },
     });
   }
   if (!map.getLayer("radar-halo")) {
@@ -137,7 +185,7 @@ function ensureRadarLayers(map: maplibregl.Map) {
       type: "line",
       source: RADAR_SOURCE,
       paint: {
-        "line-color": "#b7ff2e",
+        "line-color": "#e0fcb9",
         "line-width": 14,
         "line-opacity": 0.16,
         "line-blur": 10,
@@ -149,7 +197,7 @@ function ensureRadarLayers(map: maplibregl.Map) {
       id: "radar-ring",
       type: "line",
       source: RADAR_SOURCE,
-      paint: { "line-color": "#b7ff2e", "line-width": 2.4, "line-opacity": 0.95 },
+      paint: { "line-color": "#e0fcb9", "line-width": 2.4, "line-opacity": 0.95 },
     });
   }
   if (!map.getLayer("radar-sweep-fill")) {
@@ -157,7 +205,7 @@ function ensureRadarLayers(map: maplibregl.Map) {
       id: "radar-sweep-fill",
       type: "fill",
       source: RADAR_SWEEP_SOURCE,
-      paint: { "fill-color": "#b7ff2e", "fill-opacity": 0.2 },
+      paint: { "fill-color": "#e0fcb9", "fill-opacity": 0.2 },
     });
   }
 }
@@ -182,10 +230,15 @@ function sweepFeature(center: [number, number], radiusM: number, angleDeg: numbe
   };
 }
 
+function clampScanRadiusKm(km: number): number {
+  return Math.min(15, Math.max(0.4, km));
+}
+
 export function RoiScanMap({
   pins = [],
   drawMode = false,  pickCenterMode = false,
   onMapCenterPick,
+  onCircleDraw,
   polygon,
   onPolygonChange,
   onBboxChange,
@@ -204,6 +257,7 @@ export function RoiScanMap({
   mapFitBounds = null,
   fitKey = "",
   censusOverlay = null,
+  initialTheme = "oscuro",
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -216,11 +270,14 @@ export function RoiScanMap({
   const drawModeRef = useRef(drawMode);
   const pickCenterModeRef = useRef(pickCenterMode);
   const onCenterPickRef = useRef(onMapCenterPick);
+  const onCircleDrawRef = useRef(onCircleDraw);
+  const circleDragAnchorRef = useRef<[number, number] | null>(null);
+  const circleDraggingRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [zoom, setZoom] = useState(BARCELONA_VIEW.zoom);
-  const [theme, setTheme] = useState<MapTheme>("claro");
+  const [theme, setTheme] = useState<MapTheme>(initialTheme);
   const [visual, setVisual] = useState<MapVisualMode>("2d");
-  const themeRef = useRef<MapTheme>("claro");
+  const themeRef = useRef<MapTheme>(initialTheme);
   const appliedThemeRef = useRef<MapTheme | null>(null);
   const wasDrawModeRef = useRef(false);
   const lastFitPolygonKeyRef = useRef<string | null>(null);
@@ -234,6 +291,10 @@ export function RoiScanMap({
   useEffect(() => {
     onCenterPickRef.current = onMapCenterPick;
   }, [onMapCenterPick]);
+
+  useEffect(() => {
+    onCircleDrawRef.current = onCircleDraw;
+  }, [onCircleDraw]);
 
   useEffect(() => {
     drawModeRef.current = drawMode;
@@ -297,7 +358,7 @@ export function RoiScanMap({
     if (!containerRef.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: mapStyleFor("claro"),
+      style: mapStyleFor(initialTheme),
       center: initialView.center,
       zoom: initialView.zoom,
       maxBounds: SPAIN_MAX_BOUNDS,
@@ -331,9 +392,8 @@ export function RoiScanMap({
     map.on("zoomend", () => emitBbox(false));
     map.once("load", () => {
       map.resize();
-      if (themeRef.current === "claro") {
-        appliedThemeRef.current = "claro";
-      }
+      appliedThemeRef.current = themeRef.current;
+      paintRadarLayers(map, themeRef.current);
       syncCensusOverlay(map, censusOverlayRef.current ?? null);
       setMapReady(true);
       emitBbox(true);
@@ -343,6 +403,30 @@ export function RoiScanMap({
       map.resize();
     });
     if (containerRef.current) ro.observe(containerRef.current);
+
+    const showCirclePreview = (centerLng: number, centerLat: number, radiusKm: number) => {
+      const poly = circlePolygon(centerLng, centerLat, radiusKm);
+      const ring = poly.coordinates[0]!.slice(0, -1) as [number, number][];
+      drawRingRef.current = ring;
+      updateDrawLayer(map, ring, true);
+    };
+
+    const endCircleDrag = (lng: number, lat: number) => {
+      const anchor = circleDragAnchorRef.current;
+      if (!circleDraggingRef.current || !anchor) return;
+      circleDraggingRef.current = false;
+      circleDragAnchorRef.current = null;
+      map.dragPan.enable();
+      map.getCanvas().style.cursor = "";
+      const [alng, alat] = anchor;
+      const rKm = clampScanRadiusKm(distanceKm(alng, alat, lng, lat));
+      if (rKm < 0.35) {
+        drawRingRef.current = [];
+        updateDrawLayer(map, [], false);
+        return;
+      }
+      onCircleDrawRef.current?.(alng, alat, Math.round(rKm * 10) / 10);
+    };
 
     const onMapClick = (e: maplibregl.MapMouseEvent) => {
       const target = e.originalEvent.target as HTMLElement | null;
@@ -355,32 +439,45 @@ export function RoiScanMap({
         onCenterPickRef.current?.(lng, lat);
         return;
       }
-
-      if (!drawModeRef.current) return;
-      if (polygonRef.current) return;
-      drawRingRef.current.push([lng, lat]);
-      updateDrawLayer(map, drawRingRef.current, false);
     };
 
-    const onMapDblClick = (e: maplibregl.MapMouseEvent) => {
+    const onMapMouseDown = (e: maplibregl.MapMouseEvent) => {
       if (!drawModeRef.current) return;
+      const target = e.originalEvent.target as HTMLElement | null;
+      if (target?.closest?.(".roi-pin, .map-view-controls, .map-draw-toolbar, .map-pick-hint")) return;
+      if (e.originalEvent.button !== 0) return;
+      const { lng, lat } = e.lngLat;
+      if (!isInSpain(lng, lat)) return;
+      circleDragAnchorRef.current = [lng, lat];
+      circleDraggingRef.current = true;
+      map.dragPan.disable();
+      map.getCanvas().style.cursor = "crosshair";
+      showCirclePreview(lng, lat, 0.4);
       e.preventDefault();
-      const ring = drawRingRef.current;
-      if (ring.length < 3) return;
-      const closed: ScanPolygon = {
-        type: "Polygon",
-        coordinates: [[...ring, ring[0]!]],
-      };
-      updateDrawLayer(map, ring, true);
-      onPolyRef.current?.(closed);
+    };
+
+    const onMapMouseMove = (e: maplibregl.MapMouseEvent) => {
+      if (!circleDraggingRef.current || !circleDragAnchorRef.current) return;
+      const [alng, alat] = circleDragAnchorRef.current;
+      const rKm = clampScanRadiusKm(distanceKm(alng, alat, e.lngLat.lng, e.lngLat.lat));
+      showCirclePreview(alng, alat, rKm);
+    };
+
+    const onMapMouseUp = (e: maplibregl.MapMouseEvent) => {
+      if (!drawModeRef.current || !circleDraggingRef.current) return;
+      endCircleDrag(e.lngLat.lng, e.lngLat.lat);
     };
 
     map.on("click", onMapClick);
-    map.on("dblclick", onMapDblClick);
+    map.on("mousedown", onMapMouseDown);
+    map.on("mousemove", onMapMouseMove);
+    map.on("mouseup", onMapMouseUp);
 
     return () => {
       map.off("click", onMapClick);
-      map.off("dblclick", onMapDblClick);
+      map.off("mousedown", onMapMouseDown);
+      map.off("mousemove", onMapMouseMove);
+      map.off("mouseup", onMapMouseUp);
       ro.disconnect();
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
@@ -403,6 +500,7 @@ export function RoiScanMap({
       if (themeRef.current === "oscuro") {
         applyOscuroContrast(map);
       }
+      paintRadarLayers(map, themeRef.current);
       syncCensusOverlay(map, censusOverlayRef.current ?? null);
       const poly = polygonRef.current;
       if (poly) {
@@ -523,6 +621,7 @@ export function RoiScanMap({
         });
       }
       ensureRadarLayers(map);
+      paintRadarLayers(map, themeRef.current);
       const isPoly = geojson.features[0]?.geometry?.type === "Polygon";
       const coords = geojson.features[0]?.geometry as { coordinates?: number[][][] } | undefined;
       const ring = isPoly ? (coords?.coordinates?.[0] as number[][]) ?? [] : [];
@@ -552,9 +651,9 @@ export function RoiScanMap({
     if (map.getSource(POLY_SOURCE)) {
       (map.getSource(POLY_SOURCE) as maplibregl.GeoJSONSource).setData(geojson);
       if (map.getLayer(`${POLY_SOURCE}-fill`)) {
-        map.setPaintProperty(`${POLY_SOURCE}-fill`, "fill-color", "#b7ff2e");
+        map.setPaintProperty(`${POLY_SOURCE}-fill`, "fill-color", "#e0fcb9");
         map.setPaintProperty(`${POLY_SOURCE}-fill`, "fill-opacity", 0.08);
-        map.setPaintProperty(`${POLY_SOURCE}-line`, "line-color", "#b7ff2e");
+        map.setPaintProperty(`${POLY_SOURCE}-line`, "line-color", "#e0fcb9");
         map.setPaintProperty(`${POLY_SOURCE}-line`, "line-width", 2);
       }
     } else {
@@ -563,14 +662,14 @@ export function RoiScanMap({
         id: `${POLY_SOURCE}-fill`,
         type: "fill",
         source: POLY_SOURCE,
-        paint: { "fill-color": "#b7ff2e", "fill-opacity": 0.08 },
+        paint: { "fill-color": "#e0fcb9", "fill-opacity": 0.08 },
         filter: ["==", ["geometry-type"], "Polygon"],
       });
       map.addLayer({
         id: `${POLY_SOURCE}-line`,
         type: "line",
         source: POLY_SOURCE,
-        paint: { "line-color": "#b7ff2e", "line-width": 2 },
+        paint: { "line-color": "#e0fcb9", "line-width": 2 },
       });
     }
   }
@@ -619,6 +718,7 @@ export function RoiScanMap({
     if (!radiusM) return;
 
     ensureRadarLayers(map);
+    paintRadarLayers(map, themeRef.current);
     (map.getSource(RADAR_SOURCE) as maplibregl.GeoJSONSource).setData(
       circleFeature(center, radiusM)
     );
@@ -705,17 +805,17 @@ export function RoiScanMap({
     el.innerHTML = `
       <svg viewBox="0 0 200 200" width="${size}" height="${size}" aria-hidden="true">
         <g class="brasa-radar-pulse" style="transform-origin:100px 100px">
-          <circle cx="100" cy="100" r="95" fill="none" stroke="#b7ff2e" stroke-width="1" stroke-opacity=".55"/>
+          <circle cx="100" cy="100" r="95" fill="none" stroke="#e0fcb9" stroke-width="1" stroke-opacity=".55"/>
         </g>
-        <circle cx="100" cy="100" r="70" fill="none" stroke="#b7ff2e" stroke-width=".6" stroke-opacity=".22"/>
-        <circle cx="100" cy="100" r="45" fill="none" stroke="#b7ff2e" stroke-width=".6" stroke-opacity=".22"/>
-        <line x1="100" y1="5" x2="100" y2="195" stroke="#b7ff2e" stroke-width=".5" stroke-opacity=".18"/>
-        <line x1="5" y1="100" x2="195" y2="100" stroke="#b7ff2e" stroke-width=".5" stroke-opacity=".18"/>
+        <circle cx="100" cy="100" r="70" fill="none" stroke="#e0fcb9" stroke-width=".6" stroke-opacity=".22"/>
+        <circle cx="100" cy="100" r="45" fill="none" stroke="#e0fcb9" stroke-width=".6" stroke-opacity=".22"/>
+        <line x1="100" y1="5" x2="100" y2="195" stroke="#e0fcb9" stroke-width=".5" stroke-opacity=".18"/>
+        <line x1="5" y1="100" x2="195" y2="100" stroke="#e0fcb9" stroke-width=".5" stroke-opacity=".18"/>
         <g class="brasa-radar-sweep" style="transform-origin:100px 100px">
-          <path d="M100 100 L100 5 A95 95 0 0 1 168 32 Z" fill="#b7ff2e" fill-opacity=".16"/>
-          <line x1="100" y1="100" x2="100" y2="5" stroke="#b7ff2e" stroke-width="1.6" stroke-opacity=".95"/>
+          <path d="M100 100 L100 5 A95 95 0 0 1 168 32 Z" fill="#e0fcb9" fill-opacity=".16"/>
+          <line x1="100" y1="100" x2="100" y2="5" stroke="#e0fcb9" stroke-width="1.6" stroke-opacity=".95"/>
         </g>
-        <circle cx="100" cy="100" r="3" fill="#b7ff2e"/>
+        <circle cx="100" cy="100" r="3" fill="#e0fcb9"/>
       </svg>`;
     radarRef.current = el;
     new maplibregl.Marker({ element: el, anchor: "center" })
@@ -727,18 +827,6 @@ export function RoiScanMap({
     };
   }, [centerMarker, mapReady]);
 
-  function closePolygon() {
-    const map = mapRef.current;
-    const ring = drawRingRef.current;
-    if (!map || ring.length < 3) return;
-    const closed: ScanPolygon = {
-      type: "Polygon",
-      coordinates: [[...ring, ring[0]!]],
-    };
-    updateDrawLayer(map, ring, true);
-    onPolyRef.current?.(closed);
-  }
-
   function resetDraw() {
     drawRingRef.current = [];
     const map = mapRef.current;
@@ -748,7 +836,7 @@ export function RoiScanMap({
 
   return (
     <div
-      className={`map-surface relative h-full min-h-0 ${pickCenterMode ? "cursor-crosshair" : ""} ${className}`}
+      className={`map-surface relative h-full min-h-0 ${pickCenterMode || drawMode ? "cursor-crosshair" : ""} ${className}`}
       data-map-theme={theme}
     >
       <div
@@ -771,31 +859,13 @@ export function RoiScanMap({
         <div className="map-draw-toolbar absolute bottom-4 left-4 flex max-w-lg flex-wrap gap-2">
           <button
             type="button"
-            onClick={closePolygon}
-            className="rounded-lg bg-raised px-4 py-2 text-sm font-medium text-white shadow"
-          >
-            Cerrar zona
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              drawRingRef.current = drawRingRef.current.slice(0, -1);
-              const map = mapRef.current;
-              if (map) updateDrawLayer(map, drawRingRef.current, false);
-            }}
-            className="rounded-lg border border-line bg-surface px-4 py-2 text-sm shadow"
-          >
-            Deshacer punto
-          </button>
-          <button
-            type="button"
             onClick={resetDraw}
             className="rounded-lg border border-line bg-surface px-4 py-2 text-sm shadow"
           >
-            Borrar
+            Borrar zona
           </button>
-          <span className="rounded-lg bg-raised px-3 py-2 text-xs text-ink-muted shadow">
-            Clic en el mapa = vértice · doble clic o «Cerrar zona» (mín. 3) · los pins se seleccionan sin dibujar
+          <span className="rounded-lg bg-raised px-3 py-2 text-xs text-white shadow">
+            Mantén pulsado y arrastra para dibujar el círculo · suelta para confirmar
           </span>
         </div>
       )}

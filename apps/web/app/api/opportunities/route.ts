@@ -11,12 +11,20 @@ import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import {
   dbErrorFromUnknown,
-  ensureSupabaseReachable,
   isLikelyUnreachable,
   publicDbError,
   unreachableSupabasePayload,
 } from "@/lib/ops/db-api-errors";
 import { probeSupabase } from "@/lib/ops/verify-supabase";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { unstable_cache } from "next/cache";
+import {
+  applyShowcaseLimit,
+  entitlementsFor,
+  redactSourceUrl,
+  type Entitlements,
+} from "@/lib/platform/entitlements";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -29,7 +37,9 @@ import { NextRequest, NextResponse } from "next/server";
  * /api/opportunities?summary=ID. Antes cada tarjeta arrastraba ~2 KB de resumen:
  * 447 KB por 200 pisos y 8,7 s de respuesta.
  */
-const RETURN_LIMIT = 200;
+const RETURN_LIMIT = 80;
+/** Si el job nacional ya devolvió al menos esto, no lanzamos el escaparate (consulta pesada). */
+const ESCAPARATE_MIN_STORED = 3;
 const FEED_PRICE_MIN = 25_000;
 const FEED_PRICE_MAX = 600_000;
 const FEED_SQM_MIN = 30;
@@ -68,15 +78,29 @@ function isFeedWorthy(discountPct: number | null, roiGross: number | null, price
   return false;
 }
 
+async function loadEntitlements(): Promise<Entitlements> {
+  const { planId, user, isAdmin } = await getRequestPlanContext();
+  return entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
+}
+
+function packageItems(items: ReturnType<typeof rowToCard>[], ent: Entitlements) {
+  const redacted = items.map((i) => redactSourceUrl(i, ent));
+  const { items: slice, totalHidden } = applyShowcaseLimit(redacted, ent);
+  return { items: slice, hiddenByPlan: totalHidden };
+}
+
 /** Tarjeta ligera: sin `summary`. El cliente calcula el score con estos campos. */
 function rowToCard(r: Row) {
   const inv = invRow(r.listing_investment);
   const price = Number(r.price);
   const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
   const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-  const roiRaw = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
-  const roi =
-    grossRoiForDisplay(roiRaw, inv?.rent_confidence ?? null, inv?.comparables_count ?? null) ?? roiRaw;
+  const roi = grossRoiForDisplay(
+    resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null),
+    inv?.rent_confidence ?? null,
+    inv?.comparables_count ?? null,
+    { salePrice: price, rentEstMonthly: rent }
+  );
   const discount =
     r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
   const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;
@@ -159,7 +183,7 @@ async function loadStoredFlags(
     .neq("source_portal", "demo")
     .order("opportunity_score", { ascending: false, nullsFirst: false })
     .order("scraped_at", { ascending: false })
-    .limit(Math.min(500, max * 2));
+    .limit(Math.min(160, max * 2));
 
   if (cp?.length === 5) q = q.eq("postal_code", cp);
 
@@ -189,7 +213,7 @@ async function loadNationalEscaparate(
     .gte("sqm", FEED_SQM_MIN)
     .neq("source_portal", "demo")
     .order("scraped_at", { ascending: false })
-    .limit(Math.min(600, max * 3));
+    .limit(Math.min(150, max * 2));
 
   if (cp?.length === 5) q = q.eq("postal_code", cp);
 
@@ -228,7 +252,7 @@ async function loadFallback(
     .neq("source_portal", "demo")
     .gt("price", 5000)
     .order("scraped_at", { ascending: false })
-    .limit(Math.min(600, max * 3));
+    .limit(Math.min(150, max * 2));
   if (cp?.length === 5) q = q.eq("postal_code", cp);
   const { data, error } = await q;
   if (error) throw error;
@@ -236,6 +260,17 @@ async function loadFallback(
 }
 
 /** Recap precalculado para un piso concreto (al abrir la ficha). */
+/** Tarjetas nacionales precalificadas (sin recortes de plan); caché 30 s. */
+const cachedNationalStoredCards = unstable_cache(
+  async (rowLimit: number) => {
+    const admin = createAdminClient();
+    const rows = await loadStoredFlags(admin, undefined, rowLimit);
+    return rows.map(rowToCard);
+  },
+  ["api-opportunities-stored-national"],
+  { revalidate: 30 }
+);
+
 async function summarizeOne(
   supabase: Awaited<ReturnType<typeof getDbClient>>,
   row: Row
@@ -266,20 +301,23 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
   }
 
-  const reach = await ensureSupabaseReachable();
-  if (!reach.ok) {
-    return NextResponse.json(reach.body, { status: reach.status });
-  }
-
   const supabase = await getDbClient();
   const p = req.nextUrl.searchParams;
   const cp = p.get("cp")?.replace(/\D/g, "").slice(0, 5);
-  const max = Math.min(Number(p.get("limit") ?? RETURN_LIMIT), 500);
+  const max = Math.min(Number(p.get("limit") ?? RETURN_LIMIT), 200);
   const withSummaryId = p.get("summary");
+  const withPins = p.get("pins") !== "0";
 
   try {
     // Resumen de un solo inmueble (ficha abierta).
     if (withSummaryId) {
+      const ent = await loadEntitlements();
+      if (!ent.canViewMarketAnalysis) {
+        return NextResponse.json(
+          { premiumRequired: true, error: "Análisis de mercado en planes de pago." },
+          { status: 402 }
+        );
+      }
       const { data, error } = await supabase
         .from("listings")
         .select(LISTING_SELECT)
@@ -291,48 +329,60 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ summary });
     }
 
-    const rows = await loadStoredFlags(supabase, cp, max);
-    const source: "stored" | "fallback" = "stored";
+    const entPromise = loadEntitlements();
 
-    if (rows.length < Math.min(12, max)) {
+    let items: ReturnType<typeof rowToCard>[];
+    let scanned: number;
+    let source: "stored" | "fallback" | "escaparate" = "stored";
+
+    if (!cp) {
+      const cached = await cachedNationalStoredCards(max);
+      if (cached.length >= ESCAPARATE_MIN_STORED) {
+        items = cached;
+        scanned = cached.length;
+      } else {
+        const rows = await loadStoredFlags(supabase, cp, max);
+        items = rows.map(rowToCard);
+        scanned = rows.length;
+      }
+    } else {
+      const rows = await loadStoredFlags(supabase, cp, max);
+      items = rows.map(rowToCard);
+      scanned = rows.length;
+    }
+
+    if (items.length < ESCAPARATE_MIN_STORED) {
       const esc = await loadNationalEscaparate(supabase, cp, max);
-      if (esc.length > rows.length) {
-        const seen = new Set(rows.map((r) => r.id as string));
-        const merged = [...rows.map(rowToCard), ...esc.filter((e) => !seen.has(e.id))];
-        const slice = merged.slice(0, max);
-        await attachPins(supabase, slice);
-        return NextResponse.json({
-          items: slice,
-          totalQualified: merged.length,
-          scanned: merged.length,
-          source: "escaparate",
-          cp: cp ?? null,
-        });
+      if (esc.length > items.length) {
+        const seen = new Set(items.map((r) => r.id));
+        const merged = [...items, ...esc.filter((e) => !seen.has(e.id))];
+        items = merged;
+        scanned = merged.length;
+        source = "escaparate";
       }
     }
 
-    if (!rows.length) {
+    if (!items.length) {
       const fb = await loadFallback(supabase, cp, max);
-      const slice = fb.slice(0, max);
-      await attachPins(supabase, slice);
-      return NextResponse.json({
-        items: slice,
-        totalQualified: fb.length,
-        scanned: fb.length,
-        source: "fallback",
-        cp: cp ?? null,
-      });
+      items = fb;
+      scanned = fb.length;
+      source = "fallback";
     }
 
-    const items = rows.map(rowToCard);
-    const slice = items.slice(0, max);
-    await attachPins(supabase, slice);
+    const ent = await entPromise;
+    const packaged = packageItems(items.slice(0, max), ent);
+    if (withPins) await attachPins(supabase, packaged.items);
+
     return NextResponse.json({
-      items: slice,
+      items: packaged.items,
       totalQualified: items.length,
-      scanned: rows.length,
+      scanned,
       source,
       cp: cp ?? null,
+      preview: ent.previewMode,
+      plan: ent.planId,
+      showcaseLimit: ent.showcaseLimit,
+      hiddenByPlan: packaged.hiddenByPlan,
     });
   } catch (e) {
     const message = dbErrorFromUnknown(e);

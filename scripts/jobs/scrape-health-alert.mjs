@@ -6,7 +6,8 @@ import { createClient } from "@supabase/supabase-js";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const resendKey = process.env.RESEND_API_KEY;
-const to = process.env.OPS_ALERT_EMAIL ?? process.env.ALERT_EMAIL_TO;
+const OPS_INBOX = "info@radarinversion.com";
+const to = process.env.OPS_ALERT_EMAIL ?? process.env.CONTACT_TO_EMAIL ?? process.env.ALERT_EMAIL_TO ?? OPS_INBOX;
 const from = process.env.EMAIL_FROM ?? "onboarding@resend.dev";
 
 if (!url || !key) process.exit(1);
@@ -27,6 +28,8 @@ if (error) {
   process.exit(1);
 }
 
+const fragilePortals = new Set(["kelify", "habitaclia"]);
+
 for (const row of recent ?? []) {
   if (row.status === "failed") {
     issues.push({
@@ -35,6 +38,21 @@ for (const row of recent ?? []) {
       city: row.city_slug,
       at: row.started_at,
       detail: row.error_message?.slice(0, 200) ?? "failed",
+    });
+    continue;
+  }
+  if (
+    fragilePortals.has(row.source) &&
+    row.status === "completed" &&
+    (row.listings_inserted ?? 0) === 0 &&
+    row.error_message
+  ) {
+    issues.push({
+      kind: "zero_inserts_completed",
+      source: row.source,
+      city: row.city_slug,
+      at: row.started_at,
+      detail: row.error_message.slice(0, 200),
     });
   }
 }

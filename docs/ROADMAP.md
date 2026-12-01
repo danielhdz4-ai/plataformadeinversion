@@ -1,7 +1,7 @@
 # Roadmap vivo — Radar Inversión
 
 > Documento operativo. Se actualiza con cada bloque de trabajo.
-> Última revisión: 2026-11-29.
+> Última revisión: 2026-11-30.
 
 ## Estado actual (resumen)
 
@@ -27,7 +27,7 @@
 |---|---|---|
 | P0.1 | Job masivo de Catastro (OVC abierto, cobertura de superficie ~98 %) | 🟢 activo, 2 pasadas/día |
 | P0.2 | Usar superficie catastral (solo vivienda 18–1.000 m²) cuando falta m² | 🟢 |
-| P0.3 | Aplicar `rent_reference_for_cp` (SQL manual) | 🟡 pendiente usuario |
+| P0.3 | `rent_reference_for_cp` + caché `rent_stats_by_postal` | 🟢 prod |
 | P0.4 | Notariado real por CP — portal en mantenimiento (bloquea con 502 desde 29/11) | 🔴 externo |
 | P0.4b | Los CPs estimados ya no inflan descuentos ni valoraciones | 🟢 |
 | P0.5 | Rehacer scraper penotariado (portal nuevo) | 🔴 |
@@ -70,10 +70,22 @@
 
 | # | Tarea | Estado |
 |---|---|---|
-| P4.1 | Plan de precios (free / pro), límites de scan | 🔴 |
+| P4.1 | Plan de precios (free / pro), límites de scan | 🟡 PR #6 (sin Stripe) |
 | P4.2 | Onboarding guiado con primer scan en < 60 s | 🔴 |
 | P4.3 | Métricas de producto (activación, retención, scans/semana) | 🔴 |
 | P4.4 | Términos, privacidad y avisos legales de datos oficiales | 🟡 |
+| P4.5 | Captación propietarios `/vender`, leads, CRM admin, ficha ciega | 🟡 PR #7; SQL aplicado; Resend cableado en local; falta sync Vercel prod |
+| P4.6 | Cobro real (Stripe ↔ `subscriptions`) | 🔴 |
+
+---
+
+## Prioridad crítica (orden sugerido, nov 2026)
+
+1. **Producción captación:** leads en prod + `pnpm ops:smoke:owner-lead` → info@; CRM admin (rama 09) si falta merge #7.
+2. **Monetización:** merge [PR #6](https://github.com/danielhdz4-ai/plataformadeinversion/pull/6) tras migraciones `subscriptions` / `admin_access` en Supabase; luego Stripe.
+3. **Credibilidad datos:** notariado (portal caído), censo INE masivo, `rent_reference_for_cp` en prod.
+4. **Operación leads:** CRM admin con estados/notas (rama 09); guías largas y PDF ficha ciega = siguiente contenido.
+5. **Calidad:** tests API leads + Lighthouse en preview antes de merge grande.
 
 ---
 

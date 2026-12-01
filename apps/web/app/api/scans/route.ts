@@ -1,4 +1,5 @@
-import { openAccessUserId } from "@/lib/open-access";
+import { assertScanQuota } from "@/lib/platform/scan-quota";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { publicDbError } from "@/lib/ops/db-api-errors";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
@@ -39,6 +40,17 @@ export async function POST(req: NextRequest) {
   }
   const supabase = await getDbClient();
   const user = auth.user;
+  const { planId, isAdmin } = await getRequestPlanContext();
+  if (!isAdmin) {
+    const quota = await assertScanQuota(user.id, planId);
+    if (!quota.ok) {
+      const msg =
+        quota.limit === 0
+          ? "Los scans por zona requieren un plan de pago."
+          : `Has usado tu scan gratuito de este mes (${quota.used}/${quota.limit}). Mejora tu plan para seguir.`;
+      return NextResponse.json({ error: msg, code: "SCAN_LIMIT" }, { status: 402 });
+    }
+  }
 
   const json = await req.json();
   const parsed = bodySchema.safeParse(json);
@@ -49,7 +61,7 @@ export async function POST(req: NextRequest) {
   const { data, error } = await supabase
     .from("scans")
     .insert({
-      user_id: user.id || openAccessUserId(),
+      user_id: user.id,
       polygon: parsed.data.polygon,
       filters: parsed.data.filters ?? {},
       operation: parsed.data.operation,

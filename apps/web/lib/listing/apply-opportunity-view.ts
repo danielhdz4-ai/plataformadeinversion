@@ -19,6 +19,9 @@ export type ViewListingRow = {
   rentConfidence?: string | null;
   bedrooms?: number | null;
   bathrooms?: number | null;
+  /** Campos precalculados del feed (evita recomputar métricas por tarjeta). */
+  opportunityScore?: number | null;
+  discountPct?: number | null;
 };
 
 export function applyListingViewPipeline<T extends ViewListingRow>(
@@ -39,19 +42,37 @@ export function applyListingViewPipeline<T extends ViewListingRow>(
     const summary = summaries[row.id];
     const metrics =
       summary?.opportunity ??
-      computeOpportunityMetrics(
-        {
-          price: row.price,
-          sqm: row.sqm,
-          roi: row.roi,
-          sourcePortal: row.source_portal ?? row.source,
-          title: row.title,
-          sourceUrl: row.sourceUrl,
-          scrapedAt: row.scrapedAt,
-          rentConfidence: row.rentConfidence,
-        },
-        summary
-      );
+      (row.opportunityScore != null || row.discountPct != null
+        ? {
+            ...computeOpportunityMetrics(
+              {
+                price: row.price,
+                sqm: row.sqm,
+                roi: row.roi,
+                sourcePortal: row.source_portal ?? row.source,
+                title: row.title,
+                sourceUrl: row.sourceUrl,
+                scrapedAt: row.scrapedAt,
+                rentConfidence: row.rentConfidence,
+              },
+              summary
+            ),
+            opportunityScore: row.opportunityScore ?? null,
+            discountPct: row.discountPct ?? null,
+          }
+        : computeOpportunityMetrics(
+            {
+              price: row.price,
+              sqm: row.sqm,
+              roi: row.roi,
+              sourcePortal: row.source_portal ?? row.source,
+              title: row.title,
+              sourceUrl: row.sourceUrl,
+              scrapedAt: row.scrapedAt,
+              rentConfidence: row.rentConfidence,
+            },
+            summary
+          ));
     const strict =
       (filters.minDiscountPct ?? 0) > 0 ||
       (filters.minOpportunityScore ?? 0) > 0 ||

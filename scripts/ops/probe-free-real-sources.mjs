@@ -4,7 +4,7 @@
  *  - OpenStreetMap / Overpass: inventario de vivienda en venta y en alquiler por municipio.
  *  - INE: IPVA municipal/provincial (índice del alquiler, para tendencia).
  */
-const hdr = { "User-Agent": "RadarInversionBot/1.0 (contacto@radarinversion.com)", Accept: "*/*" };
+const hdr = { "User-Agent": "RadarInversionBot/1.0 (info@radarinversion.com)", Accept: "*/*" };
 const show = (id, s) => console.log(`\n== ${id} ==\n`, s);
 
 // 1) Catastro: fichero provincial disponible? (HEAD)

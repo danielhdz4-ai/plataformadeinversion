@@ -7,6 +7,17 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const nextConfig: NextConfig = {
   transpilePackages: ["@pi/roi-engine", "@pi/db-types"],
   outputFileTracingRoot: root,
+  async redirects() {
+    return [{ source: "/login", destination: "/iniciar-sesion", permanent: true }];
+  },
+  images: {
+    localPatterns: [
+      { pathname: "/api/image-proxy" },
+      { pathname: "/img/**" },
+      { pathname: "/brand/**" },
+      { pathname: "/_next/static/**" },
+    ],
+  },
   outputFileTracingIncludes: {
     "/api/**/*": [
       "./scripts/**/*",

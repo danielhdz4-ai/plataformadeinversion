@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  ListingDetailSidePanel,
-  type SidePanelListing,
-} from "@/components/listings/ListingDetailSidePanel";
+import { ListingQuickView } from "@/components/listings/ListingQuickView";
+import type { SidePanelListing } from "@/components/listings/ListingDetailSidePanel";
 import type { ListingSort } from "@/components/filters/ListingFiltersPanel";
 import { OpportunityFeedSkeleton } from "@/components/oportunidades/OpportunityFeedSkeleton";
 import { OpportunityFeedToolbar } from "@/components/oportunidades/OpportunityFeedToolbar";
@@ -15,12 +13,24 @@ import { RoiScanMap } from "@/components/map/RoiScanMapLazy";
 import type { GeocodeHit } from "@/lib/map/geocode-spain";
 import { radiusFromBbox, ZONE_STOCK_TARGET } from "@/lib/map/cp-zone-stock";
 import { cpFromGeocodeLabel } from "@/lib/map/geocode-spain";
+import { zoneFromGeocodeHit } from "@/lib/map/zone-from-geocode";
 import { applyListingViewPipeline } from "@/lib/listing/apply-opportunity-view";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { defaultListingFilters } from "@/lib/scan/listing-filter-defaults";
 import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
 import { filtersToUrlSearchParams, mergeUrlFiltersInto } from "@/lib/filters/url-sync";
+import {
+  appendScanZoneToParams,
+  parseScanZoneFromParams,
+  type ScanZoneLocation,
+} from "@/lib/scan/scan-zone-url";
 import { decodeListingTitle } from "@/lib/decode-html";
+import { PaywallCard } from "@/components/platform/PaywallCard";
+import { prefsFromUser } from "@/lib/profile";
+import { useSession } from "@/lib/ui/use-session";
+import { markOnboardingStep } from "@/lib/platform/mark-onboarding-step";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
+import { InlineProgress } from "@/components/ui/AnalysisProgress";
 import { useListingSummaries } from "@/lib/listing/use-listing-summaries";
 import { AppEmptyState, AppPage, AppPageBody, AppPageHeader, AppPillButton } from "@/components/ui/AppPage";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -53,6 +63,9 @@ type OppRow = {
 
 type ViewMode = "grid" | "list" | "map";
 
+const FEED_LIMIT = 72;
+const FEED_CACHE_PREFIX = "radar-opp-feed-v2";
+
 type ZoneContext = {
   lat: number;
   lng: number;
@@ -73,7 +86,7 @@ function defaultOportunidadFilters(): ScanRunFilters {
     minDiscountPct: 0,
     minOpportunityScore: 0,
     minRoiGross: 0,
-    maxScrapedAgeDays: 14,
+    maxScrapedAgeDays: null,
     onlyWithRoi: false,
     priceMax: 2_000_000,
   };
@@ -111,9 +124,20 @@ function OportunidadesPageContent() {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [summaryMode, setSummaryMode] = useState<"whole" | "rooms">("whole");
   const filtersUrlReady = useRef(false);
+  const initialUrlEmpty = useRef(false);
+  const prefsApplied = useRef(false);
+  const scanZoneUrlRef = useRef<ScanZoneLocation | null>(null);
+  const { user } = useSession();
+  const ent = useEntitlements();
+  const [hiddenByPlan, setHiddenByPlan] = useState(0);
+
+  useEffect(() => {
+    if (!ent.loading && ent.loggedIn && ent.previewMode) markOnboardingStep("explore");
+  }, [ent.loading, ent.loggedIn, ent.previewMode]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    initialUrlEmpty.current = [...params.keys()].length === 0;
     setFilters(mergeUrlFiltersInto(defaultOportunidadFilters(), params));
     const sortParam = params.get("sort");
     if (
@@ -122,32 +146,53 @@ function OportunidadesPageContent() {
       sortParam === "sqm_desc" ||
       sortParam === "roi_desc" ||
       sortParam === "score_desc" ||
-      sortParam === "discount_desc"
+      sortParam === "discount_desc" ||
+      sortParam === "newest" ||
+      sortParam === "price_sqm_asc"
     ) {
       setSort(sortParam);
     }
     const vm = params.get("view");
     if (vm === "grid" || vm === "list" || vm === "map") setViewMode(vm);
-    const cp = params.get("cp");
-    if (cp?.length === 5) {
-      setActiveCp(cp);
-      setLocationQuery(cp);
-      void fetch(`/api/geocode?q=${encodeURIComponent(cp)}`)
-        .then((r) => r.json())
-        .then((data: { results?: GeocodeHit[] }) => {
-          const hit = data.results?.[0];
-          if (!hit) return;
-          setLocationQuery(hit.label);
-          setZone({
-            lat: hit.lat,
-            lng: hit.lng,
-            cp,
-            radiusM: radiusFromGeocodeHit(hit),
-            label: hit.label,
-            bbox: hit.bbox,
-          });
-        })
-        .catch(() => undefined);
+    const scanCoords = parseScanZoneFromParams(params);
+    if (scanCoords) {
+      scanZoneUrlRef.current = scanCoords;
+      if (scanCoords.cp) setActiveCp(scanCoords.cp);
+      setLocationQuery(
+        scanCoords.q?.trim() ||
+          scanCoords.cp ||
+          `Zona (${scanCoords.lat.toFixed(4)}, ${scanCoords.lng.toFixed(4)})`
+      );
+      setZone({
+        lat: scanCoords.lat,
+        lng: scanCoords.lng,
+        cp: scanCoords.cp ?? null,
+        radiusM: Math.round(scanCoords.radiusKm * 1000),
+        label: scanCoords.q?.trim() || "Zona del scan",
+        bbox: null,
+      });
+    } else {
+      const cp = params.get("cp");
+      if (cp?.length === 5) {
+        setActiveCp(cp);
+        setLocationQuery(cp);
+        void fetch(`/api/geocode?q=${encodeURIComponent(cp)}`)
+          .then((r) => r.json())
+          .then((data: { results?: GeocodeHit[] }) => {
+            const hit = data.results?.[0];
+            if (!hit) return;
+            setLocationQuery(hit.label);
+            setZone({
+              lat: hit.lat,
+              lng: hit.lng,
+              cp,
+              radiusM: radiusFromGeocodeHit(hit),
+              label: hit.label,
+              bbox: hit.bbox,
+            });
+          })
+          .catch(() => undefined);
+      }
     }
     const listing = params.get("listing");
     if (listing) setSelected(listing);
@@ -159,41 +204,115 @@ function OportunidadesPageContent() {
     const fp = filtersToUrlSearchParams(filters);
     fp.set("sort", sort);
     if (viewMode !== "grid") fp.set("view", viewMode);
-    if (activeCp) fp.set("cp", activeCp);
+    if (scanZoneUrlRef.current) appendScanZoneToParams(fp, scanZoneUrlRef.current);
+    else if (activeCp) fp.set("cp", activeCp);
     const listing = searchParams.get("listing");
     if (listing) fp.set("listing", listing);
     router.replace(`/app/oportunidades?${fp.toString()}`, { scroll: false });
   }, [filters, sort, viewMode, activeCp, router, searchParams]);
 
-  const loadFeed = useCallback(async (cp?: string | null) => {
-    setLoading(true);
-    setLoadError(null);
-    setZoneImporting(false);
-    setTotalInZone(null);
-    try {
-      const q = cp ? `?cp=${cp}&limit=200` : "?limit=200";
-      const res = await fetch(`/api/opportunities${q}`);
-      const body = (await res.json()) as {
-        items?: OppRow[];
-        totalQualified?: number;
-        source?: "stored" | "computed" | "escaparate" | "fallback" | "national" | "zone";
-        error?: string;
-      };
-      if (!res.ok) {
-        setLoadError(body.error ?? "No se pudo cargar oportunidades");
-        setItems([]);
-        return;
+  useEffect(() => {
+    if (!user || prefsApplied.current || !initialUrlEmpty.current) return;
+    prefsApplied.current = true;
+    const p = prefsFromUser(user);
+    setFilters((f) => ({
+      ...f,
+      minRoiGross: p.minRoi,
+      onlyWithRoi: p.minRoi > 0,
+      minDiscountPct: p.minDiscount,
+      priceMax: p.maxPrice,
+      maxScrapedAgeDays: p.maxAgeDays > 0 ? p.maxAgeDays : null,
+    }));
+    setSort(p.defaultSort);
+    setViewMode(p.defaultView);
+  }, [user]);
+
+  const loadFeed = useCallback(
+    async (cp?: string | null, opts?: { pins?: boolean; background?: boolean }) => {
+      const cacheKey = `${FEED_CACHE_PREFIX}:${cp?.length === 5 ? cp : "national"}`;
+      let showedStale = false;
+      if (!opts?.background && typeof window !== "undefined") {
+        try {
+          const raw = sessionStorage.getItem(cacheKey);
+          if (raw) {
+            const cached = JSON.parse(raw) as {
+              at: number;
+              body: {
+                items?: OppRow[];
+                totalQualified?: number;
+                source?: "stored" | "computed" | "escaparate" | "fallback" | "national" | "zone" | null;
+                hiddenByPlan?: number;
+              };
+            };
+            if (Date.now() - cached.at < 90_000 && (cached.body.items?.length ?? 0) > 0) {
+              setItems(cached.body.items ?? []);
+              setTotalQualified(cached.body.totalQualified ?? 0);
+              setFeedSource(cached.body.source ?? null);
+              setHiddenByPlan(cached.body.hiddenByPlan ?? 0);
+              setLoading(false);
+              showedStale = true;
+            }
+          }
+        } catch {
+          /* caché opcional */
+        }
       }
-      setItems(body.items ?? []);
-      setTotalQualified(body.totalQualified ?? 0);
-      setFeedSource(body.source ?? null);
-    } catch {
-      setLoadError("Error de red");
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+
+      if (!opts?.background && !showedStale) setLoading(true);
+      if (!opts?.background) {
+        setLoadError(null);
+        setZoneImporting(false);
+        setTotalInZone(null);
+      }
+      try {
+        const pins = opts?.pins === true;
+        const params = new URLSearchParams({ limit: String(FEED_LIMIT) });
+        if (cp?.length === 5) params.set("cp", cp);
+        if (!pins) params.set("pins", "0");
+        let res = await fetch(`/api/opportunities?${params.toString()}`);
+        if (!res.ok && res.status >= 500) {
+          await new Promise((r) => setTimeout(r, 1200));
+          res = await fetch(`/api/opportunities?${params.toString()}`);
+        }
+        const body = (await res.json()) as {
+          items?: OppRow[];
+          totalQualified?: number;
+          source?: "stored" | "computed" | "escaparate" | "fallback" | "national" | "zone";
+          error?: string;
+          hiddenByPlan?: number;
+        };
+        if (!res.ok) {
+          if (!showedStale) {
+            setLoadError(body.error ?? "No se pudo cargar oportunidades");
+            setItems([]);
+          }
+          return;
+        }
+        setItems(body.items ?? []);
+        setTotalQualified(body.totalQualified ?? 0);
+        setFeedSource(body.source ?? null);
+        setHiddenByPlan(body.hiddenByPlan ?? 0);
+        if (typeof window !== "undefined") {
+          try {
+            sessionStorage.setItem(
+              cacheKey,
+              JSON.stringify({ at: Date.now(), body: { items: body.items, totalQualified: body.totalQualified, source: body.source, hiddenByPlan: body.hiddenByPlan } })
+            );
+          } catch {
+            /* quota */
+          }
+        }
+      } catch {
+        if (!showedStale) {
+          setLoadError("Error de red");
+          setItems([]);
+        }
+      } finally {
+        if (!opts?.background) setLoading(false);
+      }
+    },
+    []
+  );
 
   const loadZoneFeed = useCallback(
     async (
@@ -293,10 +412,19 @@ function OportunidadesPageContent() {
     [filters.maxScrapedAgeDays]
   );
 
+  const awaitingLocationPick = locationQuery.trim().length >= 2 && !zone && !activeCp;
+
   useEffect(() => {
     if (zone) void loadZoneFeed(zone, { live: true, waitScrape: false });
-    else void loadFeed(activeCp);
-  }, [zone, activeCp, loadFeed, loadZoneFeed, filters.maxScrapedAgeDays]);
+    else if (activeCp) void loadFeed(activeCp, { pins: viewMode === "map" });
+    else if (awaitingLocationPick) {
+      setItems([]);
+      setTotalQualified(0);
+      setFeedSource(null);
+      setLoading(false);
+      setLoadError(null);
+    } else void loadFeed(undefined, { pins: viewMode === "map" });
+  }, [zone, activeCp, awaitingLocationPick, loadFeed, loadZoneFeed, filters.maxScrapedAgeDays, viewMode]);
 
   useEffect(() => {
     if (zone || !activeCp) return;
@@ -333,6 +461,19 @@ function OportunidadesPageContent() {
     return m;
   }, [items]);
 
+  const relaxedFilters = useMemo(
+    (): ScanRunFilters => ({
+      ...filters,
+      minDiscountPct: 0,
+      minOpportunityScore: 0,
+      minRoiGross: 0,
+      onlyWithRoi: false,
+      maxScrapedAgeDays: null,
+      sellerKinds: undefined,
+    }),
+    [filters]
+  );
+
   const filtered = useMemo(() => {
     const piped = applyListingViewPipeline(
       items.map((it) => ({
@@ -347,6 +488,8 @@ function OportunidadesPageContent() {
         scrapedAt: it.scrapedAt,
         roi: it.roi,
         rentConfidence: it.rentConfidence,
+        opportunityScore: it.score,
+        discountPct: it.discountPct,
       })),
       filters,
       sort,
@@ -357,6 +500,37 @@ function OportunidadesPageContent() {
       .filter((it) => order.has(it.id))
       .sort((a, b) => (order.get(a.id)! ?? 0) - (order.get(b.id)! ?? 0));
   }, [items, filters, sort, feedSummaries]);
+
+  const filteredRelaxed = useMemo(() => {
+    if (filtered.length > 0) return filtered;
+    const piped = applyListingViewPipeline(
+      items.map((it) => ({
+        id: it.id,
+        price: it.price,
+        sqm: it.sqm,
+        bedrooms: it.bedrooms,
+        bathrooms: it.bathrooms,
+        source_portal: it.sourcePortal,
+        title: it.title,
+        sourceUrl: it.sourceUrl ?? undefined,
+        scrapedAt: it.scrapedAt,
+        roi: it.roi,
+        rentConfidence: it.rentConfidence,
+        opportunityScore: it.score,
+        discountPct: it.discountPct,
+      })),
+      relaxedFilters,
+      sort,
+      feedSummaries
+    );
+    const order = new Map(piped.map((p, i) => [p.id, i]));
+    return items
+      .filter((it) => order.has(it.id))
+      .sort((a, b) => (order.get(a.id)! ?? 0) - (order.get(b.id)! ?? 0));
+  }, [items, relaxedFilters, sort, feedSummaries, filtered.length]);
+
+  const filtersHidingResults = filtered.length === 0 && filteredRelaxed.length > 0;
+  const displayItems = filtersHidingResults ? filteredRelaxed : filtered;
 
   /** Solo el detalle del piso abierto: el feed ya trae todo lo de la tarjeta. */
   const summaryIds = useMemo(() => (selected ? [selected] : []), [selected]);
@@ -373,21 +547,26 @@ function OportunidadesPageContent() {
   );
 
   useEffect(() => {
-    if (selected && !filtered.some((r) => r.id === selected)) setSelected(null);
-  }, [filtered, selected]);
+    if (selected && !displayItems.some((r) => r.id === selected)) setSelected(null);
+  }, [displayItems, selected]);
 
   const onLocationPick = useCallback((hit: GeocodeHit) => {
-    setLocationQuery(hit.label);
-    const cp = cpFromGeocodeLabel(hit.label);
-    setActiveCp(cp);
-    setZone({
-      lat: hit.lat,
-      lng: hit.lng,
-      cp,
-      radiusM: radiusFromGeocodeHit(hit),
-      label: hit.label,
-      bbox: hit.bbox,
-    });
+    scanZoneUrlRef.current = null;
+    const z = zoneFromGeocodeHit(hit);
+    setLocationQuery(z.label);
+    setActiveCp(z.cp);
+    setZone(z);
+  }, []);
+
+  const onLocationQueryChange = useCallback((q: string) => {
+    setLocationQuery(q);
+    if (q.trim().length >= 2) {
+      scanZoneUrlRef.current = null;
+      setZone(null);
+      setActiveCp(null);
+      setTotalInZone(null);
+      setZoneImporting(false);
+    }
   }, []);
 
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -403,10 +582,47 @@ function OportunidadesPageContent() {
   const returnTo = useMemo(() => {
     const fp = filtersToUrlSearchParams(filters);
     fp.set("sort", sort);
-    if (activeCp) fp.set("cp", activeCp);
+    const urlZone = parseScanZoneFromParams(searchParams);
+    if (urlZone) appendScanZoneToParams(fp, urlZone);
+    else if (activeCp) fp.set("cp", activeCp);
     if (selected) fp.set("listing", selected);
     return `/app/oportunidades?${fp.toString()}`;
-  }, [filters, sort, activeCp, selected]);
+  }, [filters, sort, activeCp, selected, searchParams]);
+
+  const exportCsv = useCallback(() => {
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const head = ["Título", "Municipio", "CP", "Precio (€)", "m²", "Habitaciones", "Baños", "Descuento (%)", "Score", "ROI bruto (%)", "Renta est. (€/mes)", "Portal", "Enlace"];
+    const lines = filtered.map((r) =>
+      [
+        r.title,
+        r.city,
+        r.postalCode,
+        Math.round(r.price),
+        r.sqm,
+        r.bedrooms,
+        r.bathrooms,
+        r.discountPct != null ? Math.round(r.discountPct * 10) / 10 : "",
+        r.score,
+        r.roi != null ? Math.round(r.roi * 100) / 100 : "",
+        r.rentEst != null ? Math.round(r.rentEst) : "",
+        r.sourcePortal,
+        r.sourceUrl,
+      ]
+        .map(esc)
+        .join(";")
+    );
+    const csv = "\uFEFF" + [head.map(esc).join(";"), ...lines].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `oportunidades-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }, [filtered]);
+
+  const selectedIndex = useMemo(
+    () => (selected ? displayItems.findIndex((r) => r.id === selected) : -1),
+    [selected, displayItems]
+  );
 
   const selectedListing = useMemo((): SidePanelListing | null => {
     if (!selected) return null;
@@ -430,7 +646,7 @@ function OportunidadesPageContent() {
 
   const roiPins = useMemo(
     () =>
-      filtered
+      displayItems
         .filter((l) => l.lng != null && l.lat != null)
         .map((l) => ({
           id: l.id,
@@ -441,7 +657,7 @@ function OportunidadesPageContent() {
           rentEst: l.rentEst,
           rentConfidence: l.rentConfidence,
         })),
-    [filtered]
+    [displayItems]
   );
 
   const cardProps = (row: OppRow) => ({
@@ -526,7 +742,7 @@ function OportunidadesPageContent() {
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         locationQuery={locationQuery}
-        onLocationQueryChange={setLocationQuery}
+        onLocationQueryChange={onLocationQueryChange}
         onLocationPick={onLocationPick}
         activeCp={activeCp}
         onClearCp={() => {
@@ -536,7 +752,7 @@ function OportunidadesPageContent() {
           setZoneImporting(false);
           setTotalInZone(null);
         }}
-        matchedCount={filtered.length}
+        matchedCount={displayItems.length}
         catalogTotal={zone ? (totalInZone ?? items.length) : items.length}
         zoneImporting={zoneImporting}
         onRefreshZone={
@@ -548,6 +764,13 @@ function OportunidadesPageContent() {
         advancedOpen={advancedOpen}
         onAdvancedOpenChange={setAdvancedOpen}
         zoneLabel={zone?.label ?? null}
+        onApplyView={(v) => {
+          setFilters({ ...defaultOportunidadFilters(), ...v.filters });
+          setSort(v.sort);
+          setViewMode(v.view);
+        }}
+        onExport={exportCsv}
+        canExport={ent.canExportListings}
         zoneCpNote={
           zone && zone.cp
             ? `CP ${zone.cp} · ${Math.round(zone.radiusM / 1000)} km a la redonda`
@@ -563,6 +786,17 @@ function OportunidadesPageContent() {
       />
       <OpportunityQuickChips filters={filters} onChange={setFilters} />
 
+      {hiddenByPlan > 0 && (
+        <div className="px-4 pb-3 lg:px-8">
+          <PaywallCard
+            compact
+            title="Más oportunidades en planes de pago"
+            description={`En vista previa solo mostramos ${ent.showcaseLimit ?? 10} inmuebles. Hay al menos ${hiddenByPlan.toLocaleString("es-ES")} más en el catálogo nacional.`}
+            primaryLabel="Desbloquear escaparate completo"
+          />
+        </div>
+      )}
+
       <AppPageBody wide>
           {loadError && (
             <p className="mb-4 rounded-xl border border-line bg-raised px-4 py-3 text-sm text-ink">
@@ -570,7 +804,17 @@ function OportunidadesPageContent() {
             </p>
           )}
 
-          {loading && <OpportunityFeedSkeleton count={20} />}
+          {loading && (
+            <>
+              <InlineProgress
+                messages={[
+                  "Cargando el escaparate nacional…",
+                  "Ordenando por score y rentabilidad…",
+                ]}
+              />
+              <OpportunityFeedSkeleton count={20} />
+            </>
+          )}
 
           {!loading && filtered.length === 0 && !loadError && !zone && !activeCp && (
             <AppEmptyState
@@ -597,7 +841,14 @@ function OportunidadesPageContent() {
             />
           )}
 
-          {!loading && viewMode === "map" && filtered.length > 0 && (
+          {filtersHidingResults && !loading && (
+            <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-ink">
+              Los filtros activos ocultan todo el catálogo cargado. Mostramos resultados con criterios ampliados; puedes
+              pulsar «Limpiar filtros» para afinar de nuevo.
+            </p>
+          )}
+
+          {!loading && viewMode === "map" && displayItems.length > 0 && (
             <div className="relative mb-6 h-[min(72vh,680px)] overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
               <RoiScanMap
                 pins={roiPins}
@@ -609,7 +860,7 @@ function OportunidadesPageContent() {
             </div>
           )}
 
-          {!loading && viewMode !== "map" && filtered.length > 0 && (
+          {!loading && viewMode !== "map" && displayItems.length > 0 && (
             <div
               className={
                 viewMode === "grid"
@@ -619,7 +870,7 @@ function OportunidadesPageContent() {
                   : "mx-auto flex max-w-4xl flex-col gap-3"
               }
             >
-              {filtered.map((row) =>
+              {displayItems.map((row) =>
                 viewMode === "grid" ? (
                   <RadarOpportunityCard key={row.id} {...cardProps(row)} />
                 ) : (
@@ -643,25 +894,20 @@ function OportunidadesPageContent() {
       </div>
 
       {selected && selectedListing && (
-        <button
-          type="button"
-          aria-label="Cerrar panel"
-          className="fixed inset-0 z-30 bg-black/25 xl:hidden"
-          onClick={() => setSelected(null)}
+        <ListingQuickView
+          listing={selectedListing}
+          summary={summaries[selected] ?? null}
+          summaryLoading={detailLoading && !summaries[selected]}
+          onClose={() => setSelected(null)}
+          onPrev={selectedIndex > 0 ? () => setSelected(displayItems[selectedIndex - 1]!.id) : undefined}
+          onNext={
+            selectedIndex >= 0 && selectedIndex < displayItems.length - 1
+              ? () => setSelected(displayItems[selectedIndex + 1]!.id)
+              : undefined
+          }
+          position={selectedIndex >= 0 ? `${selectedIndex + 1} de ${displayItems.length}` : null}
         />
       )}
-      <ListingDetailSidePanel
-        listing={selectedListing}
-        summary={selected ? summaries[selected] ?? null : null}
-      summaryLoading={Boolean(
-        selected && (!summaries[selected] || !summaries[selected]?.roi) && summariesLoading
-      )}
-        detailLoading={detailLoading}
-        summaryMode={summaryMode}
-        onSummaryModeChange={setSummaryMode}
-        onClose={() => setSelected(null)}
-        showEmptyState={false}
-      />
 
       {compareOpen && compareListings.length >= 2 && (
         <ListingCompare

@@ -1,56 +1,91 @@
-import { AppScrollPage } from "@/components/app/AppScrollPage";
+"use client";
+
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { AppScrollPage } from "@/components/app/AppScrollPage";
+import { StripeCheckoutButton } from "@/components/app/StripeCheckoutButton";
+import { PLAN_LIST, PLAN_ROW_LABELS, PLAN_ROW_ORDER, parsePlanParam, type PlanId } from "@/lib/plans";
+import { useSession } from "@/lib/ui/use-session";
 
-const FEATURES = [
-  "Escaneos ilimitados y alertas diarias/semanales",
-  "Buy-to-let, habitaciones, Airbnb y rent-to-rent",
-  "Análisis detallado con IA (Gemini): score, revalorización y reforma",
-  "Data Lab España — exportación y comparables ampliados",
-  "Calculadora pro e informes PDF",
-];
-
-export default function PremiumPage() {
+function PlansView() {
+  const params = useSearchParams();
+  const wanted = parsePlanParam(params.get("plan"));
+  const { email, isAdmin } = useSession();
   return (
     <AppScrollPage>
-      <div className="mx-auto max-w-lg space-y-6">
+      <div className="space-y-8">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink-muted">Próximamente</p>
-          <h1 className="mt-2 text-3xl font-bold text-ink">Premium</h1>
-          <p className="mt-2 text-ink-muted">
-            Mientras tanto, el análisis IA con Gemini está <strong>abierto en beta</strong> para probar la experiencia
-            completa.
+          <p className="text-xs font-semibold uppercase tracking-widest text-ink-muted">Tu plan</p>
+          <h1 className="mt-2 text-3xl font-bold text-ink">Planes y suscripción</h1>
+          <p className="mt-2 max-w-2xl text-ink-muted">
+            {isAdmin ? (
+              <>
+                Cuenta de <strong>administrador</strong>: tienes acceso completo, equivalente al plan Plus, sin coste.
+              </>
+            ) : (
+              <>
+                El plan <strong>Gratis</strong> es una <strong>vista previa</strong>: ves la plataforma con límites. Para
+                fichas completas, análisis de mercado, enlaces al anuncio original, IA y exportación elige{" "}
+                <strong>Starter</strong> o <strong>Plus</strong> y paga con tarjeta (Stripe). Sin permanencia: cancela
+                desde Ajustes o Cuenta y facturación.
+              </>
+            )}
           </p>
         </div>
-        <div className="rounded-2xl border border-line bg-surface p-6 shadow-sm">
-          <p className="text-sm text-ink-muted">Plan mensual (referencia ROI Explorer)</p>
-          <p className="mt-1 text-4xl font-bold text-ink">
-            28 <span className="text-lg font-medium">€/mes</span>
-          </p>
-          <ul className="mt-6 space-y-2 text-sm text-ink">
-            {FEATURES.map((f) => (
-              <li key={f} className="flex gap-2">
-                <span className="text-lime" aria-hidden>
-                  ✓
-                </span>
-                {f}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-xs text-ink-muted">
-            Pagos con Stripe cuando activemos el corte. Variable{" "}
-            <code className="rounded bg-raised px-1">NEXT_PUBLIC_AI_PREMIUM=1</code> activará el paywall de IA.
-          </p>
-          <Link
-            href="/app/explorar"
-            className="mt-6 inline-block w-full rounded-lg bg-raised py-3 text-center text-sm font-semibold text-white"
-          >
-            Seguir explorando (beta abierta)
-          </Link>
+        <div className="grid gap-4 md:grid-cols-3">
+          {PLAN_LIST.map((p) => {
+            const highlight = wanted === p.id;
+            return (
+              <article
+                key={p.id}
+                className={`rounded-2xl border bg-surface p-5 ${highlight ? "border-lime" : "border-line"}`}
+              >
+                <h2 className="text-sm font-semibold uppercase tracking-widest text-ink-muted">{p.name}</h2>
+                <p className="mt-2 text-3xl font-bold text-ink">
+                  {p.priceMonthlyEur} €<span className="text-sm font-medium text-ink-muted">{p.priceMonthlyEur ? "/mes" : ""}</span>
+                </p>
+                <p className="mt-2 text-sm text-ink-muted">{p.tagline}</p>
+                <ul className="mt-4 space-y-2 text-sm text-ink">
+                  {PLAN_ROW_ORDER.filter((k) => p.rows[k] !== false).map((k) => (
+                    <li key={k} className="flex gap-2">
+                      <span className="text-lime" aria-hidden>
+                        ✓
+                      </span>
+                      <span>
+                        <span className="text-ink-muted">{PLAN_ROW_LABELS[k]}: </span>
+                        {p.rows[k] === true ? "Incluido" : String(p.rows[k])}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {isAdmin ? (
+                  <p className="mt-5 rounded-lg border border-line py-2.5 text-center text-sm font-semibold text-ink-muted">
+                    {p.id === "plus" ? "Acceso de administrador" : "Incluido en tu acceso"}
+                  </p>
+                ) : p.id === "free" ? (
+                  <p className="mt-5 rounded-lg border border-line py-2.5 text-center text-sm font-semibold text-ink-muted">
+                    Plan actual
+                  </p>
+                ) : (
+                  <StripeCheckoutButton planId={p.id as PlanId} label={`Contratar ${p.name}`} />
+                )}
+              </article>
+            );
+          })}
         </div>
-        <Link href="/app/scan/nuevo" className="text-sm font-medium text-ink-muted underline">
-          ← Nuevo scan ROI
+        <Link href="/app/explorar" className="inline-block text-sm font-medium text-ink-muted underline">
+          ← Seguir explorando
         </Link>
       </div>
     </AppScrollPage>
+  );
+}
+
+export default function PremiumPage() {
+  return (
+    <Suspense>
+      <PlansView />
+    </Suspense>
   );
 }

@@ -7,6 +7,8 @@ import {
   setFuzzyHits,
 } from "@/lib/map/geocode-cache";
 import { fetchCpCentroidFromDb, upsertCpCentroid } from "@/lib/map/geocode-cp-centroid.server";
+import { normalizePlaceQuery, tokenizePlaceQuery } from "@/lib/map/normalize-place-query";
+import { searchSpainPlacesIndex } from "@/lib/map/spain-places-index";
 import { SPAIN_BBOX } from "@/lib/map/spain-bounds";
 
 export { ZONE_STOCK_TARGET } from "@/lib/map/cp-zone-stock";
@@ -24,6 +26,8 @@ type NominatimItem = {
   display_name: string;
   class?: string;
   type?: string;
+  importance?: number;
+  addresstype?: string;
   boundingbox?: [string, string, string, string];
   address?: {
     postcode?: string;
@@ -259,6 +263,12 @@ export async function geocodeSpainPlaces(q: string): Promise<GeocodeHit[]> {
   const cached = getCachedGeocodeHits(`place:${trimmed}`) ?? cachedFuzzyHits(`place:${trimmed}`);
   if (cached) return cached;
 
+  const indexHits = searchSpainPlacesIndex(trimmed);
+  if (indexHits.length === 1) {
+    setCachedGeocodeHits(`place:${trimmed}`, indexHits);
+    return indexHits;
+  }
+
   /**
    * Con contexto ("Hostafrancs, Barcelona") priorizamos la frase exacta;
    * Nominatim suele devolver antes homónimos de otras provincias.
@@ -266,38 +276,58 @@ export async function geocodeSpainPlaces(q: string): Promise<GeocodeHit[]> {
   const attempts = isBareName(trimmed)
     ? [
         { q: placeQuery(trimmed), limit: "10" },
-        { q: `${trimmed} barrio distrito municipio, España`, limit: "8" },
+        { q: `${trimmed} municipio, España`, limit: "6" },
       ]
     : [
-        { q: placeQuery(stripAdminSuffix(trimmed)), limit: "6" },
-        { q: `${trimmed} barrio OR distrito OR municipio, España`, limit: "10" },
+        { q: placeQuery(stripAdminSuffix(trimmed)), limit: "8" },
+        { q: `${stripAdminSuffix(trimmed)}, España`, limit: "8" },
       ];
 
   const seenLabels = new Set<string>();
   const hits: GeocodeHit[] = [];
-  const tokens = trimmed
-    .toLowerCase()
-    .split(/[\s,]+/)
-    .filter((t) => t.length >= 3);
+  const tokens = tokenizePlaceQuery(trimmed);
+  const qNorm = normalizePlaceQuery(trimmed);
 
-  for (const attempt of attempts) {
-    const raw = await nominatimFetch({
-      q: attempt.q,
+  for (const h of indexHits) {
+    if (!seenLabels.has(h.label)) {
+      seenLabels.add(h.label);
+      hits.push(h);
+    }
+  }
+
+  const rawBatches = await Promise.all(
+    attempts.map((attempt) =>
+      nominatimFetch({
+        q: attempt.q,
+        format: "json",
+        addressdetails: "1",
+        limit: attempt.limit,
+        countrycodes: "es",
+        "accept-language": "es",
+      })
+    )
+  );
+
+  if (isBareName(trimmed)) {
+    const citySearch = await nominatimFetch({
+      city: trimmed,
+      country: "Spain",
+      countrycodes: "es",
       format: "json",
       addressdetails: "1",
-      limit: attempt.limit,
-      countrycodes: "es",
-      "accept-language": "es",
+      limit: "6",
     });
+    rawBatches.push(citySearch);
+  }
+
+  for (const raw of rawBatches) {
     for (const item of raw) {
-      const hit = isPlaceItem(item) ? mapItem(item) : null;
-      if (!hit) continue;
+      if (!isPlaceItem(item)) continue;
+      const hit = mapItem(item);
       if (!Number.isFinite(hit.lat) || !Number.isFinite(hit.lng) || !inSpain(hit.lng, hit.lat)) {
         continue;
       }
-      const label = isPlaceItem(item)
-        ? formatPlaceLabel(item)
-        : formatPostalLabel(item);
+      const label = formatPlaceLabel(item);
       if (seenLabels.has(label)) continue;
       hit.label = label;
       seenLabels.add(label);
@@ -307,12 +337,13 @@ export async function geocodeSpainPlaces(q: string): Promise<GeocodeHit[]> {
 
   const scored = hits
     .map((h) => {
-      const lower = h.label.toLowerCase();
+      const lower = normalizePlaceQuery(h.label);
       const matches = tokens.filter((t) => lower.includes(t)).length;
+      const exact = lower.startsWith(qNorm) || lower.includes(`, ${qNorm},`) ? 0 : 1;
       const nameFirst = lower.startsWith(tokens[0] ?? "\u0000") ? 0 : 1;
-      return { h, matches, nameFirst };
+      return { h, matches, exact, nameFirst };
     })
-    .sort((a, b) => b.matches - a.matches || a.nameFirst - b.nameFirst)
+    .sort((a, b) => b.matches - a.matches || a.exact - b.exact || a.nameFirst - b.nameFirst)
     .map((s) => s.h);
 
   const out = scored.slice(0, 8);
@@ -362,6 +393,17 @@ export async function geocodeSpainQuery(q: string): Promise<GeocodeHit[]> {
 
   const cached = getCachedGeocodeHits(trimmed);
   if (cached?.length) return cached;
+
+  const indexHits = searchSpainPlacesIndex(trimmed);
+  const qNorm = normalizePlaceQuery(trimmed);
+  const strongIndex =
+    indexHits.length > 0 &&
+    (indexHits.length === 1 ||
+      indexHits.some((h) => normalizePlaceQuery(h.label).startsWith(qNorm)));
+  if (strongIndex) {
+    setCachedGeocodeHits(trimmed, indexHits);
+    return indexHits;
+  }
 
   const postalExtract = extractPostalFromQuery(trimmed);
   if (postalExtract) {

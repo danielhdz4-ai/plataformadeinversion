@@ -27,26 +27,38 @@ export function useSpainGeocodeSuggestions(query: string, debounceMs = 320) {
       return;
     }
 
+    const fetchSuggestions = async (query: string) => {
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`, {
+        signal: AbortSignal.timeout(18_000),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { results?: GeocodeHit[] };
+      return data.results ?? [];
+    };
+
     const t = setTimeout(async () => {
       const seq = ++seqRef.current;
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
-          signal: AbortSignal.timeout(12_000),
-        });
+        let results = await fetchSuggestions(q);
         if (seq !== seqRef.current) return;
-        if (!res.ok) {
+        if (!results?.length && /[^\x00-\x7F]/.test(q)) {
+          const ascii = q.normalize("NFD").replace(/\p{M}/gu, "");
+          if (ascii !== q) results = (await fetchSuggestions(ascii)) ?? [];
+        }
+        if (seq !== seqRef.current) return;
+        if (!results) {
           setSuggestions([]);
           setError("Búsqueda no disponible");
           return;
         }
-        const data = (await res.json()) as { results?: GeocodeHit[] };
-        setSuggestions(data.results ?? []);
+        setSuggestions(results);
+        if (results.length === 0) setError(null);
       } catch {
         if (seq !== seqRef.current) return;
         setSuggestions([]);
-        setError("Tiempo de espera agotado");
+        setError("Tiempo de espera agotado — pulsa Enter para reintentar");
       } finally {
         if (seq === seqRef.current) setLoading(false);
       }

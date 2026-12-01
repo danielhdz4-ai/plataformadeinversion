@@ -20,6 +20,12 @@ const logoSvg = await readFile(path.join(brand, "logo.svg"));
 await sharp(isotipoSvg, { density: 600 }).resize(512, 512).png().toFile(path.join(brand, "isotipo.png"));
 await sharp(logoSvg, { density: 300 }).resize({ width: 900 }).png().toFile(path.join(brand, "logo.png"));
 
+const logoEmailPng = await sharp(logoSvg, { density: 300 }).resize({ width: 480 }).png().toBuffer();
+await sharp(logoEmailPng)
+  .extend({ top: 24, bottom: 24, left: 36, right: 36, background: INK })
+  .png({ compressionLevel: 9 })
+  .toFile(path.join(brand, "logo-email.png"));
+
 const isotipoInner = isotipoSvg
   .toString()
   .replace(/^[\s\S]*?<svg[^>]*>/, "")

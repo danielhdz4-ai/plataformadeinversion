@@ -72,15 +72,19 @@ export function buildPriceEvolutionFromNotary(
     }
 
     const place = portal.placeName ?? (notary?.portal?.postalCode ? `CP ${portal.postalCode}` : "Mercado local");
+    const rentFromEst = buildEstimatedEvolution(cpAvgM2 ?? saleM2.at(-1)!.y).rentM2;
     return {
       saleM2,
-      rentM2: rentM2.length >= 2 ? rentM2 : buildEstimatedEvolution(cpAvgM2).rentM2,
+      rentM2: rentM2.length >= 2 ? rentM2 : rentFromEst,
       saleChangePct:
         portal.additional?.priceChangePct12m ??
         pctChange(saleM2[0]!.y, saleM2.at(-1)!.y),
-      rentChangePct: 0,
+      rentChangePct:
+        rentM2.length >= 2 ? pctChange(rentM2[0]!.y, rentM2.at(-1)!.y) : rentFromEst.length >= 2
+          ? pctChange(rentFromEst[0]!.y, rentFromEst.at(-1)!.y)
+          : 0,
       source: "penotariado",
-      sourceLabel: `Portal del Notariado · ${place} · ${portal.periodFrom}–${portal.periodTo}`,
+      sourceLabel: `Estadística notarial del CP · ${place} · ${portal.periodFrom}–${portal.periodTo}`,
     };
   }
 
