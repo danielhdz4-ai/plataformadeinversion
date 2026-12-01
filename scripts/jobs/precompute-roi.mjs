@@ -5,6 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 import { capRentEstForSalePrice } from "../scrapers/lib/rent-cap.mjs";
 import { isPlausibleMonthlyRent } from "../scrapers/lib/rent-plausible.mjs";
 import { listCities } from "../scrapers/lib/spain-city.mjs";
+import { loadRentPerM2ByPostal, rentEstFromCpRef } from "./lib/rent-by-postal.mjs";
+import { computeSanityRent } from "./lib/rent-sanity.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -109,7 +111,7 @@ async function upsertInvestment(saleId, price, rentEst, confidence, comparablesC
   return !upErr;
 }
 
-async function computeOne(sale, globalRents, benchmarkMap) {
+async function computeOne(sale, globalRents, benchmarkMap, rentCpMap) {
   const price = Number(sale.price);
   if (!Number.isFinite(price) || price < 25_000) return { ok: false };
 
@@ -120,19 +122,49 @@ async function computeOne(sale, globalRents, benchmarkMap) {
   });
 
   if (!nearErr && near && near.length > 0) {
-    const rentsEur = near.map((c) => Number(c.price)).filter(isPlausibleMonthlyRent);
-    const sorted = rentsEur.sort((a, b) => a - b);
-    const median = sorted[Math.floor(sorted.length / 2)] ?? sorted[0];
-    let rentEst = Math.round(median * 0.92);
-    if (near.length >= 4) {
-      if (!isPlausibleMonthlyRent(rentEst)) return { ok: false };
+    const cpHit = rentCpMap.get(String(sale.postal_code ?? ""));
+    const comps = near.map((c) => ({
+      price: Number(c.price),
+      sqm: c.sqm != null ? Number(c.sqm) : null,
+    }));
+    const sanity = computeSanityRent({
+      sqm: sale.sqm != null ? Number(sale.sqm) : null,
+      postalCode: sale.postal_code,
+      comps,
+      cpRentM2: cpHit?.perM2 ?? null,
+    });
+    const fallbackMedian =
+      sanity.rentMonthly == null
+        ? (() => {
+            const rentsEur = near.map((c) => Number(c.price)).filter(isPlausibleMonthlyRent);
+            if (rentsEur.length < 2) return null;
+            const sorted = rentsEur.sort((a, b) => a - b);
+            return Math.round((sorted[Math.floor(sorted.length / 2)] ?? sorted[0]) * 0.92);
+          })()
+        : null;
+    let rentEst = sanity.rentMonthly ?? fallbackMedian;
+    rentEst = capRentEstForSalePrice(rentEst, price);
+    if (rentEst == null || !isPlausibleMonthlyRent(rentEst)) {
+      /* cae a CP / benchmark */
     } else {
-      rentEst = capRentEstForSalePrice(rentEst, price);
-      if (rentEst == null) return { ok: false };
+      let confidence = sanity.confidence;
+      if (confidence === "low" && near.length >= 6) confidence = "medium";
+      if (confidence === "medium" && near.length >= 10) confidence = "high";
+      const ok = await upsertInvestment(sale.id, price, rentEst, confidence, near.length);
+      return { ok, spatial: true, basis: sanity.basis ?? "comparables" };
     }
-    const confidence = near.length >= 8 ? "high" : near.length >= 4 ? "medium" : "low";
-    const ok = await upsertInvestment(sale.id, price, rentEst, confidence, near.length);
-    return { ok, spatial: true };
+  }
+
+  const cpRent = rentEstFromCpRef(sale, rentCpMap, capRentEstForSalePrice);
+  if (cpRent) {
+    const ok = await upsertInvestment(
+      sale.id,
+      price,
+      cpRent.rentEst,
+      cpRent.confidence,
+      Math.min(cpRent.comparablesCount, 24)
+    );
+    return { ok, spatial: false, cpRent: true };
   }
 
   const r0 = benchmarkRent(sale, benchmarkMap);
@@ -168,9 +200,12 @@ async function mapPool(items, fn, limit) {
 
 const globalRents = await loadAllRentComps();
 const benchmarkMap = await loadRentBenchmarks();
+const rentCpMap = await loadRentPerM2ByPostal(supabase);
+console.warn("rent CP refs:", rentCpMap.size);
 let updated = 0;
 let spatial = 0;
 let r0Count = 0;
+let cpRentCount = 0;
 let salesTotal = 0;
 let offset = 0;
 const page = 200;
@@ -179,7 +214,7 @@ while (salesTotal < maxSales) {
   const pageSize = Math.min(page, maxSales - salesTotal);
   const { data: sales, error } = await supabase
     .from("listings")
-    .select("id, price, sqm, bedrooms, city")
+    .select("id, price, sqm, bedrooms, city, postal_code")
     .eq("operation", "sale")
     .eq("status", "active")
     .order("id")
@@ -191,7 +226,7 @@ while (salesTotal < maxSales) {
 
   const outcomes = await mapPool(
     sales,
-    (s) => computeOne(s, globalRents, benchmarkMap),
+    (s) => computeOne(s, globalRents, benchmarkMap, rentCpMap),
     CONCURRENCY
   );
   for (const o of outcomes) {
@@ -199,6 +234,7 @@ while (salesTotal < maxSales) {
       updated++;
       if (o.spatial) spatial++;
       if (o.r0) r0Count++;
+      if (o.cpRent) cpRentCount++;
     }
   }
 
@@ -214,6 +250,8 @@ console.log(
     spatial,
     rentCompsLoaded: globalRents.length,
     rentBenchmarkCities: benchmarkMap.size,
+    rentCpRefs: rentCpMap.size,
+    cpRentEstimates: cpRentCount,
     r0Estimates: r0Count,
     concurrency: CONCURRENCY,
   })

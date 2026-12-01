@@ -1,9 +1,8 @@
-import { OPPORTUNITY_FEED_DEFAULTS } from "@/lib/listing/opportunity-qualify";
+import { NATIONAL_BROWSE_MAX_AGE_DAYS, NATIONAL_BROWSE_PRICE_MAX, NATIONAL_BROWSE_PRICE_MIN } from "@/lib/listing/national-browse-feed";
 import { SALE_PRICE_CEILING, SALE_PRICE_FLOOR } from "@/lib/listing/price-sanity";
 import { cachedOpportunityCount } from "@/lib/listing/opportunity-feed-cache";
 import {
   dbErrorFromUnknown,
-  ensureSupabaseReachable,
   isLikelyUnreachable,
   publicDbError,
   unreachableSupabasePayload,
@@ -23,14 +22,9 @@ export async function GET(req: NextRequest) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
   }
-  const reach = await ensureSupabaseReachable();
-  if (!reach.ok) return NextResponse.json(reach.body, { status: reach.status });
-
   const supabase = await getDbClient();
   const cp = req.nextUrl.searchParams.get("cp")?.replace(/\D/g, "").slice(0, 5) ?? null;
-  const freshSince = new Date(
-    Date.now() - OPPORTUNITY_FEED_DEFAULTS.maxScrapedAgeDays * 86400000
-  ).toISOString();
+  const freshSince = new Date(Date.now() - NATIONAL_BROWSE_MAX_AGE_DAYS * 86400000).toISOString();
 
   try {
     const total = await cachedOpportunityCount(`api-count:${cp ?? "es"}`, async () => {
@@ -39,9 +33,8 @@ export async function GET(req: NextRequest) {
         .select("id", { count: "exact", head: true })
         .eq("status", "active")
         .eq("operation", "sale")
-        .eq("is_opportunity", true)
-        .gte("price", SALE_PRICE_FLOOR)
-        .lte("price", SALE_PRICE_CEILING)
+        .gte("price", Math.max(SALE_PRICE_FLOOR, NATIONAL_BROWSE_PRICE_MIN))
+        .lte("price", Math.min(SALE_PRICE_CEILING, NATIONAL_BROWSE_PRICE_MAX))
         .gte("scraped_at", freshSince);
       if (cp) q = q.eq("postal_code", cp);
       const { count, error } = await q;

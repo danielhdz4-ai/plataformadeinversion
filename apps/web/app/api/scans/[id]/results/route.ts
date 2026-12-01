@@ -9,6 +9,8 @@ import {
   listingMatchesScanFilters,
   normalizeScanFilters,
 } from "@/lib/scan/apply-scan-filters";
+import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextResponse } from "next/server";
@@ -142,11 +144,45 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     );
   }
 
+  async function listingsInZoneRelaxed() {
+    if (!polygon) return [];
+    const geojson = JSON.stringify(polygon);
+    const admin = createAdminClient();
+    const { data: inPoly } = await admin.rpc("listings_in_polygon", { geojson });
+    const ids = ((inPoly ?? []) as { id: string }[]).map((r) => r.id);
+    if (ids.length === 0) return [];
+
+    let q = supabase
+      .from("listings")
+      .select(
+        `
+        id, title, price, source_url, city, postal_code, source_portal, thumbnail_url,
+        bedrooms, bathrooms, sqm,
+        listing_investment ( rent_est, rent_confidence, roi_gross )
+      `
+      )
+      .in("id", ids)
+      .eq("status", "active")
+      .eq("operation", "sale")
+      .gte("price", priceMin)
+      .lte("price", priceMax);
+    if (scanFilters.sourcePortals?.length) {
+      q = q.in("source_portal", scanFilters.sourcePortals);
+    }
+    const { data: rows } = await q;
+    return rows ?? [];
+  }
+
   let displayResults = rankedResults;
   let usedMapFallback = false;
+  let usedRelaxedZoneFallback = false;
 
   if (displayResults.length === 0) {
-    const zoneRows = await listingsInZoneFiltered();
+    let zoneRows = await listingsInZoneFiltered();
+    if (zoneRows.length === 0) {
+      zoneRows = await listingsInZoneRelaxed();
+      usedRelaxedZoneFallback = zoneRows.length > 0;
+    }
     if (zoneRows.length > 0) {
       usedMapFallback = rawResults.length === 0;
       const mapped = zoneRows
@@ -154,12 +190,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
           const inv = Array.isArray(l.listing_investment)
             ? l.listing_investment[0]
             : l.listing_investment;
+          const price = Number(l.price);
+          const rent = resolveRentEstMonthly(price, inv?.rent_est != null ? Number(inv.rent_est) : null);
           const roi =
-            inv?.roi_gross != null
-              ? Number(inv.roi_gross)
-              : inv?.rent_est && l.price
-                ? ((Number(inv.rent_est) * 12) / Number(l.price)) * 100
-                : 0;
+            resolveDisplayGrossRoiPct(price, rent, inv?.roi_gross != null ? Number(inv.roi_gross) : null, {
+              rent_confidence: (inv?.rent_confidence as string | null) ?? null,
+              comparables_count: (inv as { comparables_count?: number | null })?.comparables_count ?? null,
+            }) ?? 0;
           return {
             rank: 0,
             roi_gross: Number(roi),
@@ -265,6 +302,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     polygon,
     filters: scanFilters,
     usedMapFallback,
+    usedRelaxedZoneFallback,
     usedRankFilter,
   });
 }

@@ -6,14 +6,10 @@ import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { SELLER_KIND_LABEL } from "@/lib/listing/seller-kind";
 import { listingDetailHref } from "@/lib/listing/return-navigation";
+import { usePaywallModal } from "@/components/platform/PaywallModalProvider";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
+import { ListingThumbnailImg } from "@/components/listings/ListingThumbnailImg";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-
-function proxiedThumb(url: string | null | undefined) {
-  if (!url) return null;
-  if (/^https?:\/\//i.test(url)) return `/api/image-proxy?u=${encodeURIComponent(url)}`;
-  return url;
-}
 
 export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
   const {
@@ -37,12 +33,13 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
     onCompareToggle,
   } = props;
 
+  const ent = useEntitlements();
+  const { openPaywall } = usePaywallModal();
+  const portalAllowed = ent.canViewSourcePortal && Boolean(sourceUrl);
+  const entitlementsPending = ent.loading;
+  const analyzeAllowed = ent.canViewFullListing;
   const fichaHref = listingDetailHref(listingId, returnTo);
   const cleanTitle = decodeListingTitle(title);
-  const imgSrc = proxiedThumb(thumbnailUrl);
-  const [thumbFailed, setThumbFailed] = useState(false);
-  useEffect(() => setThumbFailed(false), [thumbnailUrl]);
-
   const effectiveSqm = resolveListingSqm(sqm, title);
   const displayRoi = summary?.roi.grossRoiPct ?? roi ?? null;
   const opportunity =
@@ -71,17 +68,11 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
       }`}
     >
       <div className="relative h-28 w-36 shrink-0 overflow-hidden rounded-lg bg-raised sm:h-32 sm:w-44">
-        {imgSrc && !thumbFailed ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={imgSrc}
-            alt=""
-            className="h-full w-full object-cover"
-            onError={() => setThumbFailed(true)}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center bg-gradient-to-br from-deep to-void text-[10px] text-ink-muted/60">Sin foto</div>
-        )}
+        <ListingThumbnailImg
+          listingId={listingId}
+          thumbnailUrl={thumbnailUrl}
+          className="h-full w-full object-cover"
+        />
         {score != null && (
           <span className="absolute right-1.5 top-1.5 rounded-full bg-raised px-2 py-0.5 text-[10px] font-bold text-white">
             {score}
@@ -141,9 +132,13 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
       </div>
 
       <div className="hidden shrink-0 flex-col justify-center gap-2 sm:flex">
-        {sourceUrl ? (
+        {entitlementsPending ? (
+          <span className="btn-cta rounded-lg px-4 py-2 text-center text-xs font-black uppercase tracking-wide text-lime-ink/60">
+            …
+          </span>
+        ) : portalAllowed ? (
           <a
-            href={sourceUrl}
+            href={sourceUrl!}
             target="_blank"
             rel="noreferrer"
             onClick={(e) => e.stopPropagation()}
@@ -151,14 +146,42 @@ export function RadarOpportunityListRow(props: RadarOpportunityCardProps) {
           >
             Contactar
           </a>
-        ) : null}
-        <Link
-          href={fichaHref}
-          onClick={(e) => e.stopPropagation()}
-          className="rounded-lg border border-line px-4 py-2 text-center text-xs font-semibold text-ink hover:bg-deep"
-        >
-          Analizar
-        </Link>
+        ) : !sourceUrl && ent.isPaid ? null : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openPaywall("portal_link");
+            }}
+            className="btn-cta rounded-lg px-4 py-2 text-center text-xs font-black uppercase tracking-wide text-lime-ink transition"
+          >
+            Contactar
+          </button>
+        )}
+        {entitlementsPending ? (
+          <span className="rounded-lg border border-line px-4 py-2 text-center text-xs font-semibold text-ink-muted">
+            Analizar…
+          </span>
+        ) : analyzeAllowed ? (
+          <Link
+            href={fichaHref}
+            onClick={(e) => e.stopPropagation()}
+            className="rounded-lg border border-line px-4 py-2 text-center text-xs font-semibold text-ink hover:bg-deep"
+          >
+            Analizar
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openPaywall("listing_analyze");
+            }}
+            className="rounded-lg border border-line px-4 py-2 text-center text-xs font-semibold text-ink hover:bg-deep"
+          >
+            Analizar
+          </button>
+        )}
         {onCompareToggle && (
           <button
             type="button"

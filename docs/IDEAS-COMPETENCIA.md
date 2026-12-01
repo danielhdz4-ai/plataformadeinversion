@@ -110,3 +110,45 @@ Mover ítems P0 a `MEGAPROMPT.md` §5.1 o §7:
 - Analiza Tu Piso: https://www.analizatupiso.com  
 - Blog comparables ATP: https://www.analizatupiso.com/blog/como-valorar-piso-testigos-comparables  
 - Blog precio real vs portal: https://www.analizatupiso.com/blog/precios-reales-compraventa-vs-oferta-diferencia  
+- ROI Explorer (referencia UX scan / ficha): https://roiexplorer.com/es  
+
+---
+
+## 8. ROI Explorer (dic 2026) — qué tomar y qué no
+
+Análisis a partir de capturas del usuario (scan Hospitalet / ficha con tabs IA, ROI, Barrio). **No es hoja de ruta duplicada:** los entregables están numerados en `ROADMAP.md`.
+
+### Patrones útiles (adoptar adaptados)
+
+| Patrón | Utilidad para Radar Inversión | Roadmap |
+|--------|------------------------------|---------|
+| Scan 3 paneles (lista \| mapa \| detalle) | Menos clics entre ranking y decisión | P3.7 |
+| ROI % en pins del mapa | Ver rentabilidad sin abrir cada ficha | P3.8 |
+| Tarjeta densa (score, ROI, reforma, confianza) | Misma info que ya calculamos, más visible | P3.9 |
+| Tabs ficha: Resumen, IA, ROI, Comparables, Evolución, Barrio | Estructura mental del inversor | P3.7 (+ componentes actuales) |
+| Desglose score por ejes (precio, renta, demo, riesgo) | Confianza y transparencia vs caja negra | P3.12 |
+| Comparables con distancia y mini-mapa | Defender renta estimada | P3.13 |
+| Reforma con partidas + rango € | Due diligence light | P3.14, P3.6 |
+| Evolución venta/alquiler €/m² | Contexto de ciclo | P1.6 (notariado, no Idealista) |
+| Gauge precio vs media CP | Storytelling “caro/barato” | P1.7 |
+| Notariado + demografía en tab Barrio | Premium creíble en España | P0.6, notariado P0.4–P0.5 |
+| SERPAVI / índice alquiler oficial citado | Contraste renta estimada vs referencia pública | P0.8 |
+| Export / repetir scan / alerta desde scan | Retención y flujo pro | P3.11, P4.7 |
+| Heatmap / hex en zona de scan | Densidad de oportunidades | P3.5 |
+| Data Lab por territorio y capas | Explorar macro sin ser clon | P3.16 |
+| POIs (transporte, equipamientos) en “Lugar” | Fortalezas IA con datos medibles | P3.15 |
+
+### Ya cubierto (solo mejorar presentación)
+
+- `ListingSummary`: comparables, `neighborhood`, `notary`, `priceEvolution`, `demographics`, `opportunity`.
+- IA Gemini: `globalScore`, fortalezas/riesgos, reforma, revalorización (`listing-analysis-types`).
+- Freemium, alertas, scoring v2, Tier 1 oficial en cron (`official_market_stats`).
+
+### Descartar o diferenciar
+
+- Multi-país; gráficos mensuales Idealista sin licencia; copy y estética calcada; paywall con números inventados.
+- **Apostar:** inventario bancos/portales propio, escrituras/notariado, Catastro, subastas (P1.4), dedup cross-portal (P2.4), trazabilidad de fuente en UI.
+
+### Orden de implementación sugerido
+
+Ver tabla final en `ROADMAP.md` → **Backlog inspiración ROI Explorer**.

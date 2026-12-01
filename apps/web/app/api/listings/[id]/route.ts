@@ -1,13 +1,17 @@
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { fetchOfficialMarketForPostal } from "@/lib/listing/official-market-query";
 import { fetchNotaryForListing } from "@/lib/notariado/resolve-notary";
+import { entitlementsFor, redactSourceUrl } from "@/lib/platform/entitlements";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient } from "@/lib/supabase/request-client";
 import { NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
+  const { planId, user, isAdmin } = await getRequestPlanContext();
+  const ent = entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
   const supabase = await getDbClient();
   const { data, error } = await supabase
     .from("listings")
@@ -46,19 +50,52 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     ? {
         ...inv,
         rent_est: rentResolved,
-        roi_gross: resolveListingGrossRoiPct(
+        roi_gross: resolveDisplayGrossRoiPct(
           price,
           rentResolved,
-          inv.roi_gross != null ? Number(inv.roi_gross) : null
+          inv.roi_gross != null ? Number(inv.roi_gross) : null,
+          {
+            rent_confidence: inv.rent_confidence as string | null,
+            comparables_count: inv.comparables_count as number | null,
+          }
         ),
       }
     : null;
 
-  return NextResponse.json({
+  if (!ent.canViewFullListing) {
+    return NextResponse.json({
+      id,
+      title: (data as { title?: string }).title,
+      property_kind: (data as { property_kind?: string | null }).property_kind ?? null,
+      price: (data as { price?: number }).price,
+      city: (data as { city?: string }).city,
+      postal_code: (data as { postal_code?: string }).postal_code,
+      sqm: (data as { sqm?: number }).sqm,
+      bedrooms: (data as { bedrooms?: number }).bedrooms,
+      bathrooms: (data as { bathrooms?: number }).bathrooms,
+      thumbnail_url: (data as { thumbnail_url?: string }).thumbnail_url,
+      source_portal: (data as { source_portal?: string }).source_portal,
+      source_url: "",
+      investment: investment
+        ? {
+            rent_est: investment.rent_est,
+            roi_gross: investment.roi_gross,
+            rent_confidence: investment.rent_confidence,
+            comparables_count: 0,
+          }
+        : null,
+      premiumRequired: true,
+    });
+  }
+
+  const payload = {
     ...data,
     investment,
     enrichment: enrich,
     notary,
     officialMarket: official,
-  });
+  };
+  return NextResponse.json(
+    redactSourceUrl(payload as { source_url?: string | null }, ent)
+  );
 }

@@ -154,7 +154,7 @@ export default function AlertasPage() {
 
             {needsAuth && (
               <div className="mb-4 rounded-xl border border-line bg-surface p-3 text-sm text-ink-muted">
-                <Link href="/login" className="font-semibold text-lime underline">
+                <Link href="/iniciar-sesion" className="font-semibold text-lime underline">
                   Inicia sesión
                 </Link>{" "}
                 para guardar tus alertas y recibir avisos.

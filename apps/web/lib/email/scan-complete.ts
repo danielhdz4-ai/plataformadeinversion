@@ -1,3 +1,4 @@
+import { scanCompleteEmail } from "@/lib/email/lifecycle-templates";
 import { sendResendEmail } from "@/lib/email/resend";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -22,12 +23,14 @@ export async function notifyScanCompleteIfRequested(scanId: string): Promise<voi
 
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const url = `${site}/app/scan/${scanId}`;
-  const appName = process.env.NEXT_PUBLIC_APP_NAME ?? "Radar Inversión";
+  const zoneHint = typeof filters.label === "string" ? filters.label : undefined;
 
+  const tpl = scanCompleteEmail({ scanUrl: url, zoneHint });
   const result = await sendResendEmail({
     to: userData.user.email,
-    subject: `${appName} — tu scan está listo`,
-    html: `<p>Tu búsqueda por zona ha terminado.</p><p><a href="${url}">Ver resultados</a></p><p style="color:#666;font-size:12px">Información orientativa, no asesoramiento.</p>`,
+    subject: tpl.subject,
+    html: tpl.html,
+    tags: [{ name: "kind", value: "scan-complete" }],
   });
 
   if (!result.ok) {

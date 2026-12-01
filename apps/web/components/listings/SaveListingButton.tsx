@@ -40,7 +40,7 @@ export function SaveListingButton({ listingId, compact, className = "" }: Props)
   if (needsAuth) {
     return (
       <Link
-        href="/login"
+        href="/iniciar-sesion"
         className={`inline-flex items-center justify-center rounded-md border border-line bg-surface px-2 py-1 text-[11px] font-medium text-ink-muted hover:bg-deep ${className}`}
       >
         {compact ? "Guardar" : "Inicia sesión para guardar"}

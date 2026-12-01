@@ -12,16 +12,10 @@ import { SaveListingButton } from "@/components/listings/SaveListingButton";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { formatScrapedAgeEs } from "@/lib/listing/opportunity-metrics";
 import { computeDealNumbers, fmtEur } from "@/lib/listing/deal-numbers";
+import { usePaywallModal } from "@/components/platform/PaywallModalProvider";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
+import { ListingThumbnailImg } from "@/components/listings/ListingThumbnailImg";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-
-function proxiedThumb(url: string | null | undefined) {
-  if (!url) return null;
-  // Todo pasa por el proxy: los CDN de portales bloquean por `Referer`
-  // y devuelven 403 si se piden directos desde la plataforma.
-  if (/^https?:\/\//i.test(url)) return `/api/image-proxy?u=${encodeURIComponent(url)}`;
-  return url;
-}
 
 export type RadarOpportunityCardProps = {
   listingId: string;
@@ -46,6 +40,8 @@ export type RadarOpportunityCardProps = {
   index?: number | null;
   compareSelected?: boolean;
   onCompareToggle?: () => void;
+  /** Plan Gratis: ficha opaca para incentivar upgrade. */
+  teaserLocked?: boolean;
 };
 
 export function RadarOpportunityCard({
@@ -68,19 +64,22 @@ export function RadarOpportunityCard({
   index = null,
   compareSelected = false,
   onCompareToggle,
+  teaserLocked = false,
 }: RadarOpportunityCardProps) {
+  const ent = useEntitlements();
+  const { openPaywall } = usePaywallModal();
   const fichaHref = listingDetailHref(listingId, returnTo);
+  const portalAllowed = ent.canViewSourcePortal && Boolean(sourceUrl);
+  const entitlementsPending = ent.loading;
+  const analyzeAllowed = ent.canViewFullListing;
   const cleanTitle = decodeListingTitle(title);
-  const imgSrc = proxiedThumb(thumbnailUrl);
-  const [thumbFailed, setThumbFailed] = useState(false);
-  useEffect(() => setThumbFailed(false), [thumbnailUrl]);
-  const showThumb = Boolean(imgSrc) && !thumbFailed;
-
   const effectiveSqm = resolveListingSqm(sqm, title);
+  const rentEst = summary?.roi.rentEstMonthly ?? null;
   const displayRoi = grossRoiForDisplay(
     summary?.roi.grossRoiPct ?? roi ?? null,
     summary?.roi.rentConfidence ?? null,
-    summary?.roi.comparablesCount ?? 0
+    summary?.roi.comparablesCount ?? 0,
+    { salePrice: price, rentEstMonthly: rentEst }
   );
   const opportunity =
     summary?.opportunity ??
@@ -152,20 +151,20 @@ export function RadarOpportunityCard({
       style={index != null ? { animationDelay: `${Math.min(index, 16) * 45}ms` } : undefined}
     >
       <div className="relative aspect-[5/4] w-full shrink-0 overflow-hidden bg-deep">
-        {showThumb ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={imgSrc!}
-            alt=""
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            decoding="async"
-            onError={() => setThumbFailed(true)}
-            className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.06]"
-          />
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-deep to-void text-ink-muted">
-            <span className="text-xs text-ink-muted/70">Imagen no disponible</span>
+        <ListingThumbnailImg
+          listingId={listingId}
+          thumbnailUrl={thumbnailUrl}
+          className={`h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.06] ${
+            teaserLocked ? "scale-105 blur-md brightness-75" : ""
+          }`}
+        />
+        {teaserLocked && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-void/55 px-4 text-center backdrop-blur-[2px]">
+            <span className="rounded-full border border-lime/40 bg-void/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-lime">
+              Plus
+            </span>
+            <p className="text-xs font-semibold text-ink">Oportunidad bloqueada</p>
+            <p className="text-[11px] text-ink-muted">Desbloquea contacto, análisis y enlace al portal</p>
           </div>
         )}
 
@@ -220,16 +219,31 @@ export function RadarOpportunityCard({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3">
+      <div
+        className={`flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3 ${teaserLocked ? "select-none" : ""}`}
+      >
         <Link
-          href={fichaHref}
-          onClick={(e) => e.stopPropagation()}
-          className="line-clamp-2 text-[13px] font-semibold leading-snug text-ink transition hover:text-lime"
+          href={teaserLocked ? "/app/premium?plan=starter" : fichaHref}
+          onClick={(e) => {
+            if (teaserLocked) {
+              e.stopPropagation();
+              openPaywall("showcase_teaser");
+              return;
+            }
+            e.stopPropagation();
+          }}
+          className={`line-clamp-2 text-[13px] font-semibold leading-snug text-ink transition hover:text-lime ${
+            teaserLocked ? "blur-[3px]" : ""
+          }`}
         >
           {cleanTitle}
         </Link>
         {(city || ageLabel) && (
-          <p className="mt-1 flex flex-wrap items-center gap-1.5 truncate text-xs text-ink-muted">
+          <p
+            className={`mt-1 flex flex-wrap items-center gap-1.5 truncate text-xs text-ink-muted ${
+              teaserLocked ? "blur-[3px]" : ""
+            }`}
+          >
             <span className="truncate">
               {[city ? decodeListingTitle(city) : null, ageLabel ? ageLabel.replace(/^·\s*/, "") : null]
                 .filter(Boolean)
@@ -251,7 +265,7 @@ export function RadarOpportunityCard({
             </p>
           )}
 
-        <div className="mt-3">
+        <div className={`mt-3 ${teaserLocked ? "blur-[4px]" : ""}`}>
           <p className="text-[22px] font-extrabold leading-none tabular-nums tracking-tight text-ink">
             {price.toLocaleString("es-ES")} €
           </p>
@@ -311,9 +325,21 @@ export function RadarOpportunityCard({
         )}
 
         <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
-          {sourceUrl ? (
+          {teaserLocked ? (
+            <Link
+              href="/app/premium?plan=starter"
+              onClick={(e) => e.stopPropagation()}
+              className="btn-cta col-span-2 rounded-xl py-2.5 text-center text-xs font-black uppercase tracking-wide text-lime-ink"
+            >
+              Suscríbete para verla ya
+            </Link>
+          ) : entitlementsPending ? (
+            <span className="btn-cta rounded-xl py-2.5 text-center text-xs font-black uppercase tracking-wide text-lime-ink/60">
+              …
+            </span>
+          ) : portalAllowed ? (
             <a
-              href={sourceUrl}
+              href={sourceUrl!}
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
@@ -321,16 +347,47 @@ export function RadarOpportunityCard({
             >
               {isAuction ? "Pujar" : "Contactar"}
             </a>
+          ) : sourceUrl && ent.isPaid ? (
+            <span className="rounded-xl border border-line py-2.5 text-center text-xs text-ink-muted/70">
+              Sin enlace
+            </span>
           ) : (
-            <span className="rounded-xl border border-line py-2.5 text-center text-xs text-ink-muted/70">Sin enlace</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                openPaywall("portal_link");
+              }}
+              className="btn-cta rounded-xl py-2.5 text-center text-xs font-black uppercase tracking-wide text-lime-ink transition"
+            >
+              {isAuction ? "Pujar" : "Contactar"}
+            </button>
           )}
-          <Link
-            href={fichaHref}
-            onClick={(e) => e.stopPropagation()}
-            className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink transition hover:border-lime/60 hover:text-lime"
-          >
-            Analizar
-          </Link>
+          {!teaserLocked &&
+            (entitlementsPending ? (
+              <span className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink-muted">
+                Analizar…
+              </span>
+            ) : analyzeAllowed ? (
+              <Link
+                href={fichaHref}
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink transition hover:border-lime/60 hover:text-lime"
+              >
+                Analizar
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openPaywall("listing_analyze");
+                }}
+                className="rounded-xl border border-line py-2.5 text-center text-xs font-semibold text-ink transition hover:border-lime/60 hover:text-lime"
+              >
+                Analizar
+              </button>
+            ))}
         </div>
       </div>
     </article>

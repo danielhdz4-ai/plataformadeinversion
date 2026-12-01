@@ -55,69 +55,91 @@ export async function runKelifySale(citySlug, options = {}) {
     const unique = [];
     const seen = new Set();
 
-    const fetched = await collectKelifyCardsViaFetch(city, limit);
-    for (const c of fetched) {
-      if (seen.has(c.propertyId)) continue;
-      seen.add(c.propertyId);
-      unique.push(c);
-    }
-
-    const browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage();
-    await kelifyLoginIfConfigured(page);
-
-    for (const startUrl of listUrls) {
-      if (unique.length >= limit) break;
-      try {
-        await page.goto(startUrl, { waitUntil: "domcontentloaded", timeout: 120_000 });
-        await page.waitForSelector("[data-property-card], a[href*='/venta/pisos/']", {
-          timeout: 35_000,
-        });
-      } catch {
-        continue;
-      }
-      await sleep(1200);
-      for (const sub of await discoverKelifySubListUrls(page, city)) {
-        listUrls.add(sub);
-      }
-      const batch = await collectKelifyCards(page, city, limit - unique.length, { scrollRounds });
+    const mergeFetched = (batch) => {
       for (const c of batch) {
         if (seen.has(c.propertyId)) continue;
         seen.add(c.propertyId);
         unique.push(c);
       }
+    };
+
+    mergeFetched(await collectKelifyCardsViaFetch(city, limit));
+
+    const fetchBoost =
+      unique.length < Math.min(limit, 80)
+        ? Number(process.env.KELIFY_FETCH_PAGES ?? "12") + 10
+        : 0;
+    if (fetchBoost > 0) {
+      const prevPages = process.env.KELIFY_FETCH_PAGES;
+      process.env.KELIFY_FETCH_PAGES = String(fetchBoost);
+      mergeFetched(await collectKelifyCardsViaFetch(city, limit));
+      if (prevPages != null) process.env.KELIFY_FETCH_PAGES = prevPages;
+      else delete process.env.KELIFY_FETCH_PAGES;
     }
 
-    for (const subUrl of listUrls) {
-      if (unique.length >= limit) break;
-      if (kelifyListingUrls(city).includes(subUrl)) continue;
-      const subHtml = await fetchKelifyListHtml(subUrl);
-      if (subHtml) {
-        for (const c of parseKelifyCardsFromHtml(subHtml, city, limit - unique.length, seen)) {
-          unique.push(c);
+    const usePlaywright = process.env.KELIFY_USE_PLAYWRIGHT !== "0";
+    if (usePlaywright && unique.length < limit) {
+      const browser = await chromium.launch({ headless: true });
+      const page = await browser.newPage();
+      try {
+        await kelifyLoginIfConfigured(page);
+
+        for (const startUrl of listUrls) {
+          if (unique.length >= limit) break;
+          try {
+            await page.goto(startUrl, { waitUntil: "domcontentloaded", timeout: 120_000 });
+            await page.waitForSelector("[data-property-card], a[href*='/venta/pisos/']", {
+              timeout: 35_000,
+            });
+          } catch {
+            continue;
+          }
+          await sleep(1200);
+          for (const sub of await discoverKelifySubListUrls(page, city)) {
+            listUrls.add(sub);
+          }
+          const batch = await collectKelifyCards(page, city, limit - unique.length, { scrollRounds });
+          mergeFetched(batch);
         }
-      }
-      if (unique.length >= limit) break;
-      try {
-        await page.goto(subUrl, { waitUntil: "domcontentloaded", timeout: 90_000 });
-        await page.waitForSelector("[data-property-card]", { timeout: 25_000 });
-      } catch {
-        continue;
-      }
-      await sleep(800);
-      const batch = await collectKelifyCards(page, city, limit - unique.length, {
-        scrollRounds: Math.min(scrollRounds, 25),
-      });
-      for (const c of batch) {
-        if (seen.has(c.propertyId)) continue;
-        seen.add(c.propertyId);
-        unique.push(c);
+
+        for (const subUrl of listUrls) {
+          if (unique.length >= limit) break;
+          if (kelifyListingUrls(city).includes(subUrl)) continue;
+          const subHtml = await fetchKelifyListHtml(subUrl);
+          if (subHtml) {
+            mergeFetched(parseKelifyCardsFromHtml(subHtml, city, limit - unique.length, seen));
+          }
+          if (unique.length >= limit) break;
+          try {
+            await page.goto(subUrl, { waitUntil: "domcontentloaded", timeout: 90_000 });
+            await page.waitForSelector("[data-property-card]", { timeout: 25_000 });
+          } catch {
+            continue;
+          }
+          await sleep(800);
+          const batch = await collectKelifyCards(page, city, limit - unique.length, {
+            scrollRounds: Math.min(scrollRounds, 25),
+          });
+          mergeFetched(batch);
+        }
+      } finally {
+        await browser.close();
       }
     }
 
-    await browser.close();
-
-    if (unique.length === 0) throw new Error(`Kelify: sin tarjetas en ${city.slug}`);
+    if (unique.length === 0) {
+      const msg = `Kelify: sin tarjetas en ${city.slug} (fetch${usePlaywright ? "+pw" : ""})`;
+      await supabase
+        .from("scrape_runs")
+        .update({
+          status: "completed",
+          finished_at: new Date().toISOString(),
+          listings_inserted: 0,
+          error_message: msg,
+        })
+        .eq("id", run.id);
+      return { ok: false, portal: PORTAL, city: city.slug, cards: 0, inserted: 0, soft: true };
+    }
 
     await supabase.from("kelify_crawl_runs").insert({
       city_slug: city.slug,
@@ -240,13 +262,14 @@ export async function runKelifySale(citySlug, options = {}) {
       }
     }
 
-    if (inserted === 0 && unique.length > 0) {
-      throw new Error(
-        lastUpsertError
-          ? `Kelify: 0 upserts (${unique.length} cards): ${lastUpsertError}`
+    const partialMsg =
+      inserted === 0 && unique.length > 0
+        ? lastUpsertError
+          ? `Kelify: 0 upserts (${unique.length} tarjetas): ${lastUpsertError}`
           : `Kelify: 0 upserts con ${unique.length} tarjetas`
-      );
-    }
+        : inserted < unique.length && lastUpsertError
+          ? `partial: ${lastUpsertError}`
+          : null;
 
     await supabase
       .from("scrape_runs")
@@ -254,7 +277,7 @@ export async function runKelifySale(citySlug, options = {}) {
         status: "completed",
         finished_at: new Date().toISOString(),
         listings_inserted: inserted,
-        error_message: inserted < unique.length && lastUpsertError ? `partial: ${lastUpsertError}` : null,
+        error_message: partialMsg,
       })
       .eq("id", run.id);
 
@@ -268,7 +291,15 @@ export async function runKelifySale(citySlug, options = {}) {
       { onConflict: "slug" }
     );
 
-    return { ok: true, portal: PORTAL, city: city.slug, cards: unique.length, inserted, listUrls: listUrls.size };
+    return {
+      ok: inserted > 0,
+      portal: PORTAL,
+      city: city.slug,
+      cards: unique.length,
+      inserted,
+      listUrls: listUrls.size,
+      soft: inserted === 0,
+    };
   } catch (e) {
     await supabase
       .from("scrape_runs")

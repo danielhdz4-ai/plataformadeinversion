@@ -1,6 +1,6 @@
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import {
@@ -94,8 +94,16 @@ export async function GET(req: NextRequest) {
     is_opportunity: boolean | null;
     opportunity_score: number | null;
     listing_investment:
-      | { rent_est: number | null; rent_confidence: string | null }
-      | { rent_est: number | null; rent_confidence: string | null }[]
+      | {
+          rent_est: number | null;
+          rent_confidence: string | null;
+          comparables_count: number | null;
+        }
+      | {
+          rent_est: number | null;
+          rent_confidence: string | null;
+          comparables_count: number | null;
+        }[]
       | null;
   };
 
@@ -105,7 +113,7 @@ export async function GET(req: NextRequest) {
       meta = await fetchListingRowsInChunks<ListingMetaRow>(
         supabase,
         "listings",
-        "id, source_portal, title, source_url, city, thumbnail_url, bedrooms, bathrooms, sqm, property_kind, scraped_at, is_opportunity, opportunity_score, listing_investment(rent_est, rent_confidence)",
+        "id, source_portal, title, source_url, city, thumbnail_url, bedrooms, bathrooms, sqm, property_kind, scraped_at, is_opportunity, opportunity_score, listing_investment(rent_est, rent_confidence, comparables_count)",
         ids
       );
     } catch (e) {
@@ -153,15 +161,26 @@ export async function GET(req: NextRequest) {
     (row: MapBboxRow) => {
       const m = metaMap.get(row.id) as Record<string, unknown> | undefined;
       const inv = m?.listing_investment as
-        | { rent_est?: number; rent_confidence?: string | null }
-        | { rent_est?: number; rent_confidence?: string | null }[]
+        | {
+            rent_est?: number;
+            rent_confidence?: string | null;
+            comparables_count?: number | null;
+          }
+        | {
+            rent_est?: number;
+            rent_confidence?: string | null;
+            comparables_count?: number | null;
+          }[]
         | null;
       const invRow = Array.isArray(inv) ? inv[0] : inv;
       const rentRaw = invRow?.rent_est != null ? Number(invRow.rent_est) : null;
       const rent = resolveRentEstMonthly(row.price, rentRaw);
       const rentConfidence =
         row.rent_confidence ?? invRow?.rent_confidence ?? null;
-      const roi = resolveListingGrossRoiPct(row.price, rent, row.roi_gross);
+      const roi = resolveDisplayGrossRoiPct(row.price, rent, row.roi_gross, {
+        rent_confidence: rentConfidence,
+        comparables_count: invRow?.comparables_count ?? null,
+      });
       return {
         id: row.id,
         lng: row.lng,
