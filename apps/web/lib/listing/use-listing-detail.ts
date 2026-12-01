@@ -1,6 +1,7 @@
 "use client";
 
 import type { ListingDetailData } from "@/components/listings/ListingDetailFullView";
+import { fetchListingSummary } from "@/lib/listing/fetch-listing-summary";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { useCallback, useEffect, useState } from "react";
@@ -8,11 +9,11 @@ import { useCallback, useEffect, useState } from "react";
 /** Carga ficha + resumen completo de un anuncio (página y overlay a pantalla completa). */
 export function useListingDetail(id: string | null) {
   const ent = useEntitlements();
-  const summaryLight = ent.loading || ent.previewMode;
   const [data, setData] = useState<ListingDetailData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [summary, setSummary] = useState<ListingSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryEnriching, setSummaryEnriching] = useState(false);
   const [enriching, setEnriching] = useState(false);
   const [enrichError, setEnrichError] = useState<string | null>(null);
 
@@ -50,30 +51,43 @@ export function useListingDetail(id: string | null) {
   }, [reload]);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || ent.loading) return;
     let cancelled = false;
+    const controller = new AbortController();
+    setSummary(null);
     setSummaryLoading(true);
+    setSummaryEnriching(false);
     (async () => {
       try {
-        const res = await fetch("/api/listings/summary", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ids: [id], light: summaryLight }),
-        });
+        const paid = ent.canViewMarketAnalysis;
+        if (!paid) {
+          const batch = await fetchListingSummary([id], { light: true, signal: controller.signal });
+          if (cancelled) return;
+          setSummary(batch[id] ?? null);
+          return;
+        }
+        const quick = await fetchListingSummary([id], { light: true, signal: controller.signal });
         if (cancelled) return;
-        if (!res.ok) return;
-        const body = (await res.json()) as { summaries: Record<string, ListingSummary> };
-        if (!cancelled) setSummary(body.summaries?.[id] ?? null);
-      } catch {
-        /* resumen opcional: la ficha se muestra igual */
+        setSummary(quick[id] ?? null);
+        setSummaryLoading(false);
+        setSummaryEnriching(true);
+        const full = await fetchListingSummary([id], { light: false, signal: controller.signal });
+        if (cancelled) return;
+        if (full[id]) setSummary(full[id]!);
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return;
       } finally {
-        if (!cancelled) setSummaryLoading(false);
+        if (!cancelled) {
+          setSummaryLoading(false);
+          setSummaryEnriching(false);
+        }
       }
     })();
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [id, summaryLight]);
+  }, [id, ent.loading, ent.canViewMarketAnalysis]);
 
   const enrichCatastro = useCallback(async () => {
     if (!ent.canViewFullListing) return;
@@ -103,6 +117,7 @@ export function useListingDetail(id: string | null) {
     loadError,
     summary,
     summaryLoading,
+    summaryEnriching,
     enriching,
     enrichError,
     enrichCatastro,

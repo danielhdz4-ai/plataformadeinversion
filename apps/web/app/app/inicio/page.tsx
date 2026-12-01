@@ -149,7 +149,7 @@ export default function InicioPage() {
     const timeout = window.setTimeout(() => controller.abort(), 45_000);
     (async () => {
       try {
-        const feedRes = await fetch("/api/opportunities?limit=120", { signal: controller.signal });
+        const feedRes = await fetch("/api/opportunities?limit=72&pins=0", { signal: controller.signal });
         if (cancelled) return;
         const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
         const fetched = body.items ?? [];
