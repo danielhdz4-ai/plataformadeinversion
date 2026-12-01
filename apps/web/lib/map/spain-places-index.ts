@@ -64,7 +64,7 @@ function pushIndex(name: string, ccaa: string, lng: number, lat: number, bbox: [
   INDEX.push(row);
 }
 
-for (const t of spainLocations.tier1 as Tier1[]) {
+for (const t of spainLocations.tier1 as unknown as Tier1[]) {
   let lng: number;
   let lat: number;
   let bbox: [number, number, number, number] | null = null;
@@ -77,7 +77,7 @@ for (const t of spainLocations.tier1 as Tier1[]) {
   pushIndex(t.name, t.ccaa, lng, lat, bbox, t.slug);
 }
 
-for (const t of spainLocations.tier2 as Tier2[]) {
+for (const t of spainLocations.tier2 as unknown as Tier2[]) {
   let lng: number;
   let lat: number;
   let bbox: [number, number, number, number] | null = null;
