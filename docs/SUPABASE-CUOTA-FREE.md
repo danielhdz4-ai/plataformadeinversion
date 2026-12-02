@@ -26,7 +26,7 @@ Con **5 MAU**, el peso no es la BD sino **automación + producto muy “chatty�
 |--------|--------|
 | `ZONE_FEED_LITE` (por defecto **lite**) | Zona sin `buildSummariesBatch` masivo; fichas completas bajo demanda. |
 | `MAP_LISTINGS_SINGLE_RPC` (por defecto **1 RPC**) | Mapa: ×7 menos llamadas por bbox. |
-| `ZONE_LIVE_INGEST=1` solo si lo pones en Vercel | Sin importación background al navegar (opt-in). |
+| `ZONE_LIVE_INGEST=smart` (por defecto) | Importa en segundo plano solo CP **frío** (>72 h) o stock **&lt;35**; el usuario sigue viendo “importando…” cuando toca. |
 | Crons Actions más lentos | districts 1×/día; banca/Madrid 1×/día; catastro 1×/día; uptime 2×/día. |
 | Poll UI | Oportunidades 180 s; Explorar import 20 s. |
 
@@ -35,11 +35,19 @@ Con **5 MAU**, el peso no es la BD sino **automación + producto muy “chatty�
 ```
 ZONE_FEED_LITE=1
 MAP_LISTINGS_SINGLE_RPC=1
-ZONE_LIVE_INGEST=0
+MAP_CP_SINGLE_RPC=1
+ZONE_LIVE_INGEST=smart
 LOG_CP_COLD_ZONE=0
 ```
 
-No subir `ZONE_LIVE_INGEST=1` en Free salvo que aceptes más scrape.
+`ZONE_LIVE_INGEST=always` solo si necesitas el comportamiento antiguo (más egress). El botón **Actualizar zona** / `wait=1` en Explorar **sigue forzando** scrape (mismo premium percibido).
+
+## Mismo producto premium (qué no cambia para el cliente)
+
+- **Scan** y crons diarios en ciudades tier‑1 siguen renovando stock (&lt;48–72 h en zonas activas).
+- Ficha completa, ROI y perspectiva inversión: **al abrir el piso** (no en el feed de zona).
+- CP **nuevo o frío**: importación en segundo plano igual que antes (modo `smart`).
+- Explorar con **wait** o polling cada 20 s: el usuario ve anuncios entrando.
 
 ## Qué puedes hacer ya (sin pagar Pro)
 

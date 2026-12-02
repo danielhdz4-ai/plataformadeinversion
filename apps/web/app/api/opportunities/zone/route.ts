@@ -24,6 +24,7 @@ import {
   unreachableSupabasePayload,
 } from "@/lib/ops/db-api-errors";
 import { probeSupabase } from "@/lib/ops/verify-supabase";
+import { allowZoneBackgroundIngest } from "@/lib/ops/zone-live-ingest";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -108,11 +109,9 @@ export async function POST(req: NextRequest) {
   let refreshStarted = false;
   let radiusM = requestedRadius;
 
-  /** Plan Free: importación en segundo plano solo si ZONE_LIVE_INGEST=1 (ahorra egress). */
-  const liveIngestEnabled = process.env.ZONE_LIVE_INGEST === "1";
-
-  const runBackgroundIngest = () => {
-    if (!liveIngestEnabled) return;
+  const runBackgroundIngest = (totalInZone: number) => {
+    const staleZone = Boolean(staleRefresh);
+    if (!allowZoneBackgroundIngest({ staleZone, totalInZone })) return;
     refreshStarted = true;
     after(async () => {
       try {
@@ -152,7 +151,7 @@ export async function POST(req: NextRequest) {
       scrapeMeta = { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
   } else if (live && staleRefresh) {
-    runBackgroundIngest();
+    runBackgroundIngest(0);
   }
 
   const supabase = await getDbClient();
@@ -192,8 +191,8 @@ export async function POST(req: NextRequest) {
     }
 
     const needsDeep = live && !waitScrape;
-    if (needsDeep) {
-      if (feed.totalInZone < ZONE_STOCK_TARGET) runBackgroundIngest();
+    if (needsDeep && feed.totalInZone < ZONE_STOCK_TARGET) {
+      runBackgroundIngest(feed.totalInZone);
     }
 
     return NextResponse.json({

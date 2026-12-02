@@ -223,8 +223,10 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  return NextResponse.json({
+  const res = NextResponse.json({
     features: interleaved,
     totalBeforeFilter: mapFilters ? features.length : undefined,
   });
+  res.headers.set("Cache-Control", "private, max-age=45, stale-while-revalidate=120");
+  return res;
 }
