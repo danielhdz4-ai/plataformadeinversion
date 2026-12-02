@@ -1,4 +1,5 @@
 import { isOpenAccess } from "@/lib/open-access";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextResponse } from "next/server";
 
@@ -19,5 +20,23 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     .eq("id", id)
     .single();
   if (error || !data) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json(data);
+
+  let ingestProvenance: Record<string, unknown> | null = null;
+  try {
+    const admin = createAdminClient();
+    const { data: ingest } = await admin
+      .from("zone_ingest_runs")
+      .select(
+        "id, started_at, finished_at, status, portals, listings_fetched, listings_upserted, in_polygon_after, error_message, meta"
+      )
+      .eq("scan_id", id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (ingest) ingestProvenance = ingest as Record<string, unknown>;
+  } catch {
+    /* optional */
+  }
+
+  return NextResponse.json({ ...data, ingestProvenance });
 }

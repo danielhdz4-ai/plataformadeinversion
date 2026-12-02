@@ -14,6 +14,7 @@ export async function notifyScanCompleteIfRequested(scanId: string): Promise<voi
 
   const filters = (scan.filters ?? {}) as Record<string, unknown>;
   if (!filters.notifyEmail) return;
+  if (filters.scan_email_sent_at) return;
 
   const { data: userData, error: userErr } = await admin.auth.admin.getUserById(scan.user_id);
   if (userErr || !userData.user?.email) {
@@ -23,7 +24,10 @@ export async function notifyScanCompleteIfRequested(scanId: string): Promise<voi
 
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const url = `${site}/app/scan/${scanId}`;
-  const zoneHint = typeof filters.label === "string" ? filters.label : undefined;
+  const zoneHint =
+    (typeof filters.placeLabel === "string" && filters.placeLabel.trim()) ||
+    (typeof filters.label === "string" && filters.label.trim()) ||
+    undefined;
 
   const tpl = scanCompleteEmail({ scanUrl: url, zoneHint });
   const result = await sendResendEmail({
@@ -35,5 +39,14 @@ export async function notifyScanCompleteIfRequested(scanId: string): Promise<voi
 
   if (!result.ok) {
     console.warn("scan email failed", scanId, result.status, result.body);
+    return;
   }
+
+  const sentAt = new Date().toISOString();
+  await admin
+    .from("scans")
+    .update({
+      filters: { ...filters, scan_email_sent_at: sentAt },
+    })
+    .eq("id", scanId);
 }

@@ -42,10 +42,14 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       `
       rank,
       roi_gross,
+      rent_est,
+      rent_confidence,
+      comparables_count,
+      ranking_relaxed,
       listing:listings (
         id, title, price, source_url, city, postal_code, source_portal, thumbnail_url,
         bedrooms, bathrooms, sqm,
-        listing_investment ( rent_est, rent_confidence )
+        listing_investment ( rent_est, rent_confidence, comparables_count )
       )
     `
     )
@@ -62,6 +66,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const rawResults = (data ?? []).map((row) => ({
     rank: row.rank,
     roi_gross: row.roi_gross,
+    rent_est: row.rent_est,
+    rent_confidence: row.rent_confidence,
+    comparables_count: row.comparables_count,
+    ranking_relaxed: row.ranking_relaxed,
     listing: Array.isArray(row.listing) ? row.listing[0] : row.listing,
   }));
 
@@ -86,6 +94,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     .map((r, i) => ({
       rank: i + 1,
       roi_gross: r.roi_gross,
+      rent_est: r.rent_est,
+      rent_confidence: r.rent_confidence,
+      comparables_count: r.comparables_count,
+      ranking_relaxed: r.ranking_relaxed,
       listing: (r.listing ?? null) as Record<string, unknown> | null,
     }));
 

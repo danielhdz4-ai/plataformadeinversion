@@ -31,6 +31,10 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 type ResultRow = {
   rank: number;
   roi_gross: number;
+  rent_est?: number | null;
+  rent_confidence?: string | null;
+  comparables_count?: number | null;
+  ranking_relaxed?: boolean | null;
   listing: {
     id: string;
     title: string | null;
@@ -43,7 +47,11 @@ type ResultRow = {
     bedrooms?: number | null;
     bathrooms?: number | null;
     sqm?: number | null;
-    listing_investment?: { rent_est: number | null; rent_confidence: string | null };
+    listing_investment?: {
+      rent_est: number | null;
+      rent_confidence: string | null;
+      comparables_count?: number | null;
+    };
   };
 };
 
@@ -75,6 +83,12 @@ function ScanResultsPageContent() {
   const [scanErrorMessage, setScanErrorMessage] = useState<string | null>(null);
   const [scanFilters, setScanFilters] = useState<ScanRunFilters | null>(null);
   const [scanOperation, setScanOperation] = useState<string>("buy_to_rent");
+  const [ingestProvenance, setIngestProvenance] = useState<{
+    listings_upserted?: number;
+    in_polygon_after?: number;
+    status?: string;
+    portals?: string[];
+  } | null>(null);
   const usesRoi = scanOperationUsesRoi(scanOperation);
 
   useEffect(() => {
@@ -138,12 +152,19 @@ function ScanResultsPageContent() {
         polygon?: unknown;
         operation?: string;
         error_message?: string | null;
+        ingestProvenance?: {
+          listings_upserted?: number;
+          in_polygon_after?: number;
+          status?: string;
+          portals?: string[];
+        } | null;
       };
       if (!cancelled) {
         setLoadError(null);
         setStatus(scan.status ?? "failed");
         setScanErrorMessage(safeScanMessage(scan.error_message));
         setScanOperation(scan.operation ?? "buy_to_rent");
+        setIngestProvenance(scan.ingestProvenance ?? null);
         if (scan.operation === "buy") setSort("price_asc");
         const parsedPoly = parseScanPolygon(scan.polygon);
         if (parsedPoly) setPolygon(parsedPoly);
@@ -501,6 +522,18 @@ function ScanResultsPageContent() {
               ) : null}
             </p>
           )}
+          {ingestProvenance && (
+            <p className="mx-3 rounded-lg border border-mint/30 bg-mint/5 px-3 py-2 text-[11px] text-ink">
+              Importación:{" "}
+              <strong>{ingestProvenance.listings_upserted ?? 0}</strong> anuncios actualizados
+              {ingestProvenance.in_polygon_after != null
+                ? ` · ${ingestProvenance.in_polygon_after} en zona`
+                : null}
+              {ingestProvenance.portals?.length
+                ? ` · ${ingestProvenance.portals.join(", ")}`
+                : null}
+            </p>
+          )}
           <div className="mx-3">
             <button
               type="button"
@@ -563,7 +596,19 @@ function ScanResultsPageContent() {
               </p>
             )}
             {(usesRoi ? profitableRows : sortedRows).map((row) => (
-              <ResultListingCard key={row.listing.id} {...scanCardProps(row)} />
+              <div key={row.listing.id} className="flex flex-col gap-1">
+                {usesRoi && (
+                  <p className="px-1 text-[10px] text-ink-muted">
+                    ROI trazable: {row.comparables_count ?? row.listing.listing_investment?.comparables_count ?? 0}{" "}
+                    comparables alquiler
+                    {row.rent_confidence || row.listing.listing_investment?.rent_confidence
+                      ? ` · conf. ${(row.rent_confidence ?? row.listing.listing_investment?.rent_confidence ?? "").toLowerCase()}`
+                      : ""}
+                    {row.ranking_relaxed ? " · ranking ampliado (filtros relajados)" : ""}
+                  </p>
+                )}
+                <ResultListingCard {...scanCardProps(row)} />
+              </div>
             ))}
             {usesRoi && lowProfitRows.length > 0 && (
               <>
