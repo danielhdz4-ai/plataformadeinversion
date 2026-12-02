@@ -29,7 +29,10 @@ const rows = inputs.map((l) => {
       yearBuilt: l.yearBuilt,
       scrapedAt: l.scrapedAt,
     },
-    { itpPct: l.itpPct ?? 10 }
+    {
+      itpPct: l.itpPct ?? 10,
+      saleComps: l.saleComps ?? [],
+    }
   );
   return {
     listing_id: l.id,
