@@ -7,7 +7,7 @@
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @pi/roi-engine test",
+    "test": "pnpm --filter @pi/roi-engine test && pnpm --filter @pi/engine test",
     "db:apply": "node scripts/db-apply.mjs",
     "scrape:barcelona": "node --env-file=.env.local scripts/jobs/scrape-bcn-metro.mjs",
     "scrape:bcn-metro": "node --env-file=.env.local scripts/jobs/scrape-bcn-metro.mjs",

@@ -1,0 +1,78 @@
+/**
+ * Ejecuta analyzeListing en lote (import dinámico del paquete compilado).
+ */
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+
+const raw = readFileSync(0, "utf8");
+const inputs = JSON.parse(raw);
+
+const { analyzeListing, ENGINE_VERSION } = await import(
+  join(root, "packages/engine/dist/index.js")
+);
+
+const rows = inputs.map((l) => {
+  const analysis = analyzeListing(
+    {
+      id: l.id,
+      price: l.price,
+      sqmListing: l.sqmListing,
+      sqmCatastro: l.sqmCatastro,
+      postalCode: l.postalCode,
+      ccaa: l.ccaa,
+      city: l.city,
+      propertyKind: l.propertyKind,
+      title: l.title,
+      yearBuilt: l.yearBuilt,
+      scrapedAt: l.scrapedAt,
+    },
+    { itpPct: l.itpPct ?? 10 }
+  );
+  return {
+    listing_id: l.id,
+    engine_version: ENGINE_VERSION,
+    inputs_hash: analysis.inputsHash,
+    computed_at: new Date().toISOString(),
+    valuation_low: analysis.valuation.valuationLow,
+    valuation_mid: analysis.valuation.valuationMid,
+    valuation_high: analysis.valuation.valuationHigh,
+    valuation_method: analysis.valuation.valuationMethod,
+    valuation_n_comps: analysis.valuation.valuationNComps,
+    valuation_dispersion: analysis.valuation.valuationDispersion,
+    valuation_confidence: analysis.valuation.valuationConfidence,
+    discount_mid_pct: analysis.valuation.discountMidPct,
+    discount_conservative_pct: analysis.valuation.discountConservativePct,
+    discount_verified: analysis.valuation.discountVerified,
+    rent_low: analysis.rent.rentLow,
+    rent_mid: analysis.rent.rentMid,
+    rent_high: analysis.rent.rentHigh,
+    rent_basis: analysis.rent.rentBasis,
+    rent_n_comps: analysis.rent.rentNComps,
+    rent_confidence: analysis.rent.rentConfidence,
+    reno_scope: analysis.renovation.renoScope,
+    reno_low: analysis.renovation.renoLow,
+    reno_mid: analysis.renovation.renoMid,
+    reno_high: analysis.renovation.renoHigh,
+    reno_basis: analysis.renovation.renoBasis,
+    reno_confidence: analysis.renovation.renoConfidence,
+    total_cost: analysis.deal.totalCost,
+    roi_gross_pct: analysis.deal.roiGrossPct,
+    roi_net_pct: analysis.deal.roiNetPct,
+    roi_gross_low: analysis.deal.roiGrossLow,
+    roi_gross_high: analysis.deal.roiGrossHigh,
+    roi_net_low: analysis.deal.roiNetLow,
+    roi_net_high: analysis.deal.roiNetHigh,
+    cash_on_cash_pct: analysis.deal.cashOnCashPct,
+    score: analysis.score.score,
+    score_adjusted: analysis.score.scoreAdjusted,
+    score_breakdown: analysis.score.breakdown,
+    data_confidence: analysis.score.dataConfidence,
+    flags: analysis.score.flags,
+    needs_review: analysis.score.needsReview,
+  };
+});
+
+console.log(JSON.stringify(rows));

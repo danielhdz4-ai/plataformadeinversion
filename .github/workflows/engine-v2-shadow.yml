@@ -1,0 +1,31 @@
+name: ENGINE v2 shadow (listing_analysis)
+
+on:
+  schedule:
+  # 10:15 UTC (~11:15 Madrid), tras precómputo nocturno cuando ENGINE_V2=1 en repo secrets
+    - cron: "15 10 * * *"
+  workflow_dispatch:
+
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    if: vars.ENGINE_V2 == '1' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      with:
+        version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pi/roi-engine build && pnpm --filter @pi/engine build
+      - run: pnpm --filter @pi/engine test
+      - name: Analyze shadow batch
+        run: node scripts/jobs/analyze-listings-shadow.mjs
+        env:
+          ENGINE_V2: "1"
+          ENGINE_SHADOW_LIMIT: "300"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
