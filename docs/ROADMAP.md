@@ -66,7 +66,7 @@
 | P3.2 | Comparador de 2–4 inmuebles | 🟢 |
 | P3.3 | Informe PDF de inversión con branding | 🔴 |
 | P3.4 | Landing pública + SEO (por CP, ciudad, provincia) | 🔴 |
-| P3.5 | Modo mapa con heatmap de rentabilidad por CP | 🔴 |
+| P3.5 | Modo mapa con heatmap de rentabilidad por CP | 🟡 |
 | P3.6 | Calculadora de reforma y costes de compra por CCAA | 🟡 |
 
 ## P4 — Negocio

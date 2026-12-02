@@ -70,7 +70,9 @@ function ExplorarPageContent() {
   const [requestSent, setRequestSent] = useState(false);
   const [summaryMode, setSummaryMode] = useState<"whole" | "rooms">("whole");
   const [showIneLayer, setShowIneLayer] = useState(false);
+  const [showRoiHeatmap, setShowRoiHeatmap] = useState(false);
   const [censusOverlay, setCensusOverlay] = useState<MapFeatureCollection | null>(null);
+  const [roiHeatmapOverlay, setRoiHeatmapOverlay] = useState<MapFeatureCollection | null>(null);
   const lastZoomRef = useRef(12);
   const [cpQuery, setCpQuery] = useState("");
   const [cpLoading, setCpLoading] = useState(false);
@@ -84,6 +86,9 @@ function ExplorarPageContent() {
   const [refineOpen, setRefineOpen] = useState(false);
   const [censusStatus, setCensusStatus] = useState<
     "off" | "zoom" | "loading" | "ok" | "empty" | "error"
+  >("off");
+  const [roiHeatmapStatus, setRoiHeatmapStatus] = useState<
+    "off" | "zoom" | "loading" | "ok" | "empty" | "error" | "schema"
   >("off");
   const cpLoadSeq = useRef(0);
   const mapLoadSeq = useRef(0);
@@ -160,6 +165,39 @@ function ExplorarPageContent() {
   const explorarReturnTo = useMemo(
     () => (selected ? `/app/explorar?listing=${selected}` : "/app/explorar"),
     [selected]
+  );
+
+  const ROI_HEATMAP_MIN_ZOOM = 7;
+  const ROI_HEATMAP_MAX_ZOOM = 12.5;
+
+  const loadRoiHeatmap = useCallback(
+    async (bbox: [number, number, number, number], zoom: number) => {
+      if (!showRoiHeatmap) {
+        setRoiHeatmapOverlay(null);
+        setRoiHeatmapStatus("off");
+        return;
+      }
+      if (zoom < ROI_HEATMAP_MIN_ZOOM || zoom > ROI_HEATMAP_MAX_ZOOM) {
+        setRoiHeatmapOverlay(null);
+        setRoiHeatmapStatus("zoom");
+        return;
+      }
+      setRoiHeatmapStatus("loading");
+      const [minLng, minLat, maxLng, maxLat] = bbox;
+      const res = await fetch(
+        `/api/map/roi-heatmap?minLng=${minLng}&minLat=${minLat}&maxLng=${maxLng}&maxLat=${maxLat}&zoom=${zoom}`
+      );
+      const data = (await res.json()) as MapFeatureCollection & { error?: string; code?: string };
+      if (!res.ok) {
+        setRoiHeatmapOverlay(null);
+        setRoiHeatmapStatus(res.status === 503 ? "schema" : "error");
+        return;
+      }
+      const n = data.features?.length ?? 0;
+      setRoiHeatmapOverlay(n ? data : null);
+      setRoiHeatmapStatus(n ? "ok" : "empty");
+    },
+    [showRoiHeatmap]
   );
 
   const loadCensus = useCallback(
@@ -430,8 +468,9 @@ function ExplorarPageContent() {
         setListings(data.features ?? []);
       }
       void loadCensus(bbox, zoom);
+      void loadRoiHeatmap(bbox, zoom);
     },
-    [loadCensus, filters]
+    [loadCensus, loadRoiHeatmap, filters]
   );
 
   useEffect(() => {
@@ -443,6 +482,11 @@ function ExplorarPageContent() {
     const bbox = lastBboxRef.current;
     if (bbox) void loadCensus(bbox, lastZoomRef.current);
   }, [showIneLayer, loadCensus]);
+
+  useEffect(() => {
+    const bbox = lastBboxRef.current;
+    if (bbox) void loadRoiHeatmap(bbox, lastZoomRef.current);
+  }, [showRoiHeatmap, loadRoiHeatmap]);
 
   const listingIds = useMemo(() => {
     const ids = listings.slice(0, 55).map((l) => l.id);
@@ -583,6 +627,7 @@ function ExplorarPageContent() {
     initialView: SPAIN_VIEW,
     maxPins: 200 as const,
     censusOverlay,
+    roiHeatmapOverlay,
     className: "absolute inset-0 h-full w-full",
   };
 
@@ -648,6 +693,9 @@ function ExplorarPageContent() {
         onRefineOpenChange={setRefineOpen}
         showIneLayer={showIneLayer}
         onShowIneLayerChange={setShowIneLayer}
+        showRoiHeatmap={showRoiHeatmap}
+        onShowRoiHeatmapChange={setShowRoiHeatmap}
+        roiHeatmapStatus={roiHeatmapStatus}
       />
 
       {showIneLayer && censusStatus !== "off" && (
@@ -657,6 +705,18 @@ function ExplorarPageContent() {
           {censusStatus === "error" && "Capa INE no disponible."}
           {censusStatus === "ok" && "Secciones INE visibles en el mapa."}
           {censusStatus === "loading" && "Cargando capa INE…"}
+        </p>
+      )}
+
+      {showRoiHeatmap && roiHeatmapStatus !== "off" && (
+        <p className="px-4 pb-1 text-[11px] text-ink-muted lg:px-8">
+          {roiHeatmapStatus === "zoom" &&
+            "Heatmap ROI: usa zoom 7–12 para ver mediana por CP (aleja un poco el mapa)."}
+          {roiHeatmapStatus === "empty" && "Sin datos ROI agregados en esta vista."}
+          {roiHeatmapStatus === "error" && "Heatmap ROI no disponible."}
+          {roiHeatmapStatus === "schema" && "Heatmap ROI pendiente de migración en Supabase."}
+          {roiHeatmapStatus === "ok" && "Verde = mayor ROI bruto mediano por CP · rojo = menor."}
+          {roiHeatmapStatus === "loading" && "Calculando heatmap por CP…"}
         </p>
       )}
 

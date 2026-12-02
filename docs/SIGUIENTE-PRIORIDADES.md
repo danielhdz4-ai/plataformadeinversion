@@ -43,9 +43,10 @@
 |-----------|-----|
 | 1 | Ficha **full-bleed** (P3.1b) |
 | 2 | **Onboarding** primer scan &lt; 60 s (P4.2) |
-| 3 | **Heatmap ROI** por CP en mapa (P3.5) |
+| 3 | **Heatmap ROI** por CP en mapa (P3.5) | 🟡 capa en Explorar + RPC `roi_heatmap_by_cp_in_bbox` |
 | 4 | **PDF informe** marca (P3.3) |
 | 5 | **SEO** landings CP/ciudad (P3.4) |
+| — | **Scan express** onboarding | 🟡 `?demo=1` La Barceloneta |
 
 ## P4 — Negocio
 
