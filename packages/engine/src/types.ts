@@ -1,4 +1,4 @@
-export const ENGINE_VERSION = "v2-shadow-0.2.0" as const;
+export const ENGINE_VERSION = "v2-shadow-0.3.0" as const;
 
 export type DataConfidence = "A" | "B" | "C";
 
@@ -112,6 +112,8 @@ export type AnalysisContext = {
     esEstimado?: boolean;
   } | null;
   serpaviRentM2?: number | null;
+  /** €/m² mes desde `rent_stats_by_postal`. */
+  cpRentM2?: number | null;
   cpSaleM2?: number | null;
 };
 

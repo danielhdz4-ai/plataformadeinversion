@@ -92,10 +92,19 @@ function heuristicRent(sale, compsGlobal) {
   };
 }
 
+function rentLooksPriceCapped(rentEst, price) {
+  if (!Number.isFinite(price) || price <= 0) return false;
+  const cap = Math.round(price * 0.0065);
+  return Math.abs(rentEst - cap) <= 2;
+}
+
 async function upsertInvestment(saleId, price, rentEst, confidence, comparablesCount) {
   const capped = capRentEstForSalePrice(rentEst, price);
   if (capped == null) return false;
   rentEst = capped;
+  if (rentLooksPriceCapped(rentEst, price) && confidence !== "low") {
+    confidence = "low";
+  }
   const roi = (rentEst * 12) / Number(price);
   const { error: upErr } = await supabase.from("listing_investment").upsert(
     {

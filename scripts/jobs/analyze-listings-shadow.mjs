@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { attachSaleCompPools } from "./lib/load-sale-comps-context.mjs";
+import { attachRentContext } from "./lib/load-rent-context.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const limit = Number(process.env.ENGINE_SHADOW_LIMIT ?? "200");
@@ -61,6 +62,7 @@ let payload = (rows ?? []).map((r) => {
 });
 
 payload = await attachSaleCompPools(supabase, payload);
+payload = await attachRentContext(supabase, payload);
 
 const runner = join(root, "scripts/jobs/lib/run-engine-shadow.mjs");
 const child = spawnSync(process.execPath, [runner], {
