@@ -10,9 +10,11 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { attachSaleCompPools } from "./lib/load-sale-comps-context.mjs";
 import { attachRentContext } from "./lib/load-rent-context.mjs";
+import { attachCpSaleM2 } from "./lib/load-cp-sale-m2.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const limit = Number(process.env.ENGINE_SHADOW_LIMIT ?? "200");
+const offset = Math.max(0, Number(process.env.ENGINE_SHADOW_OFFSET ?? "0"));
 
 if (process.env.ENGINE_V2 !== "1" && process.env.ENGINE_V2 !== "true") {
   console.log("ENGINE_V2 no activo; salida sin cambios.");
@@ -39,7 +41,7 @@ const { data: rows, error } = await supabase
   .eq("status", "active")
   .eq("operation", "sale")
   .order("scraped_at", { ascending: false })
-  .limit(limit);
+  .range(offset, offset + limit - 1);
 
 if (error) throw error;
 
@@ -62,6 +64,7 @@ let payload = (rows ?? []).map((r) => {
 });
 
 payload = await attachSaleCompPools(supabase, payload);
+payload = await attachCpSaleM2(supabase, payload);
 payload = await attachRentContext(supabase, payload);
 
 const runner = join(root, "scripts/jobs/lib/run-engine-shadow.mjs");
@@ -70,6 +73,7 @@ const child = spawnSync(process.execPath, [runner], {
   encoding: "utf8",
   cwd: root,
   env: process.env,
+  maxBuffer: 64 * 1024 * 1024,
 });
 if (child.status !== 0) {
   console.error(child.stderr || child.stdout);
@@ -89,3 +93,12 @@ for (const row of analyses) {
   upserted++;
 }
 console.log("listing_analysis sombra:", upserted, "/", analyses.length);
+
+if (upserted > 0 && process.env.ENGINE_V2_SYNC_LISTINGS !== "0") {
+  const sync = spawnSync(
+    process.execPath,
+    [join(root, "scripts/jobs/sync-engine-v2-to-listings.mjs")],
+    { cwd: root, env: process.env, stdio: "inherit" }
+  );
+  if (sync.status !== 0) process.exit(sync.status ?? 1);
+}

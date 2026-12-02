@@ -17,6 +17,10 @@ export type OpportunityMetrics = {
   renovationPotential?: boolean | null;
   /** Bajada de precio verificada (%). */
   priceDropPct?: number | null;
+  engineV2?: boolean;
+  discountVerified?: boolean;
+  needsReview?: boolean;
+  dataConfidence?: string | null;
 };
 
 export type OpportunityListingInput = {
@@ -178,6 +182,44 @@ export function computeOpportunityScore(parts: {
 
   if (!hasSignal) return null;
   return clamp(Math.round(score), 0, 100);
+}
+
+/** Métricas precalculadas del feed/API (motor v2 en `listings` + overlay). */
+export function opportunityMetricsFromFeed(input: {
+  price: number;
+  sqm?: number | null;
+  roi?: number | null;
+  sourcePortal?: string | null;
+  title?: string | null;
+  sourceUrl?: string | null;
+  scrapedAt?: string | null;
+  rentConfidence?: string | null;
+  opportunityScore?: number | null;
+  discountPct?: number | null;
+  valuationMid?: number | null;
+  priceDropPct?: number | null;
+  engineV2?: boolean;
+  discountVerified?: boolean;
+  needsReview?: boolean;
+  dataConfidence?: string | null;
+}): OpportunityMetrics | null {
+  if (input.opportunityScore == null && input.discountPct == null) return null;
+  const age = scrapedAgeDays(input.scrapedAt);
+  return {
+    sellerKind: classifySellerKind(input),
+    valuationMid: input.valuationMid ?? null,
+    valuationLow: null,
+    valuationHigh: null,
+    discountPct: input.discountPct ?? null,
+    opportunityScore: input.opportunityScore ?? null,
+    valuationConfidence: input.dataConfidence === "A" ? "high" : input.dataConfidence === "B" ? "medium" : "low",
+    scrapedAgeDays: age,
+    priceDropPct: input.priceDropPct ?? null,
+    engineV2: Boolean(input.engineV2),
+    discountVerified: input.discountVerified,
+    needsReview: input.needsReview,
+    dataConfidence: input.dataConfidence ?? null,
+  };
 }
 
 export function computeOpportunityMetrics(

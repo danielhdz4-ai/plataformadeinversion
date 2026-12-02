@@ -4,6 +4,14 @@ import { useEffect, useState } from "react";
 
 type Stats = {
   listings: { saleActive: number; rentActive: number; saleByPortal?: Record<string, number> };
+  quality?: {
+    engineCatalog?: {
+      sale_active_total?: number;
+      with_analysis?: number;
+      verified_discount?: number;
+      new_7d?: number;
+    } | null;
+  };
   lastScrape?: {
     source: string;
     status: string;
@@ -31,6 +39,18 @@ export function PlatformStatsBar() {
         <strong className="text-white">{stats?.listings.saleActive ?? "—"}</strong> venta ·{" "}
         <strong className="text-white">{stats?.listings.rentActive ?? "—"}</strong> alquiler
       </span>
+      {stats?.quality?.engineCatalog?.with_analysis != null ? (
+        <>
+          <span className="text-ink-muted">|</span>
+          <span>
+            Analizados motor v2:{" "}
+            <strong className="text-white">{stats.quality.engineCatalog.with_analysis}</strong>
+            {stats.quality.engineCatalog.verified_discount != null
+              ? ` · descuento verificado: ${stats.quality.engineCatalog.verified_discount}`
+              : null}
+          </span>
+        </>
+      ) : null}
       <span className="text-ink-muted">|</span>
       <span>
         Último scrape:{" "}

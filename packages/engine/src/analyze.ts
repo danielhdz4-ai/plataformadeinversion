@@ -8,6 +8,8 @@ import { pickDataConfidence, scoreListing } from "./score-listing.js";
 import type { AnalysisContext, ListingAnalysis, ListingInput } from "./types.js";
 import { ENGINE_VERSION } from "./types.js";
 import { valuate } from "./valuate.js";
+import { flagsFromListingText } from "./listing-flags.js";
+import { calibrateRankingScore } from "./cohort-calibrate.js";
 
 /** Motor orquestador v2 — determinista, sin I/O. */
 export function analyzeListing(
@@ -20,15 +22,21 @@ export function analyzeListing(
   const rent = estimateRent(listing, ctx);
   const renovation = estimateRenovation(listing);
   const deal = computeDeal(listing, valuation, rent, renovation, itpPct);
-  const dataConfidence = pickDataConfidence(valuation, rent, sqm.flags);
+  const textFlags = flagsFromListingText(listing.title, listing.description);
+  const allFlags = [...new Set([...sqm.flags, ...textFlags])];
+  const dataConfidence = pickDataConfidence(valuation, rent, allFlags);
+  const listingAgeDays = listing.scrapedAt ? daysSinceIso(listing.scrapedAt) : null;
   const score = scoreListing({
     listing,
     valuation,
     rent,
     deal,
-    flags: sqm.flags,
+    renovation,
+    flags: allFlags,
     dataConfidence,
+    ctx: { listingAgeDays, notary: ctx.notary },
   });
+  const scoreForRanking = calibrateRankingScore(score.scoreAdjusted, score.needsReview);
 
   return {
     engineVersion: ENGINE_VERSION,
@@ -37,9 +45,15 @@ export function analyzeListing(
     rent,
     renovation,
     deal,
-    score,
+    score: { ...score, scoreForRanking },
     sqmResolved: sqm.sqm,
     sqmSource: sqm.source,
     sqmMismatchPct: sqm.mismatchPct,
   };
+}
+
+function daysSinceIso(iso: string): number {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return 999;
+  return Math.max(0, Math.floor((Date.now() - t) / 86_400_000));
 }

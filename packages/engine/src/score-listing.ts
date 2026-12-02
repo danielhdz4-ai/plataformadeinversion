@@ -2,10 +2,12 @@ import type {
   DataConfidence,
   DealNumbersV2,
   ListingInput,
+  RenovationEstimate,
   RentEstimate,
   ScoreResult,
   ValuationResult,
 } from "./types.js";
+import type { AnalysisContext } from "./types.js";
 import { ENGINE_VERSION } from "./types.js";
 
 const WEIGHTS = {
@@ -30,8 +32,10 @@ export function scoreListing(input: {
   deal: DealNumbersV2;
   flags: string[];
   dataConfidence: DataConfidence;
+  renovation: RenovationEstimate;
+  ctx?: { listingAgeDays?: number | null; notary?: AnalysisContext["notary"] };
 }): ScoreResult {
-  const { valuation, rent, deal, flags, dataConfidence } = input;
+  const { valuation, rent, deal, renovation, flags, dataConfidence, ctx } = input;
   const parts: ScoreResult["breakdown"] = [];
 
   const disc = valuation.discountConservativePct ?? valuation.discountMidPct ?? 0;
@@ -62,12 +66,49 @@ export function scoreListing(input: {
     contribution: riskRaw * WEIGHTS.risk,
   });
 
+  const ops = ctx?.notary?.operationsCount ?? 0;
+  const liquidityRaw = clamp(ops / 2, 0, 50);
+  parts.push({
+    id: "liquidity",
+    label: "Liquidez zona",
+    weight: WEIGHTS.liquidity,
+    raw: liquidityRaw,
+    contribution: liquidityRaw * WEIGHTS.liquidity,
+  });
+
+  const age = ctx?.listingAgeDays;
+  const freshnessRaw = age == null ? 20 : age <= 14 ? 50 : age <= 45 ? 35 : age <= 90 ? 22 : 10;
+  parts.push({
+    id: "freshness",
+    label: "Frescura",
+    weight: WEIGHTS.freshness,
+    raw: freshnessRaw,
+    contribution: freshnessRaw * WEIGHTS.freshness,
+  });
+
+  const price = input.listing.price;
+  const capexRaw =
+    renovation.renoMid != null && price > 0
+      ? clamp(45 - (renovation.renoMid / price) * 100, 0, 45)
+      : 28;
+  parts.push({
+    id: "capex",
+    label: "Reforma necesaria",
+    weight: WEIGHTS.capex,
+    raw: capexRaw,
+    contribution: capexRaw * WEIGHTS.capex,
+  });
+
   let raw = parts.reduce((a, p) => a + p.contribution, 0);
   raw = clamp(raw, 0, 100);
 
   const highDiscountUnverified =
     valuation.discountMidPct != null && valuation.discountMidPct > 30 && !valuation.discountVerified;
+  const hardRisk = flags.some((f) =>
+    ["ocupado", "subasta", "reservado", "nuda_propiedad", "ruina"].includes(f)
+  );
   const needsReview =
+    hardRisk ||
     flags.includes("sqm_mismatch") ||
     rent.rentBasis === "heuristic" ||
     valuation.valuationConfidence === "C" ||
@@ -91,6 +132,7 @@ export function scoreListing(input: {
   return {
     score: Math.round(raw),
     scoreAdjusted,
+    scoreForRanking: scoreAdjusted,
     dataConfidence,
     breakdown: parts,
     topReasons: topReasons.slice(0, 3),

@@ -30,8 +30,10 @@ export function valuate(listing: ListingInput, ctx: AnalysisContext): ValuationR
   }
 
   const pool = ctx.saleComps ?? [];
-  const comps = selectSaleComps(listing.id, sqm, listing.propertyKind, pool, 4);
-  if (comps.length >= 4) {
+  let comps = selectSaleComps(listing.id, sqm, listing.propertyKind, pool, 4, 0.3);
+  if (comps.length < 4) comps = selectSaleComps(listing.id, sqm, listing.propertyKind, pool, 4, 0.45);
+  if (comps.length < 3) comps = selectSaleComps(listing.id, sqm, listing.propertyKind, pool, 3, 0.5);
+  if (comps.length >= 3) {
     const perM2 = comps.map((c) => c.price / c.sqm!);
     perM2.sort((a, b) => a - b);
     const p25 = percentile(perM2, 25);
@@ -47,7 +49,9 @@ export function valuate(listing: ListingInput, ctx: AnalysisContext): ValuationR
         ? "A"
         : comps.length >= 4
           ? "B"
-          : "C";
+          : comps.length >= 3
+            ? "C"
+            : "C";
     const discountMidPct = mid > 0 ? ((mid - price) / mid) * 100 : null;
     const discountConservativePct = low > 0 ? ((low - price) / low) * 100 : null;
     const verified =

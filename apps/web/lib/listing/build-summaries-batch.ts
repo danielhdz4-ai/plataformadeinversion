@@ -6,6 +6,8 @@ import { fetchSerpaviForListings } from "@/lib/listing/serpavi-query";
 import { fetchItpPctForCcaa } from "@/lib/listing/tax-itp";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isEngineV2Active } from "@/lib/engine-v2/constants";
+import { loadAnalysisByListingIds, overlayAnalysisOnSummary } from "@/lib/engine-v2/load-analysis-map";
 
 export type ListingRowForSummary = {
   id: string;
@@ -99,6 +101,13 @@ export async function buildSummariesBatch(
       null,
       serpaviById.get(row.id) ?? null
     );
+  }
+
+  if (isEngineV2Active()) {
+    const map = await loadAnalysisByListingIds(Object.keys(summaries));
+    for (const id of Object.keys(summaries)) {
+      summaries[id] = overlayAnalysisOnSummary(summaries[id]!, map.get(id));
+    }
   }
 
   return summaries;

@@ -54,6 +54,10 @@ type OppRow = {
   discountPct?: number | null;
   valuationMid?: number | null;
   summary?: ListingSummary | null;
+  scoreVersion?: string | null;
+  discountVerified?: boolean;
+  needsReview?: boolean;
+  dataConfidence?: string | null;
 };
 
 type ViewMode = "grid" | "list" | "map";
@@ -667,6 +671,13 @@ function OportunidadesPageContent() {
     compareSelected: compareIds.includes(row.id),
     onCompareToggle: () => toggleCompare(row.id),
     teaserLocked: row.teaserLocked,
+    feedOpportunityScore: row.score,
+    feedDiscountPct: row.discountPct,
+    feedValuationMid: row.valuationMid,
+    feedEngineV2: Boolean(row.scoreVersion),
+    feedDiscountVerified: row.discountVerified,
+    feedNeedsReview: row.needsReview,
+    feedDataConfidence: row.dataConfidence,
   });
 
   const compareListings: CompareListing[] = useMemo(

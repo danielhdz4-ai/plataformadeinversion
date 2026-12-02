@@ -60,6 +60,12 @@ export async function GET() {
   const investmentCoveragePct =
     saleN > 0 ? Math.round(((withInvestment ?? 0) / saleN) * 1000) / 10 : null;
 
+  let engineCatalog: Record<string, number> | null = null;
+  const { data: catRaw, error: catErr } = await admin.rpc("catalog_stats", { p_cp: null });
+  if (!catErr && catRaw && typeof catRaw === "object") {
+    engineCatalog = catRaw as Record<string, number>;
+  }
+
   return NextResponse.json({
     listings: {
       saleActive: saleN,
@@ -70,6 +76,7 @@ export async function GET() {
       opportunities: opportunities ?? 0,
       investmentCoveragePct,
       highConfRoiHint: "ROI visible solo con rent_confidence defendible",
+      engineCatalog,
     },
     scrapeRuns: runs ?? [],
     lastScrape: lastCompleted,

@@ -10,11 +10,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const raw = readFileSync(0, "utf8");
 const inputs = JSON.parse(raw);
 
-const { analyzeListing, ENGINE_VERSION } = await import(
+const { analyzeListing, ENGINE_VERSION, cohortKey, percentileWithinCohort } = await import(
   join(root, "packages/engine/dist/index.js")
 );
 
-const rows = inputs.map((l) => {
+const analyzed = inputs.map((l) => {
   const analysis = analyzeListing(
     {
       id: l.id,
@@ -34,9 +34,11 @@ const rows = inputs.map((l) => {
       saleComps: l.saleComps ?? [],
       rentComps: l.rentComps ?? [],
       cpRentM2: l.cpRentM2 ?? null,
+      cpSaleM2: l.cpSaleM2 ?? null,
     }
   );
   return {
+    meta: { ccaa: l.ccaa, propertyKind: l.propertyKind },
     listing_id: l.id,
     engine_version: ENGINE_VERSION,
     inputs_hash: analysis.inputsHash,
@@ -73,11 +75,27 @@ const rows = inputs.map((l) => {
     cash_on_cash_pct: analysis.deal.cashOnCashPct,
     score: analysis.score.score,
     score_adjusted: analysis.score.scoreAdjusted,
+    score_for_ranking: analysis.score.scoreForRanking,
     score_breakdown: analysis.score.breakdown,
     data_confidence: analysis.score.dataConfidence,
     flags: analysis.score.flags,
     needs_review: analysis.score.needsReview,
   };
 });
+
+const cohorts = new Map();
+for (const row of analyzed) {
+  const key = cohortKey(row.meta.ccaa, row.meta.propertyKind);
+  if (!cohorts.has(key)) cohorts.set(key, []);
+  cohorts.get(key).push(row);
+}
+for (const group of cohorts.values()) {
+  const scores = group.map((r) => r.score_for_ranking);
+  for (const row of group) {
+    row.score_for_ranking = percentileWithinCohort(row.score_for_ranking, scores);
+  }
+}
+
+const rows = analyzed.map(({ meta: _m, ...row }) => row);
 
 console.log(JSON.stringify(rows));
