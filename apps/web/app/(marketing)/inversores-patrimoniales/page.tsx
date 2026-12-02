@@ -2,6 +2,7 @@ import { PageHero } from "@/components/marketing/PageHero";
 import { ImageSlot } from "@/components/ui/ImageSlot";
 import { SectionShell } from "@/components/ui/SectionShell";
 import { InvestorLeadForm } from "@/components/vender/InvestorLeadForm";
+import { LEGAL } from "@/lib/legal-config";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
@@ -32,6 +33,15 @@ export default function InversoresPage() {
             Formulario de alta
           </h2>
           <InvestorLeadForm sourcePage="/inversores-patrimoniales" />
+          <p className="mt-6 text-center text-sm text-[var(--ds-mute)]">
+            ¿Prefieres correo?{" "}
+            <a
+              href={`mailto:${LEGAL.email}?subject=${encodeURIComponent("Alta inversor patrimonial")}&body=${encodeURIComponent("Hola,\n\nMe gustaría registrarme como inversor patrimonial.\n\n")}`}
+              className="font-medium text-[var(--ds-fg)] underline underline-offset-4"
+            >
+              Escríbenos a {LEGAL.email}
+            </a>
+          </p>
         </div>
       </SectionShell>
     </>
