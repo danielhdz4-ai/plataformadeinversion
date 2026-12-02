@@ -6,6 +6,7 @@ import type { AssetTypeId } from "@/content/vender";
 import { ASSET_TYPES } from "@/content/vender";
 import { VALUATION_NOTICE } from "@/lib/legal-config";
 import { AssetPictogram } from "./AssetPictogram";
+import { leadFormUi } from "./lead-form-ui";
 
 const STORAGE_KEY = "ri-owner-lead-v1";
 
@@ -142,9 +143,12 @@ export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string
       setError("Elige un tipo de activo.");
       return;
     }
-    if (state.step === 2 && (!state.municipality.trim() || !state.surfaceM2.trim())) {
-      setError("Indica municipio y superficie aproximada.");
-      return;
+    if (state.step === 2) {
+      const m2 = Number(state.surfaceM2);
+      if (!state.municipality.trim() || !state.surfaceM2.trim() || !Number.isFinite(m2) || m2 <= 0) {
+        setError("Indica municipio y superficie aproximada (m²) válida.");
+        return;
+      }
     }
     if (state.step === 3 && !state.occupancy) {
       setError("Indica la situación del inmueble.");
@@ -164,9 +168,12 @@ export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string
 
   if (done) {
     return (
-      <div className="rounded-2xl border border-line bg-surface p-8 text-center">
-        <p className="font-heading text-xl text-ink">Hemos recibido tu solicitud</p>
-        <p className="mt-3 text-sm text-ink-muted">Te escribiremos a {state.email} cuando revisemos la información.</p>
+      <div className={`${leadFormUi.card} text-center`}>
+        <p className="font-heading text-xl text-[var(--ds-fg)]">Hemos recibido tu solicitud</p>
+        <p className="mt-3 text-sm text-[var(--ds-mute)]">
+          Te hemos enviado un correo de confirmación a <strong className="text-[var(--ds-fg)]">{state.email}</strong>. Cuando
+          revisemos la información te escribiremos de nuevo.
+        </p>
       </div>
     );
   }
@@ -174,29 +181,29 @@ export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string
   return (
     <form
       id={formId}
-      className="relative rounded-2xl border border-line bg-surface p-6 sm:p-8"
+      className={leadFormUi.card}
       onSubmit={(e) => {
         e.preventDefault();
         next();
       }}
     >
-      <p className="text-center text-[11px] font-medium uppercase tracking-widest text-ink-muted">{VALUATION_NOTICE}</p>
-      <div className="mt-4 h-px w-full bg-line">
-        <div className="h-px bg-lime transition-all" style={{ width: `${progress}%` }} aria-hidden />
+      <p className={`text-center text-[11px] font-medium uppercase tracking-widest ${leadFormUi.muted}`}>{VALUATION_NOTICE}</p>
+      <div className={`mt-4 ${leadFormUi.progressTrack}`}>
+        <div className="h-px bg-lime-300 transition-all" style={{ width: `${progress}%` }} aria-hidden />
       </div>
-      <p className="mt-2 text-right text-[11px] text-ink-muted" aria-live="polite">
+      <p className={`mt-2 text-right text-[11px] ${leadFormUi.muted}`} aria-live="polite">
         Paso {state.step} de {totalSteps}
       </p>
 
       {state.step === 1 && (
         <fieldset className="mt-6">
-          <legend className="font-heading text-lg text-ink">Tipo de activo</legend>
+          <legend className="font-heading text-lg text-[var(--ds-fg)]">Tipo de activo</legend>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {ASSET_TYPES.map((a) => (
               <label
                 key={a.id}
-                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition ${
-                  state.assetType === a.id ? "border-lime bg-lime/5" : "border-line hover:border-ink/30"
+                className={`${leadFormUi.option} ${
+                  state.assetType === a.id ? leadFormUi.optionOn : leadFormUi.optionOff
                 }`}
               >
                 <input
@@ -206,8 +213,8 @@ export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string
                   checked={state.assetType === a.id}
                   onChange={() => set({ assetType: a.id })}
                 />
-                <AssetPictogram id={a.id} className="shrink-0 text-ink" size={40} />
-                <span className="text-sm font-medium text-ink">
+                <AssetPictogram id={a.id} className="shrink-0 text-[var(--ds-fg)]" size={40} />
+                <span className="text-sm font-medium text-[var(--ds-fg)]">
                   {a.h1.replace(/^Vende tu /, "").replace(/^Vende /, "")}
                 </span>
               </label>
@@ -218,38 +225,38 @@ export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string
 
       {state.step === 2 && (
         <div className="mt-6 space-y-4">
-          <label className="block text-sm">
-            Municipio <span className="text-lime">*</span>
+          <label className={leadFormUi.label}>
+            Municipio <span className="text-[var(--ds-accent-line)]">*</span>
             <input
-              className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink"
+              className={leadFormUi.control}
               value={state.municipality}
               onChange={(e) => set({ municipality: e.target.value })}
               autoComplete="address-level2"
             />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm">
+            <label className={leadFormUi.label}>
               Código postal
-              <input className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" value={state.postalCode} onChange={(e) => set({ postalCode: e.target.value })} />
+              <input className={leadFormUi.control} value={state.postalCode} onChange={(e) => set({ postalCode: e.target.value })} />
             </label>
-            <label className="block text-sm">
-              Superficie aproximada (m²) <span className="text-lime">*</span>
+            <label className={leadFormUi.label}>
+              Superficie aproximada (m²) <span className="text-[var(--ds-accent-line)]">*</span>
               <input
-                className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink"
+                className={leadFormUi.control}
                 inputMode="numeric"
                 value={state.surfaceM2}
                 onChange={(e) => set({ surfaceM2: e.target.value })}
               />
             </label>
           </div>
-          <label className="block text-sm">
+          <label className={leadFormUi.label}>
             Barrio (opcional)
-            <input className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" value={state.neighborhood} onChange={(e) => set({ neighborhood: e.target.value })} />
+            <input className={leadFormUi.control} value={state.neighborhood} onChange={(e) => set({ neighborhood: e.target.value })} />
           </label>
-          <label className="block text-sm">
+          <label className={leadFormUi.label}>
             Estado del inmueble
             <input
-              className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink"
+              className={leadFormUi.control}
               placeholder="Ej. a reformar, buen estado, nave en uso…"
               value={state.condition}
               onChange={(e) => set({ condition: e.target.value })}
@@ -260,9 +267,9 @@ export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string
 
       {state.step === 3 && (
         <div className="mt-6 space-y-4">
-          <label className="block text-sm">
-            Situación <span className="text-lime">*</span>
-            <select className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" value={state.occupancy} onChange={(e) => set({ occupancy: e.target.value })}>
+          <label className={leadFormUi.label}>
+            Situación <span className="text-[var(--ds-accent-line)]">*</span>
+            <select className={leadFormUi.control} value={state.occupancy} onChange={(e) => set({ occupancy: e.target.value })}>
               <option value="">Selecciona…</option>
               <option value="libre">Libre</option>
               <option value="alquilado">Alquilado con contrato</option>
@@ -270,18 +277,18 @@ export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string
               <option value="otro">Otra situación</option>
             </select>
           </label>
-          <label className="block text-sm">
+          <label className={leadFormUi.label}>
             Expectativa de precio (€, opcional)
             <input
-              className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink"
+              className={leadFormUi.control}
               inputMode="numeric"
               value={state.expectedPrice}
               onChange={(e) => set({ expectedPrice: e.target.value })}
             />
           </label>
-          <label className="block text-sm">
+          <label className={leadFormUi.label}>
             Urgencia
-            <select className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" value={state.urgency} onChange={(e) => set({ urgency: e.target.value })}>
+            <select className={leadFormUi.control} value={state.urgency} onChange={(e) => set({ urgency: e.target.value })}>
               <option value="flexible">Flexible</option>
               <option value="3-meses">En los próximos 3 meses</option>
               <option value="6-meses">En 6 meses o más</option>
@@ -292,37 +299,37 @@ export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string
 
       {state.step === 4 && (
         <div className="mt-6 space-y-4">
-          <label className="block text-sm">
-            Nombre <span className="text-lime">*</span>
-            <input className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" autoComplete="name" value={state.name} onChange={(e) => set({ name: e.target.value })} />
+          <label className={leadFormUi.label}>
+            Nombre <span className="text-[var(--ds-accent-line)]">*</span>
+            <input className={leadFormUi.control} autoComplete="name" value={state.name} onChange={(e) => set({ name: e.target.value })} />
           </label>
-          <label className="block text-sm">
-            Correo <span className="text-lime">*</span>
+          <label className={leadFormUi.label}>
+            Correo <span className="text-[var(--ds-accent-line)]">*</span>
             <input
-              className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink"
+              className={leadFormUi.control}
               type="email"
               autoComplete="email"
               value={state.email}
               onChange={(e) => set({ email: e.target.value })}
             />
           </label>
-          <label className="block text-sm">
+          <label className={leadFormUi.label}>
             Teléfono (opcional)
-            <input className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" type="tel" autoComplete="tel" value={state.phone} onChange={(e) => set({ phone: e.target.value })} />
+            <input className={leadFormUi.control} type="tel" autoComplete="tel" value={state.phone} onChange={(e) => set({ phone: e.target.value })} />
           </label>
-          <label className="block text-sm">
+          <label className={leadFormUi.label}>
             Descripción
             <textarea
-              className="mt-1 min-h-[100px] w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink"
+              className={`${leadFormUi.control} min-h-[100px]`}
               value={state.description}
               onChange={(e) => set({ description: e.target.value })}
             />
           </label>
-          <label className="block text-sm">
+          <label className={leadFormUi.label}>
             Referencia catastral (opcional)
-            <input className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" value={state.cadastralRef} onChange={(e) => set({ cadastralRef: e.target.value })} />
+            <input className={leadFormUi.control} value={state.cadastralRef} onChange={(e) => set({ cadastralRef: e.target.value })} />
           </label>
-          <label className="flex gap-3 text-sm">
+          <label className={`flex gap-3 ${leadFormUi.label}`}>
             <input type="checkbox" checked={state.consentPrivacy} onChange={(e) => set({ consentPrivacy: e.target.checked })} />
             <span>
               Acepto la{" "}
@@ -332,7 +339,7 @@ export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string
               (obligatorio).
             </span>
           </label>
-          <label className="flex gap-3 text-sm">
+          <label className={`flex gap-3 ${leadFormUi.label}`}>
             <input type="checkbox" checked={state.consentTeaser} onChange={(e) => set({ consentTeaser: e.target.checked })} />
             <span>Autorizo presentar una ficha anonimizada a inversores patrimoniales (opcional).</span>
           </label>
@@ -351,7 +358,7 @@ export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string
       />
 
       {error && (
-        <p className="mt-4 text-sm text-red-600" role="alert">
+        <p className="mt-4 text-sm text-[var(--ds-negative)]" role="alert">
           {error}
         </p>
       )}

@@ -202,6 +202,15 @@ export function AssetLandingTemplate({ content }: { content: AssetLandingContent
             <div className="mt-8">
               <OwnerLeadForm sourcePage={`/vender/${content.slug}`} defaultAsset={content.id} />
             </div>
+            <p className="mt-6 text-center text-sm opacity-90">
+              ¿Prefieres correo?{" "}
+              <a
+                href={`mailto:${LEGAL.email}?subject=${encodeURIComponent(`Valoración orientativa — ${content.h1}`)}&body=${encodeURIComponent("Hola,\n\nMe gustaría información sobre vender mi inmueble.\n\n")}`}
+                className="font-medium underline underline-offset-4"
+              >
+                Escríbenos a {LEGAL.email}
+              </a>
+            </p>
           </div>
         </div>
       </section>
