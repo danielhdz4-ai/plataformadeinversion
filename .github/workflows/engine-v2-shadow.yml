@@ -9,7 +9,7 @@ on:
 jobs:
   shadow:
     runs-on: ubuntu-latest
-    if: vars.ENGINE_V2 == '1' || github.event_name == 'workflow_dispatch'
+    if: vars.ENGINE_V2 == '1' || secrets.ENGINE_V2 == '1' || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

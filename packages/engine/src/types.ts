@@ -1,4 +1,4 @@
-export const ENGINE_VERSION = "v2-shadow-0.3.0" as const;
+export const ENGINE_VERSION = "v2-shadow-0.4.0" as const;
 
 export type DataConfidence = "A" | "B" | "C";
 
@@ -74,6 +74,8 @@ export type ScoreBreakdownPart = {
 export type ScoreResult = {
   score: number;
   scoreAdjusted: number;
+  /** Nota para ordenar listados (F4, menos apelmazamiento). */
+  scoreForRanking: number;
   dataConfidence: DataConfidence;
   breakdown: ScoreBreakdownPart[];
   topReasons: string[];
@@ -115,6 +117,8 @@ export type AnalysisContext = {
   /** €/m² mes desde `rent_stats_by_postal`. */
   cpRentM2?: number | null;
   cpSaleM2?: number | null;
+  /** Días desde scraped_at (frescura). */
+  listingAgeDays?: number | null;
 };
 
 export type ListingAnalysis = {
