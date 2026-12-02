@@ -32,9 +32,9 @@ const STEPS: StepDef[] = [
   {
     id: "scan",
     title: "Haz tu scan del mes",
-    hint: "1 búsqueda por zona al mes incluida en Gratis.",
-    href: "/app/scan/nuevo",
-    cta: "Nuevo scan",
+    hint: "Demo en La Barceloneta: zona y filtros listos en un clic.",
+    href: "/app/scan/nuevo?demo=1",
+    cta: "Scan express",
   },
   {
     id: "plans",

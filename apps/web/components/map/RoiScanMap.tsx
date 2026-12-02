@@ -54,6 +54,8 @@ type Props = {
   fitKey?: string;
   /** Capa INE (secciones censales) — GeoJSON FeatureCollection. */
   censusOverlay?: MapFeatureCollection | null;
+  /** Mediana ROI por CP (puntos / círculos en mapa). */
+  roiHeatmapOverlay?: MapFeatureCollection | null;
   /** Tema inicial del mapa (scan/oportunidades: oscuro por defecto). */
   initialTheme?: MapTheme;
 };
@@ -69,6 +71,7 @@ function isInSpain(lng: number, lat: number) {
 
 const POLY_SOURCE = "scan-polygon";
 const CENSUS_SOURCE = "census-sections";
+const ROI_HEATMAP_SOURCE = "roi-heatmap";
 const RADAR_SOURCE = "radar-zone";
 const RADAR_SWEEP_SOURCE = "radar-sweep";
 const RADAR_LIME = "#e0fcb9";
@@ -112,6 +115,73 @@ function paintRadarLayers(map: maplibregl.Map, theme: MapTheme) {
     map.setPaintProperty("radar-sweep-fill", "fill-color", p.fill);
     map.setPaintProperty("radar-sweep-fill", "fill-opacity", p.fillSweep);
   }
+}
+
+function syncRoiHeatmapOverlay(map: maplibregl.Map, data: MapFeatureCollection | null | undefined) {
+  const empty: MapFeatureCollection = { type: "FeatureCollection", features: [] };
+  const fc = data?.features?.length ? data : empty;
+  if (map.getSource(ROI_HEATMAP_SOURCE)) {
+    (map.getSource(ROI_HEATMAP_SOURCE) as maplibregl.GeoJSONSource).setData(fc);
+    return;
+  }
+  if (!data?.features?.length) return;
+  map.addSource(ROI_HEATMAP_SOURCE, { type: "geojson", data: fc });
+  map.addLayer({
+    id: `${ROI_HEATMAP_SOURCE}-glow`,
+    type: "circle",
+    source: ROI_HEATMAP_SOURCE,
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 22, 10, 28, 12, 18],
+      "circle-color": [
+        "interpolate",
+        ["linear"],
+        ["get", "medianRoi"],
+        3.5,
+        "#7f1d1d",
+        5.5,
+        "#ea580c",
+        7,
+        "#ca8a04",
+        8.5,
+        "#65a30d",
+        10,
+        "#16a34a",
+        12,
+        "#e0fcb9",
+      ],
+      "circle-opacity": 0.22,
+      "circle-blur": 0.85,
+    },
+  });
+  map.addLayer({
+    id: `${ROI_HEATMAP_SOURCE}-dots`,
+    type: "circle",
+    source: ROI_HEATMAP_SOURCE,
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 10, 10, 14, 12, 9],
+      "circle-color": [
+        "interpolate",
+        ["linear"],
+        ["get", "medianRoi"],
+        3.5,
+        "#ef4444",
+        5.5,
+        "#f97316",
+        7,
+        "#eab308",
+        8.5,
+        "#84cc16",
+        10,
+        "#22c55e",
+        12,
+        "#e0fcb9",
+      ],
+      "circle-opacity": 0.72,
+      "circle-stroke-width": 1.2,
+      "circle-stroke-color": "#0f172a",
+      "circle-stroke-opacity": 0.35,
+    },
+  });
 }
 
 function syncCensusOverlay(map: maplibregl.Map, data: MapFeatureCollection | null | undefined) {
@@ -248,6 +318,7 @@ export function RoiScanMap({
   mapFitBounds = null,
   fitKey = "",
   censusOverlay = null,
+  roiHeatmapOverlay = null,
   initialTheme = "oscuro",
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -317,12 +388,17 @@ export function RoiScanMap({
   useEffect(() => {
     censusOverlayRef.current = censusOverlay;
   }, [censusOverlay]);
+  const roiHeatmapOverlayRef = useRef(roiHeatmapOverlay);
+  useEffect(() => {
+    roiHeatmapOverlayRef.current = roiHeatmapOverlay;
+  }, [roiHeatmapOverlay]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    syncRoiHeatmapOverlay(map, roiHeatmapOverlay ?? null);
     syncCensusOverlay(map, censusOverlay ?? null);
-  }, [censusOverlay, mapReady]);
+  }, [censusOverlay, roiHeatmapOverlay, mapReady]);
 
   const onBboxRef = useRef(onBboxChange);
   const onPolyRef = useRef(onPolygonChange);
@@ -378,6 +454,7 @@ export function RoiScanMap({
       map.resize();
       appliedThemeRef.current = themeRef.current;
       paintRadarLayers(map, themeRef.current);
+      syncRoiHeatmapOverlay(map, roiHeatmapOverlayRef.current ?? null);
       syncCensusOverlay(map, censusOverlayRef.current ?? null);
       setMapReady(true);
       emitBbox(true);
@@ -448,6 +525,7 @@ export function RoiScanMap({
         applyOscuroContrast(map);
       }
       paintRadarLayers(map, themeRef.current);
+      syncRoiHeatmapOverlay(map, roiHeatmapOverlayRef.current ?? null);
       syncCensusOverlay(map, censusOverlayRef.current ?? null);
       const poly = polygonRef.current;
       if (poly) {

@@ -136,6 +136,8 @@ function NewScanPageContent() {
   const stepRef = useRef(step);
   stepRef.current = step;
   const pickPlaceRef = useRef<(hit: GeocodeHit) => void>(() => {});
+  const demoApplied = useRef(false);
+  const isDemo = searchParams.get("demo") === "1";
 
   const zoneReady = Boolean(polygon && (zoneMode === "draw" ? true : center));
   const areaKm2 = useMemo(() => circleAreaKm2(radiusKm), [radiusKm]);
@@ -164,6 +166,18 @@ function NewScanPageContent() {
     if (!center) return;
     setPolygon(circlePolygon(center.lng, center.lat, radiusKm));
   }, [center, radiusKm, zoneMode]);
+
+  useEffect(() => {
+    if (searchParams.get("demo") !== "1" || demoApplied.current) return;
+    demoApplied.current = true;
+    setPanelTab("search");
+    setZoneMode("draw");
+    setPolygon(DEMO_POLYGON);
+    setPlaceLabel("Demo · La Barceloneta (Barcelona)");
+    setStep(2);
+    setFinance((f) => ({ ...f, priceMin: 80_000, priceMax: 420_000 }));
+    setFlyTo({ center: [2.193, 41.3785], zoom: 14 });
+  }, [searchParams]);
 
   useEffect(() => {
     if (urlFiltersReady.current) return;
@@ -379,6 +393,13 @@ function NewScanPageContent() {
           {panelTab === "history" && (
             <div className="mt-6">
               <ScanHistoryPanel />
+            </div>
+          )}
+
+          {panelTab === "search" && isDemo && (
+            <div className="mt-4 rounded-xl border border-lime/35 bg-lime/10 px-3 py-2 text-xs text-ink">
+              <strong className="font-semibold">Scan express</strong> — zona demo en La Barceloneta. Revisa
+              filtros y pulsa <strong className="font-semibold">Buscar</strong> para lanzar el radar.
             </div>
           )}
 

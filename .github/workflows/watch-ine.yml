@@ -1,0 +1,21 @@
+name: Watch INE health
+on:
+  schedule:
+    - cron: "15 7 * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/ops/watch-ine.mjs
+        continue-on-error: true
+      - name: Resumen
+        if: always()
+        run: |
+          echo "Si este job falla, INE portal/API/OGC no están operativos."
+          echo "Reanudar: Sync INE census (Tier 1) y sync-official (tablas INE) cuando watch-ine pase."

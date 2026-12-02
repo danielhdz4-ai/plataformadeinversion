@@ -1,0 +1,4 @@
+{
+  "description": "Provincias Tier 1 para censo INE (P0.6 por fases)",
+  "province_codes": ["08", "28", "46", "41", "29", "48", "50", "03", "07", "15"]
+}

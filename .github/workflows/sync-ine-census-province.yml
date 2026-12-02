@@ -1,0 +1,31 @@
+name: Sync INE census (province)
+on:
+  workflow_dispatch:
+    inputs:
+      province_code:
+        description: "CPRO INE (2 dígitos): 08 BCN, 28 MAD, 46 VLC, 41 SEV…"
+        required: true
+        default: "08"
+      dry_run:
+        description: "Solo descargar de INE (sin escribir Supabase)"
+        type: boolean
+        default: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install @supabase/supabase-js
+      - name: Import sections
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          ARGS="${{ inputs.province_code }}"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          node scripts/jobs/sync-ine-census-province.mjs $ARGS

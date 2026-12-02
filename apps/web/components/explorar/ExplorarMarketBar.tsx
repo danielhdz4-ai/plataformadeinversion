@@ -32,6 +32,9 @@ type Props = {
   onRefineOpenChange: (open: boolean) => void;
   showIneLayer: boolean;
   onShowIneLayerChange: (v: boolean) => void;
+  showRoiHeatmap: boolean;
+  onShowRoiHeatmapChange: (v: boolean) => void;
+  roiHeatmapStatus?: "off" | "zoom" | "loading" | "ok" | "empty" | "error" | "schema";
 };
 
 const PRICE_CAPS = [
@@ -62,6 +65,9 @@ export function ExplorarMarketBar({
   onRefineOpenChange,
   showIneLayer,
   onShowIneLayerChange,
+  showRoiHeatmap,
+  onShowRoiHeatmapChange,
+  roiHeatmapStatus = "off",
 }: Props) {
   const priceCap =
     PRICE_CAPS.find((p) => p.max === (filters.priceMax ?? 2_000_000))?.max ?? filters.priceMax ?? 2_000_000;
@@ -201,6 +207,16 @@ export function ExplorarMarketBar({
                 <option value="newest">Más recientes</option>
                 <option value="score_desc">Score (si hay)</option>
               </select>
+            </label>
+            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-ink-muted">
+              <input
+                type="checkbox"
+                checked={showRoiHeatmap}
+                onChange={(e) => onShowRoiHeatmapChange(e.target.checked)}
+                className="accent-lime"
+              />
+              Heatmap ROI
+              {showRoiHeatmap && roiHeatmapStatus === "zoom" ? " (acerca)" : ""}
             </label>
             <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-ink-muted">
               <input
