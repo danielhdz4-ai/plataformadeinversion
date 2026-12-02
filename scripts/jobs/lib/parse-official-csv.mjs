@@ -212,39 +212,56 @@ export function parseRegistradoresCompraventa(text) {
 /** INE tablas simples — agregado nacional + por provincia si detecta código. */
 export function parseIneTabular(text, metricKey) {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  const dataStart = lines.findIndex((l) => l.includes(";") && !l.startsWith(" "));
-  if (dataStart < 0) return { national: null, provinces: [] };
-  const sep = lines[dataStart].includes(";") ? ";" : ",";
-  const headers = lines[dataStart].split(sep).map((h) => h.trim());
-  const idxProv = headers.findIndex((h) => /provincia|codigo.*prov/.test(h.toLowerCase()));
-  const idxVal = headers.findIndex((h, i) => i > 0 && /total|valor|data|dato/i.test(h));
-  const rows = lines.slice(dataStart + 1, dataStart + 5000);
-  const provinces = [];
-  let nationalVal = null;
-  for (const line of rows) {
-    const cols = line.split(sep);
-    const val = parseNumEs(cols[idxVal >= 0 ? idxVal : cols.length - 1]);
-    if (val == null) continue;
-    if (idxProv >= 0) {
-      const prov = padProv(cols[idxProv]);
-      if (prov) {
-        provinces.push({
+  const sep = lines.some((l) => l.includes(";")) ? ";" : ",";
+  /** @type {Map<string, { geo_code: string, geo_name: string, period: string, metrics: Record<string, number>, _sort: string }>} */
+  const latestByProv = new Map();
+  let national = null;
+
+  for (const line of lines) {
+    if (!line.includes(sep)) continue;
+    const cols = line
+      .split(sep)
+      .map((c) => c.replace(/^"|"$/g, "").trim())
+      .filter(Boolean);
+    if (cols.length < 2) continue;
+
+    const numeric = cols.map(parseNumEs).filter((n) => n != null);
+    if (numeric.length === 0) continue;
+    const val = numeric[numeric.length - 1];
+
+    const provCol = cols.find((c) => /^\d{2}$/.test(c));
+    const prov = provCol ? padProv(provCol) : null;
+    const label = cols[0] ?? "";
+    const period =
+      cols.find((c) => /^\d{4}M\d{2}$/.test(c)) ??
+      cols.find((c) => /^\d{4}$/.test(c)) ??
+      new Date().toISOString().slice(0, 7);
+
+    if (prov) {
+      const prev = latestByProv.get(prov);
+      if (!prev || String(period) > prev._sort) {
+        latestByProv.set(prov, {
           geo_code: prov,
-          geo_name: cols[idxProv],
-          period: new Date().toISOString().slice(0, 7),
+          geo_name: cols.find((c) => c !== prov && !/^\d/.test(c[0] ?? "x")) ?? label,
+          period: String(period),
           metrics: { [metricKey]: val },
+          _sort: String(period),
         });
       }
-    } else if (nationalVal == null) nationalVal = val;
-  }
-  const national = nationalVal != null
-    ? {
+      continue;
+    }
+
+    if (!national && /total nacional|españa|^nacional$/i.test(label)) {
+      national = {
         geo_code: "ES",
         geo_name: "España",
-        period: new Date().toISOString().slice(0, 7),
-        metrics: { [metricKey]: nationalVal },
-      }
-    : null;
+        period: String(period),
+        metrics: { [metricKey]: val },
+      };
+    }
+  }
+
+  const provinces = [...latestByProv.values()].map(({ _sort, ...rest }) => rest);
   return { national, provinces };
 }
 
