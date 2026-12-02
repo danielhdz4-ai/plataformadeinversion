@@ -24,9 +24,10 @@
 | Prioridad | Qué | Por qué |
 |-----------|-----|---------|
 | 1 | **Perspectiva inversión** en todas las fichas (scoring, caja, baja rentabilidad) | 🟢 en main; revisar copy y umbrales |
-| 2 | **Explorar / scan** sin ocultar ROI bajo | 🟢; medir uso real |
-| 3 | **IA Gemini** (workItems, scoreBreakdown) | 🟡; cache y límites Starter/Plus |
-| 4 | **Bajadas de precio + alertas email** | 🟢; afinar plantillas Resend en prod |
+| 2 | **Chollos** — pisos baratos nacionales (alquilar / reformar) | 🟢 `/app/chollos` |
+| 3 | **Explorar / scan** sin ocultar ROI bajo | 🟢; medir uso real |
+| 4 | **IA Gemini** (workItems, scoreBreakdown) | 🟡; cache y límites Starter/Plus |
+| 5 | **Bajadas de precio + alertas email** | 🟢; afinar plantillas Resend en prod |
 
 ## P2 — Inventario y calidad
 

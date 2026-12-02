@@ -1,0 +1,112 @@
+import { loadNationalChollosFeed } from "@/lib/chollos/chollos-feed.server";
+import {
+  CHOLLOS_PRICE_MAX_DEFAULT,
+  CHOLLOS_PRICE_MIN_DEFAULT,
+  type CholloStrategy,
+} from "@/lib/chollos/chollos-qualify";
+import {
+  dbErrorFromUnknown,
+  isLikelyUnreachable,
+  publicDbError,
+  unreachableSupabasePayload,
+} from "@/lib/ops/db-api-errors";
+import { probeSupabase } from "@/lib/ops/verify-supabase";
+import {
+  applyShowcaseLimit,
+  entitlementsFor,
+  redactSourceUrl,
+} from "@/lib/platform/entitlements";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
+import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { NextRequest, NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+
+function parseStrategy(raw: string | null): CholloStrategy {
+  if (raw === "rent" || raw === "flip") return raw;
+  return "any";
+}
+
+export async function GET(req: NextRequest) {
+  const auth = await requireAppUser();
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
+  }
+
+  const p = req.nextUrl.searchParams;
+  const cp = p.get("cp")?.replace(/\D/g, "").slice(0, 5);
+  const city = p.get("city")?.trim() || p.get("q")?.trim();
+  const ccaa = p.get("ccaa")?.trim();
+  const limit = Math.min(200, Math.max(12, Number(p.get("limit") ?? 120)));
+  const offset = Math.max(0, Number(p.get("offset") ?? 0));
+  const priceMin = Math.max(
+    CHOLLOS_PRICE_MIN_DEFAULT,
+    Number(p.get("priceMin") ?? CHOLLOS_PRICE_MIN_DEFAULT)
+  );
+  const priceMax = Math.min(
+    CHOLLOS_PRICE_MAX_DEFAULT,
+    Number(p.get("priceMax") ?? CHOLLOS_PRICE_MAX_DEFAULT)
+  );
+  const strategy = parseStrategy(p.get("strategy"));
+
+  const supabase = await getDbClient();
+
+  try {
+    const { planId, user, isAdmin } = await getRequestPlanContext();
+    const ent = entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
+
+    const withPins = p.get("pins") !== "0";
+
+    const { items, totalQualified, hasMore } = await loadNationalChollosFeed(supabase, {
+      limit,
+      offset,
+      cp: cp?.length === 5 ? cp : undefined,
+      city,
+      ccaa,
+      priceMin,
+      priceMax,
+      strategy,
+    });
+
+    const redacted = items.map((i) => redactSourceUrl(i, ent));
+    if (withPins && redacted.length) {
+      const pinIds = redacted.map((x) => x.id);
+      const { data: pinRows } = await supabase.rpc("listings_pins_by_ids", { ids: pinIds });
+      const pinById = new Map<string, { lng: number; lat: number }>();
+      for (const pr of pinRows ?? []) {
+        const row = pr as { id: string; lng: number; lat: number };
+        if (row.lng != null && row.lat != null) pinById.set(row.id, { lng: row.lng, lat: row.lat });
+      }
+      for (const it of redacted) {
+        const pin = pinById.get(it.id);
+        it.lng = pin?.lng ?? null;
+        it.lat = pin?.lat ?? null;
+      }
+    }
+    const { items: slice, totalHidden } = applyShowcaseLimit(redacted, ent);
+
+    return NextResponse.json({
+      items: slice,
+      totalQualified,
+      offset,
+      hasMore,
+      source: cp ? "zone_national" : "national",
+      cp: cp ?? null,
+      strategy,
+      priceMin,
+      priceMax,
+      preview: ent.previewMode,
+      hiddenByPlan: totalHidden,
+    });
+  } catch (e) {
+    const message = dbErrorFromUnknown(e);
+    if (isLikelyUnreachable(message)) {
+      const probe = await probeSupabase();
+      return NextResponse.json(unreachableSupabasePayload(probe), { status: 503 });
+    }
+    return NextResponse.json(
+      { error: publicDbError("api/chollos", message), code: "DB" },
+      { status: 500 }
+    );
+  }
+}
