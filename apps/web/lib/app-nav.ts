@@ -9,6 +9,7 @@ export type AppNavItem = {
 export const APP_NAV: AppNavItem[] = [
   { href: "/app/inicio", label: "Inicio", icon: "home" },
   { href: "/app/oportunidades", label: "Oportunidades", icon: "opportunities" },
+  { href: "/app/chollos", label: "Chollos", icon: "chollos" },
   { href: "/app/explorar", label: "Explorar", icon: "explore" },
   { href: "/app/scan/nuevo", label: "Scan", icon: "scan" },
   { href: "/app/calculator", label: "Calculadora", icon: "calculator" },

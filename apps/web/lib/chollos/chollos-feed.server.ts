@@ -1,0 +1,269 @@
+import { cleanListingTitle } from "@/lib/listing/display-title";
+import { grossRoiForDisplay } from "@/lib/listing/display-roi";
+import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
+import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
+import { diversifyByPostalPrefix } from "@/lib/listing/national-browse-feed";
+import { listingWithinFreshWindow } from "@/lib/listing/opportunity-qualify";
+import { fetchListingRowsInChunks } from "@/lib/supabase/fetch-in-chunks";
+import { listingIdsInZone } from "@/lib/opportunities/load-zone-feed.server";
+import type { getDbClient } from "@/lib/supabase/request-client";
+import {
+  CHOLLOS_MAX_AGE_DAYS,
+  CHOLLOS_PRICE_MAX_DEFAULT,
+  CHOLLOS_PRICE_MIN_DEFAULT,
+  qualifiesAsChollo,
+  scoreCholloRow,
+  type CholloStrategy,
+} from "@/lib/chollos/chollos-qualify";
+
+type Row = Record<string, unknown>;
+
+const LISTING_SELECT = `
+  id, title, price, sqm, city, postal_code, ccaa, source_portal, source_url,
+  thumbnail_url, bedrooms, bathrooms, scraped_at, property_kind,
+  opportunity_discount_pct,
+  listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count )
+`;
+
+function freshSinceIso(days: number = CHOLLOS_MAX_AGE_DAYS) {
+  return new Date(Date.now() - days * 86400000).toISOString();
+}
+
+function invRow(raw: unknown) {
+  if (Array.isArray(raw)) return raw[0] ?? null;
+  return raw ?? null;
+}
+
+export function rowToCholloCard(r: Row) {
+  const inv = invRow(r.listing_investment);
+  const price = Number(r.price);
+  const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
+  const rent = resolveRentEstMonthly(price, inv?.rent_est != null ? Number(inv.rent_est) : null);
+  const roiRaw = resolveListingGrossRoiPct(
+    price,
+    rent,
+    inv?.roi_gross != null ? Number(inv.roi_gross) : null
+  );
+  const roi = grossRoiForDisplay(
+    roiRaw,
+    inv?.rent_confidence ?? null,
+    inv?.comparables_count ?? null,
+    { salePrice: price, rentEstMonthly: rent }
+  );
+  const discount =
+    r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
+
+  return {
+    id: r.id as string,
+    title: cleanListingTitle(r.title as string, r.property_kind as string | null),
+    city: r.city as string | null,
+    postalCode: r.postal_code as string | null,
+    ccaa: r.ccaa as string | null,
+    price,
+    sqm,
+    bedrooms: r.bedrooms as number | null,
+    bathrooms: r.bathrooms as number | null,
+    sourcePortal: r.source_portal as string | null,
+    sourceUrl: r.source_url as string | null,
+    thumbnailUrl: r.thumbnail_url as string | null,
+    scrapedAt: r.scraped_at as string | null,
+    roi,
+    rentEst: rent,
+    rentConfidence: (inv?.rent_confidence as string | null) ?? null,
+    discountPct: discount,
+    pricePerSqm: sqm && sqm > 0 ? Math.round((price / sqm) * 10) / 10 : null,
+    lng: null as number | null,
+    lat: null as number | null,
+  };
+}
+
+export async function queryChollosRows(
+  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  opts: {
+    cp?: string;
+    city?: string;
+    ccaa?: string;
+    priceMin: number;
+    priceMax: number;
+    maxAgeDays?: number;
+    fetchCap: number;
+    offset?: number;
+  }
+): Promise<Row[]> {
+  const maxAge = opts.maxAgeDays ?? CHOLLOS_MAX_AGE_DAYS;
+  const offset = Math.max(0, opts.offset ?? 0);
+  let q = supabase
+    .from("listings")
+    .select(LISTING_SELECT)
+    .eq("status", "active")
+    .eq("operation", "sale")
+    .gte("scraped_at", freshSinceIso(maxAge))
+    .gte("price", Math.max(CHOLLOS_PRICE_MIN_DEFAULT, opts.priceMin))
+    .lte("price", Math.min(CHOLLOS_PRICE_MAX_DEFAULT, opts.priceMax))
+    .neq("source_portal", "demo")
+    .order("price", { ascending: true })
+    .range(offset, offset + opts.fetchCap - 1);
+
+  if (opts.cp?.length === 5) q = q.eq("postal_code", opts.cp);
+  if (opts.ccaa) q = q.eq("ccaa", opts.ccaa);
+  if (opts.city?.trim()) q = q.ilike("city", `%${opts.city.trim()}%`);
+
+  const { data, error } = await q;
+  if (error) throw error;
+  return ((data ?? []) as Row[]).filter((r) =>
+    isResidentialPropertyKind(r.property_kind as string | null)
+  );
+}
+
+export async function loadNationalChollosFeed(
+  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  opts: {
+    limit: number;
+    offset?: number;
+    cp?: string;
+    city?: string;
+    ccaa?: string;
+    priceMin?: number;
+    priceMax?: number;
+    strategy?: CholloStrategy;
+  }
+) {
+  const limit = Math.min(200, Math.max(12, opts.limit));
+  const offset = Math.max(0, opts.offset ?? 0);
+  const priceMin = opts.priceMin ?? CHOLLOS_PRICE_MIN_DEFAULT;
+  const priceMax = opts.priceMax ?? CHOLLOS_PRICE_MAX_DEFAULT;
+  const strategy = opts.strategy ?? "any";
+
+  const rows = await queryChollosRows(supabase, {
+    cp: opts.cp,
+    city: opts.city,
+    ccaa: opts.ccaa,
+    priceMin,
+    priceMax,
+    fetchCap: Math.min(600, limit * 5 + offset),
+    offset,
+  });
+
+  const ranked = rows
+    .map((r) => {
+      const card = rowToCholloCard(r);
+      const candidate = {
+        price: card.price,
+        sqm: card.sqm,
+        roiGross: card.roi,
+        discountPct: card.discountPct,
+        scrapedAt: card.scrapedAt,
+      };
+      if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) return null;
+      const cholloScore = scoreCholloRow(candidate, strategy);
+      return { card: { ...card, score: cholloScore, cholloScore }, sort: cholloScore };
+    })
+    .filter((x): x is NonNullable<typeof x> => x != null)
+    .sort((a, b) => b.sort - a.sort || a.card.price - b.card.price);
+
+  const diversified = diversifyByPostalPrefix(
+    ranked.map((x) => x.card),
+    limit + 20
+  );
+  const page = diversified.slice(0, limit);
+
+  return {
+    items: page,
+    totalQualified: ranked.length,
+    hasMore: ranked.length > limit || diversified.length >= limit,
+  };
+}
+
+const ZONE_LISTING_SELECT = `
+  id, title, price, sqm, city, postal_code, ccaa, source_portal, source_url,
+  thumbnail_url, bedrooms, bathrooms, scraped_at, property_kind,
+  opportunity_discount_pct,
+  listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count )
+`;
+
+export async function loadChollosZoneFeed(
+  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  opts: {
+    lat: number;
+    lng: number;
+    cp: string;
+    radiusM: number;
+    limit: number;
+    offset?: number;
+    maxAgeDays?: number;
+    priceMin?: number;
+    priceMax?: number;
+    strategy?: CholloStrategy;
+  }
+) {
+  const maxAgeDays = opts.maxAgeDays ?? CHOLLOS_MAX_AGE_DAYS;
+  const offset = Math.max(0, opts.offset ?? 0);
+  const priceMin = opts.priceMin ?? CHOLLOS_PRICE_MIN_DEFAULT;
+  const priceMax = opts.priceMax ?? CHOLLOS_PRICE_MAX_DEFAULT;
+  const strategy = opts.strategy ?? "any";
+
+  const rpcRows = await listingIdsInZone(
+    supabase,
+    opts.lat,
+    opts.lng,
+    opts.cp,
+    opts.radiusM,
+    Math.min(800, Math.max(opts.limit * 4, 200))
+  );
+
+  const pinById = new Map(rpcRows.map((r) => [r.id, { lng: r.lng, lat: r.lat }]));
+  const ids = rpcRows.map((r) => r.id);
+  if (!ids.length) {
+    return {
+      items: [],
+      totalInZone: 0,
+      hasMore: false,
+      nextOffset: 0,
+      radiusM: opts.radiusM,
+    };
+  }
+
+  type ZoneRow = Row & { property_kind?: string | null; scraped_at?: string | null; price?: number };
+  const rows = (await fetchListingRowsInChunks(supabase, "listings", ZONE_LISTING_SELECT, ids)) as ZoneRow[];
+  const residential = rows.filter((r) => {
+    if (!isResidentialPropertyKind(r.property_kind ?? null)) return false;
+    if (!listingWithinFreshWindow(r.scraped_at ?? null, maxAgeDays)) return false;
+    const price = Number(r.price);
+    return price >= priceMin && price <= priceMax;
+  });
+
+  const items = [];
+  for (const r of residential) {
+    const card = rowToCholloCard(r);
+    const candidate = {
+      price: card.price,
+      sqm: card.sqm,
+      roiGross: card.roi,
+      discountPct: card.discountPct,
+      scrapedAt: card.scrapedAt,
+    };
+    if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) continue;
+    const pin = pinById.get(r.id as string);
+    const cholloScore = scoreCholloRow(candidate, strategy);
+    items.push({
+      ...card,
+      score: cholloScore,
+      cholloScore,
+      lng: pin?.lng ?? null,
+      lat: pin?.lat ?? null,
+    });
+  }
+
+  items.sort((a, b) => (b.cholloScore ?? 0) - (a.cholloScore ?? 0) || a.price - b.price);
+  const page = items.slice(offset, offset + opts.limit);
+
+  return {
+    items: page,
+    totalInZone: items.length,
+    hasMore: offset + opts.limit < items.length,
+    nextOffset: offset + page.length,
+    radiusM: opts.radiusM,
+  };
+}
