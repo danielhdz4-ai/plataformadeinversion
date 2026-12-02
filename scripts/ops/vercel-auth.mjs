@@ -27,6 +27,7 @@ export function addVercelAuth(headers) {
   const home = process.env.USERPROFILE ?? process.env.HOME ?? "";
   const paths = [
     process.env.VERCEL_CONFIG_DIR,
+    `${home}/.local/share/com.vercel.cli/auth.json`,
     `${home}/.local/share/com.vercel.cli/config.json`,
     `${home}/Library/Application Support/com.vercel.cli/config.json`,
     `${home}/AppData/Roaming/com.vercel.cli/Data/auth.json`,

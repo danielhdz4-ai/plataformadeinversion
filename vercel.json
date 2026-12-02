@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "installCommand": "pnpm install",
-  "buildCommand": "pnpm --filter @pi/roi-engine build && pnpm --filter @pi/web build",
+  "installCommand": "corepack enable && corepack prepare pnpm@10.33.2 --activate && pnpm install",
+  "buildCommand": "pnpm --filter @pi/roi-engine build && pnpm --filter @pi/catastro-client build && pnpm --filter @pi/web build",
   "outputDirectory": "apps/web/.next",
   "crons": [
     { "path": "/api/cron/scrape-bank-portals", "schedule": "0 3 * * *" },
