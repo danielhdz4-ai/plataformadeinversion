@@ -32,6 +32,8 @@ const rows = inputs.map((l) => {
     {
       itpPct: l.itpPct ?? 10,
       saleComps: l.saleComps ?? [],
+      rentComps: l.rentComps ?? [],
+      cpRentM2: l.cpRentM2 ?? null,
     }
   );
   return {

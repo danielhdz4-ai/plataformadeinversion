@@ -53,19 +53,27 @@ export function estimateRent(listing: ListingInput, ctx: AnalysisContext): RentE
     };
   }
 
-  if (ctx.serpaviRentM2 != null && sqm != null && sqm > 0) {
-    const mid = Math.round(ctx.serpaviRentM2 * sqm);
+  const cpRentM2 = ctx.cpRentM2 ?? ctx.serpaviRentM2;
+  if (cpRentM2 != null && sqm != null && sqm > 0) {
+    const mid = Math.round(cpRentM2 * effectiveRentSqm(sqm));
+    const conf: RentEstimate["rentConfidence"] = ctx.serpaviRentM2 != null ? "B" : "C";
     return {
       rentLow: Math.round(mid * 0.9),
       rentMid: mid,
       rentHigh: Math.round(mid * 1.1),
-      rentBasis: "serpavi",
+      rentBasis: ctx.serpaviRentM2 != null ? "serpavi" : "cp",
       rentNComps: 0,
-      rentConfidence: "B",
+      rentConfidence: conf,
       yieldImplausible: false,
-      reason: null,
+      reason: conf === "C" ? "Renta CP: pocos alquileres en muestra" : null,
     };
   }
 
   return base;
+}
+
+/** Pisos grandes: renta no crece tanto como los m² (zonas comunes, jardín). */
+function effectiveRentSqm(sqm: number): number {
+  if (sqm <= 90) return sqm;
+  return 90 + (sqm - 90) * 0.7;
 }
