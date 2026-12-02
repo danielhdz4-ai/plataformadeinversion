@@ -1,0 +1,59 @@
+# Supabase Free — por qué se rompe la cuota y qué hicimos
+
+## Qué mide Supabase (plan Free)
+
+| Métrica | Límite | Qué cuenta |
+|---------|--------|------------|
+| **Egress** | 5 GB / ciclo | Datos que salen de la BD (REST/RPC, respuestas PostgREST). |
+| **Log ingestion** | 1 GB / ciclo | Logs de API, Postgres y Auth en el dashboard. |
+
+**Muchas peticiones pequeñas** (scrapers, mapa, zonas) suman **egress + logs** aunque la BD ocupe poco (≈0,17 GB).
+
+## Causas principales en Radar Inversión
+
+1. **GitHub Actions — scrapers** (districts cada 4 h, banca 4×/día, Madrid 4×/día, etc.): miles de `insert`/`select` con `service_role` → logs API masivos.
+2. **Feed por zona** (`/api/opportunities/zone`): antes generaba **resumen completo** (notariado, INE, MIVAU…) para **cientos** de pisos por búsqueda → picos de egress.
+3. **Mapa Explorar**: hasta **7 RPC** `map_listings_in_bbox` por movimiento de mapa.
+4. **Importación “live” en segundo plano** al buscar un CP (`after()` + scrape): más escrituras y lecturas.
+5. **Polling en el navegador**: Oportunidades cada 90 s; Explorar con CP importando cada 10 s.
+6. **Health / keepalive**: `platform-uptime-check` cada 2 h + `/api/health` con conteos.
+
+Con **5 MAU**, el peso no es la BD sino **automación + producto muy “chatty” con Supabase**.
+
+## Cambios en código (rama `cursor/supabase-free-tier-d52e`)
+
+| Cambio | Efecto |
+|--------|--------|
+| `ZONE_FEED_LITE` (por defecto **lite**) | Zona sin `buildSummariesBatch` masivo; fichas completas bajo demanda. |
+| `MAP_LISTINGS_SINGLE_RPC` (por defecto **1 RPC**) | Mapa: ×7 menos llamadas por bbox. |
+| `ZONE_LIVE_INGEST=1` solo si lo pones en Vercel | Sin importación background al navegar (opt-in). |
+| Crons Actions más lentos | districts 1×/día; banca/Madrid 1×/día; catastro 1×/día; uptime 2×/día. |
+| Poll UI | Oportunidades 180 s; Explorar import 20 s. |
+
+## Variables recomendadas en Vercel (proyecto `web`)
+
+```
+ZONE_FEED_LITE=1
+MAP_LISTINGS_SINGLE_RPC=1
+ZONE_LIVE_INGEST=0
+LOG_CP_COLD_ZONE=0
+```
+
+No subir `ZONE_LIVE_INGEST=1` en Free salvo que aceptes más scrape.
+
+## Qué puedes hacer ya (sin pagar Pro)
+
+1. **Actions**: desactivar temporalmente workflows que no sean críticos (`scrape-districts-continuous`, `scrape-kelify-spain`, duplicados…).
+2. **Esperar** al corte del ciclo (p. ej. ~17 dic) — la cuota se reinicia; con los cambios debería aguantar mejor.
+3. **Logs en dashboard**: Settings → si puedes bajar retención / verbosidad, hazlo.
+4. **No lanzar** ingestas masivas manuales desde el agente cada hora.
+
+## Qué no gastar cuota
+
+- Importar censo España entero en bucle desde chat.
+- Abrir Explorar con muchas pestañas moviendo el mapa en zoom 12+ sin caché.
+- `workflow_dispatch` de todos los scrapers el mismo día.
+
+## Monitoreo
+
+Usage en [Supabase → Usage](https://supabase.com/dashboard/org/_/usage). Objetivo del mes: egress < 4 GB, logs < 0,8 GB con la configuración anterior.

@@ -2,7 +2,6 @@ name: Enrich Catastro batch
 on:
   schedule:
     - cron: "0 3 * * *"
-    - cron: "0 15 * * *"
   workflow_dispatch:
     inputs:
       max_enrich:

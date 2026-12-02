@@ -96,7 +96,9 @@ export async function POST(req: NextRequest) {
       if (ageHours == null || ageHours >= coldZoneHours()) {
         staleRefresh = { ageHours, refreshed: false };
       }
-      console.info("cp cold zone", cp, { ageHours, cold: Boolean(staleRefresh) });
+      if (process.env.LOG_CP_COLD_ZONE === "1") {
+        console.info("cp cold zone", cp, { ageHours, cold: Boolean(staleRefresh) });
+      }
     } catch (e) {
       console.warn("cp freshness check", cp, e);
     }
@@ -106,7 +108,11 @@ export async function POST(req: NextRequest) {
   let refreshStarted = false;
   let radiusM = requestedRadius;
 
+  /** Plan Free: importación en segundo plano solo si ZONE_LIVE_INGEST=1 (ahorra egress). */
+  const liveIngestEnabled = process.env.ZONE_LIVE_INGEST === "1";
+
   const runBackgroundIngest = () => {
+    if (!liveIngestEnabled) return;
     refreshStarted = true;
     after(async () => {
       try {
