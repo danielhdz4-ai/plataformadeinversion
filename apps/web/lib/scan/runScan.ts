@@ -122,8 +122,20 @@ export async function runScanForPolygon(
       .map((l) => {
         const price = Number(l.price);
         const inv = invMap.get(l.id as string);
+        const rentEst = inv?.rent_est != null ? Number(inv.rent_est) : null;
+        const rentConf = inv?.rent_confidence ?? null;
+        const compN = inv?.comparables_count != null ? Number(inv.comparables_count) : null;
+        const relaxed = Boolean(opts?.useRawRoi);
         if (!useRoi) {
-          return { listing_id: l.id as string, roi_gross: 0, price };
+          return {
+            listing_id: l.id as string,
+            roi_gross: 0,
+            price,
+            rent_est: rentEst,
+            rent_confidence: rentConf,
+            comparables_count: compN,
+            ranking_relaxed: relaxed,
+          };
         }
         let roi = 0;
         if (
@@ -135,15 +147,24 @@ export async function runScanForPolygon(
         ) {
           roi = Number(inv.roi_gross);
         } else {
-          roi = scanRentAndRoiForListing(
+          const calc = scanRentAndRoiForListing(
             operation,
             price,
             l.bedrooms as number | null,
             inv,
             roomCompsById.get(l.id as string)
-          ).roiGross;
+          );
+          roi = calc.roiGross;
         }
-        return { listing_id: l.id as string, roi_gross: roi, price };
+        return {
+          listing_id: l.id as string,
+          roi_gross: roi,
+          price,
+          rent_est: rentEst,
+          rent_confidence: rentConf,
+          comparables_count: compN,
+          ranking_relaxed: relaxed,
+        };
       })
       .sort((a, b) => (useRoi ? b.roi_gross - a.roi_gross : a.price - b.price));
 
@@ -202,11 +223,23 @@ export async function runScanForPolygon(
         listing_id: r.listing_id,
         rank: i + 1,
         roi_gross: r.roi_gross,
+        rent_est: r.rent_est,
+        rent_confidence: r.rent_confidence,
+        comparables_count: r.comparables_count,
+        ranking_relaxed: r.ranking_relaxed || relaxedRanking,
       }))
     );
   }
 
   if (relaxedRanking && ranked.length > 0) {
+    const { data: scanMeta } = await admin.from("scans").select("filters").eq("id", scanId).maybeSingle();
+    const prev = (scanMeta?.filters ?? {}) as Record<string, unknown>;
+    await admin
+      .from("scans")
+      .update({
+        filters: { ...prev, rankingRelaxed: true },
+      })
+      .eq("id", scanId);
     await admin
       .from("scans")
       .update({

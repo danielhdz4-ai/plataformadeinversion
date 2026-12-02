@@ -97,7 +97,10 @@ export function scanCompleteEmail(opts: { scanUrl: string; zoneHint?: string }) 
   const zone = opts.zoneHint ? ` en <strong>${escapeHtml(opts.zoneHint)}</strong>` : "";
   const body = `
     ${emailHeroEyebrow("Scan completado")}
-    ${emailHeading("Resultados listos", `La búsqueda que pediste${zone} ha terminado. Los inmuebles están ordenados por oportunidad.`)}
+    ${emailHeading(
+      "Resultados listos",
+      `La búsqueda que pediste${zone} ha terminado. El ranking usa renta con comparables en BD (misma lógica que la ficha). Abre cada piso para ver trazabilidad completa.`
+    )}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:8px 0">
       ${emailButton(opts.scanUrl, "Ver resultados del scan")}
     </td></tr></table>`;

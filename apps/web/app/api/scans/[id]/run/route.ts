@@ -154,30 +154,35 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         .update({ progress_pct: 15, error_message: "Importando anuncios del barrio (portales)…" })
         .eq("id", id);
 
+      if (actionsDispatched) {
+        await admin
+          .from("scans")
+          .update({
+            progress_pct: 22,
+            error_message:
+              "Importación profunda en la nube (GitHub Actions). La página se actualiza sola; si pediste aviso, el correo sale al terminar el ranking.",
+          })
+          .eq("id", id);
+        console.info("scan ingest deferred to Actions", id);
+        return;
+      }
+
       try {
-        if (actionsDispatched) {
-          ingest = { ok: true, skipped: true, reason: "github_actions_ingest" };
-        } else {
-          ingest = await promiseWithTimeout(
-            prefetchScanZoneInventory(polygon, {
-              scanId: id,
-              portals,
-              postalCode: postalCodeForAfter,
-            }),
-            ingestMs,
-            "ingest_timeout"
-          );
-        }
+        ingest = await promiseWithTimeout(
+          prefetchScanZoneInventory(polygon, {
+            scanId: id,
+            portals,
+            postalCode: postalCodeForAfter,
+          }),
+          ingestMs,
+          "ingest_timeout"
+        );
         console.info("zone ingest", id, ingest);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         ingest = { ok: false, error: msg };
         console.error("zone ingest throw", id, e);
-        // Solo logs internos: el usuario ve progreso, nunca el error técnico.
-        await admin
-          .from("scans")
-          .update({ progress_pct: 40 })
-          .eq("id", id);
+        await admin.from("scans").update({ progress_pct: 40 }).eq("id", id);
       }
 
       await admin.from("scans").update({ progress_pct: 55 }).eq("id", id);
