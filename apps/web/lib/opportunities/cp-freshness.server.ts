@@ -7,13 +7,14 @@ export const CP_COLD_ZONE_HOURS = Number(process.env.CP_COLD_ZONE_HOURS ?? "72")
 let envWarned = false;
 export function coldZoneHours(): number {
   const h = Number(process.env.CP_COLD_ZONE_HOURS ?? "72");
-  if (!envWarned) {
+  if (!envWarned && process.env.LOG_CP_COLD_ZONE === "1") {
     envWarned = true;
     console.info("cp cold zone config", {
       CP_COLD_ZONE_HOURS: process.env.CP_COLD_ZONE_HOURS ?? "(default)",
       hours: h,
     });
   }
+  if (!envWarned) envWarned = true;
   return Number.isFinite(h) ? h : 72;
 }
 

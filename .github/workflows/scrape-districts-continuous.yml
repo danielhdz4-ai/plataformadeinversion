@@ -1,7 +1,8 @@
 name: Scrape districts continuous (Madrid Valencia Sevilla)
 on:
   schedule:
-    - cron: "15 */4 * * *"
+    # Antes cada 4 h — demasiado egress/API en Supabase Free
+    - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
       city:

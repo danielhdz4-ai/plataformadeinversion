@@ -2,6 +2,7 @@ import { cleanListingTitle } from "@/lib/listing/display-title";
 import { cpRadiusSteps, ZONE_STOCK_TARGET } from "@/lib/map/cp-zone-stock";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { buildSummariesBatch } from "@/lib/listing/build-summaries-batch";
+import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import {
   listingWithinFreshWindow,
@@ -29,6 +30,8 @@ type ZoneListingRow = {
   scraped_at: string | null;
   property_kind: string | null;
   is_opportunity: boolean | null;
+  opportunity_score: number | null;
+  opportunity_discount_pct: number | null;
   listing_investment: unknown;
 };
 
@@ -161,6 +164,8 @@ export async function loadZoneOpportunityFeed(
     offset?: number;
     maxAgeDays?: number;
     chollosOnly?: boolean;
+    /** false = resúmenes completos (mucho egress). Por defecto lite en prod. */
+    includeFullSummaries?: boolean;
   }
 ) {
   const maxAgeDays = opts.maxAgeDays ?? 14;
@@ -223,6 +228,9 @@ export async function loadZoneOpportunityFeed(
     return listingWithinFreshWindow(r.scraped_at as string | null, maxAgeDays);
   });
 
+  const liteFeed =
+    opts.includeFullSummaries !== true && process.env.ZONE_FEED_LITE !== "0";
+
   const forSummary = residential.map((r) => {
     const inv = invRow(r.listing_investment);
     return {
@@ -247,6 +255,91 @@ export async function loadZoneOpportunityFeed(
         : null,
     };
   });
+
+  if (liteFeed) {
+    const items = [];
+    let opportunitiesInZone = 0;
+
+    for (const row of forSummary) {
+      const r = residential.find((x) => x.id === row.id)!;
+      const inv = invRow(r.listing_investment);
+      const rent = resolveRentEstMonthly(row.price, inv?.rent_est != null ? Number(inv.rent_est) : null);
+      const roiRaw = resolveListingGrossRoiPct(row.price, rent, inv?.roi_gross != null ? Number(inv.roi_gross) : null);
+      const roi = grossRoiForDisplay(
+        roiRaw,
+        inv?.rent_confidence ?? null,
+        inv?.comparables_count ?? null,
+        { salePrice: row.price, rentEstMonthly: rent }
+      );
+      const metrics = computeOpportunityMetrics(
+        {
+          price: row.price,
+          sqm: row.sqm,
+          roi: roiRaw,
+          sourcePortal: row.source_portal,
+          title: row.title,
+          sourceUrl: row.source_url,
+          scrapedAt: row.scraped_at,
+          rentConfidence: inv?.rent_confidence ?? null,
+          priceDropPct: r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null,
+        },
+        null
+      );
+      const storedScore =
+        r.opportunity_score != null ? Number(r.opportunity_score) : metrics.opportunityScore;
+      const isOpp =
+        Boolean(r.is_opportunity) ||
+        qualifiesAsOpportunity(metrics, roiRaw, row.price) ||
+        quickOpportunityCandidate({
+          roiGross: roiRaw,
+          sourcePortal: row.source_portal,
+          price: row.price,
+        });
+
+      if (opts.chollosOnly !== false && !isOpp) continue;
+      if (isOpp) opportunitiesInZone++;
+
+      const pin = pinById.get(row.id);
+      items.push({
+        id: row.id,
+        title: cleanListingTitle(r.title as string, r.property_kind as string | null),
+        postalCode: r.postal_code as string | null,
+        price: row.price,
+        sqm: row.sqm,
+        bedrooms: r.bedrooms as number | null,
+        bathrooms: r.bathrooms as number | null,
+        sourcePortal: r.source_portal as string | null,
+        sourceUrl: r.source_url as string | null,
+        thumbnailUrl: r.thumbnail_url as string | null,
+        scrapedAt: r.scraped_at as string | null,
+        lng: pin?.lng ?? null,
+        lat: pin?.lat ?? null,
+        roi,
+        rentEst: rent,
+        rentConfidence: inv?.rent_confidence ?? null,
+        isOpportunity: isOpp,
+        score: storedScore,
+        discountPct: metrics.discountPct,
+      });
+    }
+
+    items.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const page = items.slice(offset, offset + opts.limit);
+
+    return {
+      items: page,
+      totalInZone: residential.length,
+      totalActiveInZone: residential.length,
+      opportunitiesInZone,
+      hasMore: offset + opts.limit < items.length,
+      nextOffset: offset + page.length,
+      maxAgeDays,
+      radiusM,
+      exactTagged,
+      cp: opts.cp,
+      feedMode: "lite" as const,
+    };
+  }
 
   const summaries = await buildSummariesBatch(supabase, forSummary);
 

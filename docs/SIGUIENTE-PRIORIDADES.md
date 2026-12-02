@@ -24,9 +24,11 @@
 | Prioridad | Qué | Por qué |
 |-----------|-----|---------|
 | 1 | **Perspectiva inversión** en todas las fichas (scoring, caja, baja rentabilidad) | 🟢 en main; revisar copy y umbrales |
-| 2 | **Explorar / scan** sin ocultar ROI bajo | 🟢; medir uso real |
-| 3 | **IA Gemini** (workItems, scoreBreakdown) | 🟡; cache y límites Starter/Plus |
-| 4 | **Bajadas de precio + alertas email** | 🟢; afinar plantillas Resend en prod |
+| 2 | **Chollos** — pisos baratos nacionales (alquilar / reformar) | 🟢 `/app/chollos` |
+| 3 | **Explorar / scan** sin ocultar ROI bajo | 🟢; medir uso real |
+| 4 | **IA Gemini** (workItems, scoreBreakdown) | 🟡; cache y límites Starter/Plus |
+| 5 | **Bajadas de precio + alertas email** | 🟢; afinar plantillas Resend en prod |
+| 6 | **Cuota Supabase Free** (egress/logs) | 🟡 `ZONE_LIVE_INGEST=smart` + doc `SUPABASE-CUOTA-FREE.md` |
 
 ## P2 — Inventario y calidad
 
@@ -43,9 +45,10 @@
 |-----------|-----|
 | 1 | Ficha **full-bleed** (P3.1b) |
 | 2 | **Onboarding** primer scan &lt; 60 s (P4.2) |
-| 3 | **Heatmap ROI** por CP en mapa (P3.5) |
+| 3 | **Heatmap ROI** por CP en mapa (P3.5) | 🟡 capa en Explorar + RPC `roi_heatmap_by_cp_in_bbox` |
 | 4 | **PDF informe** marca (P3.3) |
 | 5 | **SEO** landings CP/ciudad (P3.4) |
+| — | **Scan express** onboarding | 🟡 `?demo=1` La Barceloneta |
 
 ## P4 — Negocio
 
