@@ -12,6 +12,8 @@ import {
   parseMivauVdp001Serpavi,
   parseRegistradoresCompraventa,
 } from "./lib/parse-official-csv.mjs";
+import { fetchIneWstempusTable } from "./lib/fetch-ine-wstempus.mjs";
+import { fetchRegistradoresCompraventaCsv } from "./lib/fetch-registradores-ckan.mjs";
 
 const SOURCES = [
   {
@@ -39,6 +41,8 @@ const SOURCES = [
     id: "ine-vte-39364",
     url: "https://www.ine.es/jaxiT3/files/t/csv_bd/39364.csv",
     geo_level: "province",
+    wstempusTable: 39364,
+    metricKey: "tourist_homes_index",
     parse: (text) => {
       const { national, provinces } = parseIneTabular(text, "tourist_homes_index");
       return { provinces, national };
@@ -49,6 +53,8 @@ const SOURCES = [
     id: "ine-irav-72975",
     url: "https://www.ine.es/jaxiT3/files/t/csv_bd/72975.csv",
     geo_level: "province",
+    wstempusTable: 72975,
+    metricKey: "rent_index_yoy_pct",
     parse: (text) => {
       const { national, provinces } = parseIneTabular(text, "rent_index_yoy_pct");
       return { provinces, national };
@@ -131,21 +137,58 @@ if (only.length > 0 && activeSources.length === 0) {
 
 let failures = 0;
 
+async function upsertRows(src, rows, file_hash) {
+  if (rows.length === 0) throw new Error(`${src.id}: 0 filas`);
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const chunk = rows.slice(i, i + CHUNK);
+    const { error } = await supabase.from("official_market_stats").upsert(chunk, {
+      onConflict: "source,geo_level,geo_code,period",
+    });
+    if (error) throw new Error(error.message);
+  }
+  console.log(`OK ${src.id} rows=${rows.length} hash=${file_hash.slice(0, 8)}`);
+}
+
 for (const src of activeSources) {
   try {
+  if (src.id === "registradores-compraventa") {
+    const ckan = await fetchRegistradoresCompraventaCsv();
+    if (!ckan) throw new Error("sin CSV vía CKAN ni URL directa");
+    const file_hash = createHash("sha256").update(ckan.text).digest("hex");
+    const rows = toUpsertRows(
+      { ...src, url: ckan.resourceUrl },
+      { provinces: ckan.provinces },
+      file_hash
+    );
+    await upsertRows(src, rows, file_hash);
+    continue;
+  }
+
+  let parsed = null;
+  let file_hash = "wstempus";
+  try {
     const text = await fetchText(src);
-    const file_hash = createHash("sha256").update(text).digest("hex");
-    const parsed = src.parse(text);
-    const rows = toUpsertRows(src, parsed, file_hash);
-    if (rows.length === 0) throw new Error(`${src.id}: 0 filas tras parsear`);
-    for (let i = 0; i < rows.length; i += CHUNK) {
-      const chunk = rows.slice(i, i + CHUNK);
-      const { error } = await supabase.from("official_market_stats").upsert(chunk, {
-        onConflict: "source,geo_level,geo_code,period",
-      });
-      if (error) throw new Error(error.message);
+    file_hash = createHash("sha256").update(text).digest("hex");
+    parsed = src.parse(text);
+  } catch (csvErr) {
+    console.warn(`${src.id} CSV:`, csvErr instanceof Error ? csvErr.message : csvErr);
+  }
+
+  if ((!parsed || (parsed.provinces?.length ?? 0) === 0) && src.wstempusTable) {
+    try {
+      parsed = await fetchIneWstempusTable(src.wstempusTable, src.metricKey);
+      file_hash = createHash("sha256").update(`wstempus-${src.wstempusTable}`).digest("hex");
+    } catch (apiErr) {
+      throw new Error(
+        `CSV y wstempus fallaron: ${apiErr instanceof Error ? apiErr.message : apiErr}`
+      );
     }
-    console.log(`OK ${src.id} rows=${rows.length} hash=${file_hash.slice(0, 8)}`);
+  }
+
+  if (!parsed) throw new Error(`${src.id}: sin datos (CSV y API)`);
+
+    const rows = toUpsertRows(src, parsed, file_hash);
+    await upsertRows(src, rows, file_hash);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error(`FAIL ${src.id}: ${msg}`);
