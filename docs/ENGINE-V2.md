@@ -7,12 +7,12 @@
 | Fase | Entrega | Flag | Estado |
 |------|---------|------|--------|
 | F0 | Parches día 1 (prompt-12) | — | Fuera de este doc |
-| **F1** | Paquete `@pi/engine`, tabla `listing_analysis`, job sombra | `ENGINE_V2=1` | PR #41 (CI verde) |
-| **F2** | Valoración comps + elasticidad + backtest distribución | sombra | En curso (`cursor/engine-v2-f2-d52e`) |
-| F3 | Renta sin cap 0,0065 + reforma con fuente | sombra | Pendiente |
-| F4 | Score v2 calibrado + flags + ranking sombra | sombra | En curso |
-| F5 | API/UI + sync a `listings` | `ENGINE_V2_ACTIVE` | En prod (activar env Vercel) |
-| F6 | `catalog_health` + alerta Resend | — | Activo |
+| **F1** | Paquete `@pi/engine`, tabla `listing_analysis`, job sombra | `ENGINE_V2=1` | Hecho |
+| **F2** | Valoración comps + elasticidad + backtest | sombra | Hecho |
+| **F3** | Renta sin cap 0,0065 + reforma (`reno_cost_table`) | sombra | Hecho |
+| **F4** | Score v2 + flags + ranking + cohortes | sombra | Hecho |
+| **F5** | API/UI + `sync-engine-v2-to-listings` | `ENGINE_V2_ACTIVE` | Hecho (PR #46) |
+| **F6** | `catalog_health` + rent cap + alerta Resend | — | Hecho |
 
 ## Principios
 
@@ -52,10 +52,9 @@ ENGINE_V2=1 node --env-file=.env.local scripts/jobs/analyze-listings-shadow.mjs
 | Gastos ROI neto | Mantener 18 % default editable en calculadora (F5); exponer supuestos |
 | Idealista + proxy | Mantener hasta revisión legal; no escalar scrape Idealista sin OK |
 
-## Espejos a eliminar (F5)
+## Espejos legacy
 
-- `scripts/scrapers/lib/rent-cap.mjs` ↔ `apps/web/lib/listing/rent-est.ts`
-- `scripts/jobs/lib/opportunity-score.mjs` ↔ `apps/web/lib/listing/opportunity-metrics.ts`
+Con `ENGINE_V2_ACTIVE=1`, `sync-listing-opportunities` no escribe scores viejos. Eliminación física de `.mjs` duplicados queda para limpieza posterior (sin cambio de comportamiento en prod).
 
 ## Golden fixtures
 
