@@ -1,7 +1,7 @@
 # Roadmap vivo — Radar Inversión
 
 > Documento operativo. Se actualiza con cada bloque de trabajo.
-> Última revisión: 2026-11-30.
+> Última revisión: 2026-12-02. Prioridades detalladas: `docs/SIGUIENTE-PRIORIDADES.md`.
 
 ## Estado actual (resumen)
 
@@ -14,7 +14,7 @@
 | Renta / ROI | 🟢 corregido | €/m²/mes por comparables con m², CP o provincia; ROI solo con respaldo |
 | Alquiler con CP | 🟢 1.024/1.500 | Extraído del slug de pisos.com + scraper corregido |
 | Catastro | 🟢 nuevo job masivo | OVC abierto: RC + superficie + año por anuncio con CP |
-| INE | 🟡 parcial | Mapa de censo piloto (4 secciones); API IPV/IPVA inventariada |
+| INE | 🟡 / 🔴 episodio | 8 870 secciones 08+28 en BD; portal/API a menudo caído → `watch-ine.yml` |
 | Notariado | 🟡 108 CPs | 30 CPs Tier 1 activos; portal reescrito, falta adaptar scraper |
 | Datos oficiales P0 (`official_market_stats`) | 🟡 | Job `sync-official.mjs`: MIVAU VDP001 (SERPAVI municipal) + VDP003/004/006 + INE/Registradores opcional |
 | Dark / light | 🟢 | Auditoría de contraste: opacidades < 60 % eliminadas |
@@ -32,9 +32,9 @@
 | P0.4 | Notariado real por CP — portal en mantenimiento (bloquea con 502 desde 29/11) | 🔴 externo |
 | P0.4b | Los CPs estimados ya no inflan descuentos ni valoraciones | 🟢 |
 | P0.5 | Rehacer scraper penotariado (portal nuevo) | 🔴 |
-| P0.6 | Cobertura de censo INE: pasar de 4 a ~3.000 secciones | 🟡 job OGC por provincia + workflow; ejecutar 08/28 en Actions |
+| P0.6 | Cobertura de censo INE: pasar de 4 a ~3.000 secciones | 🟡 08+28 hechas; Tier 1 en espera de INE (`watch-ine`) |
 | P0.7 | Superficie del anuncio incoherente con Catastro (>40 %): se valora con la oficial | 🟢 |
-| P0.8 | **SERPAVI** (MIVAU VDP001 municipal) → ficha con contraste vs renta estimada | 🟡 código en prod; **Run workflow** Sync official CSV (`docs/P0-OPERACION.md`) |
+| P0.8 | **SERPAVI** (MIVAU VDP001 municipal) → ficha con contraste vs renta estimada | 🟢 datos en Supabase; cron `sync-official-csv` |
 | P0.9 | Tier 1 provincial en ficha (VDP003/004/006 + Registradores) | 🟢 (PR #33) |
 
 ## P1 — Detección de oportunidades

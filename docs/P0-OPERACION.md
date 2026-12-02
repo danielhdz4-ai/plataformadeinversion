@@ -26,7 +26,18 @@ Primera vez: `dry_run=true` para ver conteo sin escribir. Luego import real.
 
 RPC requerido: `upsert_census_section_geom` (`supabase/scripts/census-sections-full.sql`).
 
-## 3. Notariado (P0.4 / P0.5)
+## 3. INE (censo + tablas opcionales)
+
+**GitHub** → Actions → **Watch INE health** (también cron diario).
+
+Si falla: portal/API/OGC caídos (común: `ERR_HTTP2`, sin respuesta). **No** descargar CSV a mano desde ine.es hasta que pase.
+
+Cuando verde:
+
+1. **Sync INE census (Tier 1 provinces)** o por provincia.
+2. **Sync official CSV** para tablas `ine-vte-39364` / `ine-irav-72975`.
+
+## 4. Notariado (P0.4 / P0.5)
 
 Portal [penotariado.com](https://www.penotariado.com) puede devolver **502** en rutas `/inmobiliario/*`.
 
