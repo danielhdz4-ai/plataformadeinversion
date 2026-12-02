@@ -24,6 +24,7 @@ import {
   unreachableSupabasePayload,
 } from "@/lib/ops/db-api-errors";
 import { probeSupabase } from "@/lib/ops/verify-supabase";
+import { allowZoneBackgroundIngest } from "@/lib/ops/zone-live-ingest";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -96,7 +97,9 @@ export async function POST(req: NextRequest) {
       if (ageHours == null || ageHours >= coldZoneHours()) {
         staleRefresh = { ageHours, refreshed: false };
       }
-      console.info("cp cold zone", cp, { ageHours, cold: Boolean(staleRefresh) });
+      if (process.env.LOG_CP_COLD_ZONE === "1") {
+        console.info("cp cold zone", cp, { ageHours, cold: Boolean(staleRefresh) });
+      }
     } catch (e) {
       console.warn("cp freshness check", cp, e);
     }
@@ -106,7 +109,9 @@ export async function POST(req: NextRequest) {
   let refreshStarted = false;
   let radiusM = requestedRadius;
 
-  const runBackgroundIngest = () => {
+  const runBackgroundIngest = (totalInZone: number) => {
+    const staleZone = Boolean(staleRefresh);
+    if (!allowZoneBackgroundIngest({ staleZone, totalInZone })) return;
     refreshStarted = true;
     after(async () => {
       try {
@@ -146,7 +151,7 @@ export async function POST(req: NextRequest) {
       scrapeMeta = { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
   } else if (live && staleRefresh) {
-    runBackgroundIngest();
+    runBackgroundIngest(0);
   }
 
   const supabase = await getDbClient();
@@ -186,8 +191,8 @@ export async function POST(req: NextRequest) {
     }
 
     const needsDeep = live && !waitScrape;
-    if (needsDeep) {
-      if (feed.totalInZone < ZONE_STOCK_TARGET) runBackgroundIngest();
+    if (needsDeep && feed.totalInZone < ZONE_STOCK_TARGET) {
+      runBackgroundIngest(feed.totalInZone);
     }
 
     return NextResponse.json({

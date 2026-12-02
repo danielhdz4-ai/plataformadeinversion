@@ -28,6 +28,7 @@
 | 3 | **Explorar / scan** sin ocultar ROI bajo | 🟢; medir uso real |
 | 4 | **IA Gemini** (workItems, scoreBreakdown) | 🟡; cache y límites Starter/Plus |
 | 5 | **Bajadas de precio + alertas email** | 🟢; afinar plantillas Resend en prod |
+| 6 | **Cuota Supabase Free** (egress/logs) | 🟡 `ZONE_LIVE_INGEST=smart` + doc `SUPABASE-CUOTA-FREE.md` |
 
 ## P2 — Inventario y calidad
 

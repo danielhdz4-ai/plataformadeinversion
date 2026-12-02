@@ -415,7 +415,7 @@ function OportunidadesPageContent() {
     if (zone || !activeCp) return;
     const tick = window.setInterval(() => {
       void loadFeed(activeCp);
-    }, 90_000);
+    }, 180_000);
     return () => window.clearInterval(tick);
   }, [zone, activeCp, loadFeed]);
 

@@ -296,7 +296,7 @@ function ExplorarPageContent() {
         let lastTotal = kickData.totalInZone ?? kickData.total ?? 0;
         for (let i = 0; i < 28; i++) {
           if (seq !== cpLoadSeq.current) break;
-          await new Promise((r) => setTimeout(r, 10_000));
+          await new Promise((r) => setTimeout(r, 20_000));
           setCpSummary(`Importando portales… (${(i + 1) * 10}s) · ${lastTotal}/${ZONE_STOCK_TARGET}`);
           const poll = await fetch(`/api/map/listings-by-cp?cp=${cp}&max=800&live=0`);
           const pollData = (await poll.json()) as typeof kickData;

@@ -14,6 +14,8 @@ import { fetchListingRowsInChunks } from "@/lib/supabase/fetch-in-chunks";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { after, NextRequest, NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
+import { allowZoneBackgroundIngest } from "@/lib/ops/zone-live-ingest";
+import { cpLastScrapeHours, coldZoneHours } from "@/lib/opportunities/cp-freshness.server";
 
 /** Importación en vivo por CP (España) — puede tardar varios minutos. */
 export const maxDuration = 300;
@@ -44,18 +46,12 @@ export async function GET(req: NextRequest) {
 
   let scrapeMeta: Awaited<ReturnType<typeof refreshPostalCodeLive>> | null = null;
   let refreshStarted = false;
+  const ageHours = live ? await cpLastScrapeHours(cp) : null;
+  const staleZone =
+    live &&
+    (ageHours == null || ageHours >= coldZoneHours());
 
-  if (live && !waitForScrape) {
-    refreshStarted = true;
-    const portals = portalsForCpLiveImport();
-    after(async () => {
-      try {
-        await ensureCpStockIngest(cp, { forceScrape: true });
-      } catch (e) {
-        console.error("cp scrape background", cp, e);
-      }
-    });
-  } else if (live && waitForScrape) {
+  if (live && waitForScrape) {
     try {
       const portals = portalsForCpLiveImport();
       scrapeMeta = await refreshPostalCodeLive(cp, { portals, force: true });
@@ -116,19 +112,31 @@ export async function GET(req: NextRequest) {
       p_radius_m: r,
     });
     merged.clear();
-    const batches = await Promise.all(
-      portals.map(async (portal) => {
-        const { data, error } = await supabase.rpc("listings_for_postal_code", {
-          p_cp: cp,
-          p_lng: center.lng,
-          p_lat: center.lat,
-          p_radius_m: r,
-          max_rows: perPortal,
-          portal_filter: portal,
-        });
-        return { portal, data, error };
-      })
-    );
+    const singleCpRpc = process.env.MAP_CP_SINGLE_RPC !== "0";
+    const batches = singleCpRpc
+      ? [
+          await supabase.rpc("listings_for_postal_code", {
+            p_cp: cp,
+            p_lng: center.lng,
+            p_lat: center.lat,
+            p_radius_m: r,
+            max_rows: maxRows + 50,
+            portal_filter: null,
+          }).then(({ data, error }) => ({ portal: "all", data, error })),
+        ]
+      : await Promise.all(
+          portals.map(async (portal) => {
+            const { data, error } = await supabase.rpc("listings_for_postal_code", {
+              p_cp: cp,
+              p_lng: center.lng,
+              p_lat: center.lat,
+              p_radius_m: r,
+              max_rows: perPortal,
+              portal_filter: portal,
+            });
+            return { portal, data, error };
+          })
+        );
     let batchErr: string | null = null;
     for (const { error, data } of batches) {
       if (error) {
@@ -154,7 +162,11 @@ export async function GET(req: NextRequest) {
     if (merged.size >= ZONE_STOCK_TARGET) break;
   }
 
-  if (live && merged.size < ZONE_STOCK_TARGET) {
+  if (
+    live &&
+    !waitForScrape &&
+    allowZoneBackgroundIngest({ staleZone, totalInZone: merged.size })
+  ) {
     refreshStarted = true;
     after(async () => {
       try {
