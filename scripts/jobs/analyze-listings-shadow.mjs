@@ -70,6 +70,7 @@ const child = spawnSync(process.execPath, [runner], {
   encoding: "utf8",
   cwd: root,
   env: process.env,
+  maxBuffer: 64 * 1024 * 1024,
 });
 if (child.status !== 0) {
   console.error(child.stderr || child.stdout);
