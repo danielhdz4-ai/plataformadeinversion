@@ -44,6 +44,26 @@ if (analysisCount > 50) {
   if (pct != null && pct > 5) failures.push(`discount_mid>30: ${pct}% (objetivo ≤3%)`);
 }
 
+const rentCap = 0.0065;
+const { data: rentRows } = await supabase
+  .from("listing_investment")
+  .select("listing_id, rent_est, listings!inner(price, operation, status)")
+  .eq("listings.operation", "sale")
+  .eq("listings.status", "active")
+  .gt("rent_est", 0)
+  .limit(8000);
+let rentCapViolations = 0;
+for (const r of rentRows ?? []) {
+  const price = Number(r.listings?.price);
+  const rent = Number(r.rent_est);
+  if (!Number.isFinite(price) || price <= 0) continue;
+  if (rent > price * rentCap * 1.02) rentCapViolations++;
+}
+metrics.rent_cap_violations_sample = rentCapViolations;
+if (rentCapViolations > 25) {
+  failures.push(`rent_est > cap ${rentCap}: ${rentCapViolations} en muestra`);
+}
+
 const ok = failures.length === 0;
 const { error: insErr } = await supabase.from("catalog_health").insert({
   ok,
@@ -55,5 +75,22 @@ if (insErr) {
   console.error(insErr.message);
   process.exit(1);
 }
+if (!ok && process.env.RESEND_API_KEY && process.env.OPS_ALERT_EMAIL) {
+  const body = `Catalog health FAIL\n${failures.join("\n")}\n${JSON.stringify(metrics)}`;
+  await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: process.env.EMAIL_FROM ?? "alertas@radarinversion.com",
+      to: [process.env.OPS_ALERT_EMAIL],
+      subject: "[Radar] Alerta calidad catálogo",
+      text: body.slice(0, 8000),
+    }),
+  }).catch(() => {});
+}
+
 console.log(JSON.stringify({ ok, failures, metrics }));
 process.exit(ok ? 0 : 1);

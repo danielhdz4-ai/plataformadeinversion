@@ -80,3 +80,35 @@ export function applyAnalysisToCard<
     needsReview: Boolean(row.needs_review),
   };
 }
+
+/** Aplica motor v2 al resumen de ficha (sin recalcular métricas legacy en cliente). */
+export function overlayAnalysisOnSummary<T extends { opportunity: import("@/lib/listing/opportunity-metrics").OpportunityMetrics }>(
+  summary: T,
+  row: ListingAnalysisRow | undefined
+): T {
+  if (!row) return summary;
+  const displayScore = row.score_for_ranking ?? row.score_adjusted ?? row.score;
+  const discount =
+    row.discount_conservative_pct != null
+      ? row.discount_conservative_pct
+      : row.discount_mid_pct;
+  return {
+    ...summary,
+    opportunity: {
+      ...summary.opportunity,
+      opportunityScore: displayScore ?? summary.opportunity.opportunityScore,
+      discountPct: discount ?? summary.opportunity.discountPct,
+      valuationMid: row.valuation_mid ?? summary.opportunity.valuationMid,
+      valuationConfidence:
+        row.valuation_confidence === "A"
+          ? "high"
+          : row.valuation_confidence === "B"
+            ? "medium"
+            : "low",
+      engineV2: true,
+      discountVerified: Boolean(row.discount_verified),
+      needsReview: Boolean(row.needs_review),
+      dataConfidence: row.data_confidence,
+    },
+  };
+}

@@ -2,7 +2,10 @@
 
 import { decodeListingTitle } from "@/lib/decode-html";
 import type { ListingSummary } from "@/lib/listing/summary-types";
-import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
+import {
+  computeOpportunityMetrics,
+  opportunityMetricsFromFeed,
+} from "@/lib/listing/opportunity-metrics";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { SELLER_KIND_LABEL } from "@/lib/listing/seller-kind";
 import { listingDetailHref } from "@/lib/listing/return-navigation";
@@ -42,6 +45,14 @@ export type RadarOpportunityCardProps = {
   onCompareToggle?: () => void;
   /** Plan Gratis: ficha opaca para incentivar upgrade. */
   teaserLocked?: boolean;
+  /** Score/descuento del API (motor v2); evita recálculo legacy en cliente. */
+  feedOpportunityScore?: number | null;
+  feedDiscountPct?: number | null;
+  feedValuationMid?: number | null;
+  feedEngineV2?: boolean;
+  feedDiscountVerified?: boolean;
+  feedNeedsReview?: boolean;
+  feedDataConfidence?: string | null;
 };
 
 export function RadarOpportunityCard({
@@ -65,6 +76,13 @@ export function RadarOpportunityCard({
   compareSelected = false,
   onCompareToggle,
   teaserLocked = false,
+  feedOpportunityScore,
+  feedDiscountPct,
+  feedValuationMid,
+  feedEngineV2,
+  feedDiscountVerified,
+  feedNeedsReview,
+  feedDataConfidence,
 }: RadarOpportunityCardProps) {
   const ent = useEntitlements();
   const { openPaywall } = usePaywallModal();
@@ -83,6 +101,23 @@ export function RadarOpportunityCard({
   );
   const opportunity =
     summary?.opportunity ??
+    opportunityMetricsFromFeed({
+      price,
+      sqm: effectiveSqm,
+      roi: displayRoi,
+      sourcePortal,
+      title: cleanTitle,
+      sourceUrl: sourceUrl ?? undefined,
+      scrapedAt,
+      rentConfidence: summary?.roi.rentConfidence ?? null,
+      opportunityScore: feedOpportunityScore,
+      discountPct: feedDiscountPct,
+      valuationMid: feedValuationMid,
+      engineV2: feedEngineV2,
+      discountVerified: feedDiscountVerified,
+      needsReview: feedNeedsReview,
+      dataConfidence: feedDataConfidence,
+    }) ??
     computeOpportunityMetrics(
       {
         price,
@@ -99,6 +134,15 @@ export function RadarOpportunityCard({
     );
 
   const score = opportunity.opportunityScore;
+  const engineBadge = opportunity.engineV2
+    ? opportunity.discountVerified
+      ? "Ganga verificada"
+      : opportunity.needsReview
+        ? "Por revisar"
+        : opportunity.dataConfidence === "A" || opportunity.dataConfidence === "B"
+          ? "Dato fiable"
+          : null
+    : null;
   const displayRent = summary?.roi.rentEstMonthly ?? null;
   const isNew = opportunity.scrapedAgeDays != null && opportunity.scrapedAgeDays <= 7;
   const isRecent = !isNew && opportunity.scrapedAgeDays != null && opportunity.scrapedAgeDays <= 21;
@@ -238,6 +282,19 @@ export function RadarOpportunityCard({
         >
           {cleanTitle}
         </Link>
+        {engineBadge && !teaserLocked ? (
+          <p className="mt-1">
+            <span
+              className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                opportunity.discountVerified
+                  ? "bg-emerald-500/15 text-emerald-700"
+                  : "bg-amber-500/15 text-amber-800"
+              }`}
+            >
+              {engineBadge}
+            </span>
+          </p>
+        ) : null}
         {(city || ageLabel) && (
           <p
             className={`mt-1 flex flex-wrap items-center gap-1.5 truncate text-xs text-ink-muted ${

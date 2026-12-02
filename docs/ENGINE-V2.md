@@ -11,8 +11,8 @@
 | **F2** | Valoración comps + elasticidad + backtest distribución | sombra | En curso (`cursor/engine-v2-f2-d52e`) |
 | F3 | Renta sin cap 0,0065 + reforma con fuente | sombra | Pendiente |
 | F4 | Score v2 calibrado + flags + ranking sombra | sombra | En curso |
-| F5 | API/UI contrato nuevo; borrar espejos `.mjs` | `ENGINE_V2_ACTIVE` | Pendiente |
-| F6 | `catalog_health` + data-audit | — | Base en F4 |
+| F5 | API/UI + sync a `listings` | `ENGINE_V2_ACTIVE` | En prod (activar env Vercel) |
+| F6 | `catalog_health` + alerta Resend | — | Activo |
 
 ## Principios
 

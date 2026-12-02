@@ -36,7 +36,7 @@ import {
   applyAnalysisToCard,
   loadAnalysisByListingIds,
 } from "@/lib/engine-v2/load-analysis-map";
-import { isEngineV2Preview } from "@/lib/engine-v2/constants";
+import { isEngineV2Active, isEngineV2Preview } from "@/lib/engine-v2/constants";
 
 /**
  * Escaparate de Oportunidades.
@@ -406,7 +406,7 @@ export async function GET(req: NextRequest) {
     }
 
     const ent = await entPromise;
-    if (isEngineV2Preview()) {
+    if (isEngineV2Active()) {
       const analysisMap = await loadAnalysisByListingIds(items.map((i) => i.id));
       items = items
         .map((c) => applyAnalysisToCard(c, analysisMap.get(c.id)))

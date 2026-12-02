@@ -13,9 +13,10 @@ export function selectSaleComps(
   targetSqm: number | null,
   targetKind: string | null,
   pool: SaleCompInput[],
-  minCount = 4
+  minCount = 4,
+  sqmTolerance = 0.3
 ): SaleCompInput[] {
-  const tol = targetSqm != null && targetSqm > 0 ? 0.3 : 1;
+  const tol = targetSqm != null && targetSqm > 0 ? sqmTolerance : 1;
   const filtered = pool.filter((c) => {
     if (c.id && c.id === targetId) return false;
     if (c.price <= 0 || c.sqm == null || c.sqm <= 0) return false;

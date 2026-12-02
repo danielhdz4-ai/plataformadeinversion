@@ -10,6 +10,11 @@ import {
   qualifiesAsOpportunity,
 } from "./lib/opportunity-score.mjs";
 
+if (process.env.ENGINE_V2_PUBLISH === "1" || process.env.ENGINE_V2_ACTIVE === "1") {
+  console.log("sync-listing-opportunities: omitido (motor v2 publica vía sync-engine-v2-to-listings)");
+  process.exit(0);
+}
+
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) {

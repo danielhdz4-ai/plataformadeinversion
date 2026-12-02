@@ -34,6 +34,7 @@ const analyzed = inputs.map((l) => {
       saleComps: l.saleComps ?? [],
       rentComps: l.rentComps ?? [],
       cpRentM2: l.cpRentM2 ?? null,
+      cpSaleM2: l.cpSaleM2 ?? null,
     }
   );
   return {

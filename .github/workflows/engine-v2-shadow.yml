@@ -22,9 +22,11 @@ jobs:
       - run: pnpm --filter @pi/roi-engine build && pnpm --filter @pi/engine build
       - run: pnpm --filter @pi/engine test
       - name: Analyze shadow batch
-        run: node scripts/jobs/analyze-listings-shadow.mjs
+        run: node scripts/jobs/analyze-listings-shadow-pages.mjs
         env:
           ENGINE_V2: "1"
           ENGINE_SHADOW_LIMIT: "500"
+          ENGINE_SHADOW_PAGES: "30"
+          ENGINE_V2_PUBLISH: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
