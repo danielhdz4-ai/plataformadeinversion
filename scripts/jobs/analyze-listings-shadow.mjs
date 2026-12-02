@@ -8,6 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { attachSaleCompPools } from "./lib/load-sale-comps-context.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const limit = Number(process.env.ENGINE_SHADOW_LIMIT ?? "200");
@@ -41,7 +42,7 @@ const { data: rows, error } = await supabase
 
 if (error) throw error;
 
-const payload = (rows ?? []).map((r) => {
+let payload = (rows ?? []).map((r) => {
   const enr = Array.isArray(r.listing_enrichment) ? r.listing_enrichment[0] : r.listing_enrichment;
   return {
     id: r.id,
@@ -58,6 +59,8 @@ const payload = (rows ?? []).map((r) => {
     itpPct: 10,
   };
 });
+
+payload = await attachSaleCompPools(supabase, payload);
 
 const runner = join(root, "scripts/jobs/lib/run-engine-shadow.mjs");
 const child = spawnSync(process.execPath, [runner], {

@@ -7,8 +7,8 @@
 | Fase | Entrega | Flag | Estado |
 |------|---------|------|--------|
 | F0 | Parches día 1 (prompt-12) | — | Fuera de este doc |
-| **F1** | Paquete `@pi/engine`, tabla `listing_analysis`, job sombra | `ENGINE_V2=1` | En curso (rama `cursor/engine-v2-f1-d52e`) |
-| F2 | Valoración con comps venta + backtest MAPE | sombra | Pendiente |
+| **F1** | Paquete `@pi/engine`, tabla `listing_analysis`, job sombra | `ENGINE_V2=1` | PR #41 (CI verde) |
+| **F2** | Valoración comps + elasticidad + backtest distribución | sombra | En curso (`cursor/engine-v2-f2-d52e`) |
 | F3 | Renta sin cap 0,0065 + reforma con fuente | sombra | Pendiente |
 | F4 | Score v2 calibrado + 7 días sombra | sombra | Pendiente |
 | F5 | API/UI contrato nuevo; borrar espejos `.mjs` | `ENGINE_V2_ACTIVE` | Pendiente |
@@ -26,7 +26,9 @@
 
 Funciones puras: `resolveSqm`, `resolveItpPct`, `valuate`, `estimateRent`, `estimateRenovation`, `computeDeal`, `scoreListing`, `analyzeListing`.
 
-F1: valoración/renta completan reglas mínimas; comps espaciales desde BD en F2.
+F2: comps por CP en job sombra; `scripts/jobs/engine-v2-backtest.mjs` para distribución de descuentos.
+
+Decisiones de alcance: **`docs/ENGINEERING-DECISIONS.md`**.
 
 ## Tabla `listing_analysis`
 

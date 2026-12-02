@@ -9,3 +9,6 @@ export { computeDeal, EXPENSE_RATIO, CLOSING_COST_FIXED, CLOSING_COST_PCT } from
 export { scoreListing, pickDataConfidence } from "./score-listing.js";
 export { analyzeListing } from "./analyze.js";
 export { hashListingInputs } from "./inputs-hash.js";
+export { selectSaleComps } from "./sale-comps.js";
+export { valueFromMedianPerM2, bandFromMedianPerM2 } from "./size-elasticity.js";
+export { propertyKindGroup } from "./property-kind-group.js";

@@ -1,4 +1,4 @@
-export const ENGINE_VERSION = "v2-shadow-0.1.0" as const;
+export const ENGINE_VERSION = "v2-shadow-0.2.0" as const;
 
 export type DataConfidence = "A" | "B" | "C";
 
@@ -101,7 +101,7 @@ export type AnalysisContext = {
   /** Mapa CCAA → ITP % desde tax_rules (ya resuelto). */
   itpPct: number;
   /** Comparables de venta en radio (precio, sqm, kind, distance_m). */
-  saleComps?: { price: number; sqm: number | null; propertyKind: string | null }[];
+  saleComps?: { id?: string; price: number; sqm: number | null; propertyKind: string | null }[];
   /** Comparables de alquiler. */
   rentComps?: { price: number; sqm: number | null }[];
   notary?: {
