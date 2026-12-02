@@ -13,6 +13,7 @@ import { attachRentContext } from "./lib/load-rent-context.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const limit = Number(process.env.ENGINE_SHADOW_LIMIT ?? "200");
+const offset = Math.max(0, Number(process.env.ENGINE_SHADOW_OFFSET ?? "0"));
 
 if (process.env.ENGINE_V2 !== "1" && process.env.ENGINE_V2 !== "true") {
   console.log("ENGINE_V2 no activo; salida sin cambios.");
@@ -39,7 +40,7 @@ const { data: rows, error } = await supabase
   .eq("status", "active")
   .eq("operation", "sale")
   .order("scraped_at", { ascending: false })
-  .limit(limit);
+  .range(offset, offset + limit - 1);
 
 if (error) throw error;
 

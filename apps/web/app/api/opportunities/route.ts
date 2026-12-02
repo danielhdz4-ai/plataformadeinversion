@@ -32,6 +32,11 @@ import {
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  applyAnalysisToCard,
+  loadAnalysisByListingIds,
+} from "@/lib/engine-v2/load-analysis-map";
+import { isEngineV2Preview } from "@/lib/engine-v2/constants";
 
 /**
  * Escaparate de Oportunidades.
@@ -401,6 +406,12 @@ export async function GET(req: NextRequest) {
     }
 
     const ent = await entPromise;
+    if (isEngineV2Preview()) {
+      const analysisMap = await loadAnalysisByListingIds(items.map((i) => i.id));
+      items = items
+        .map((c) => applyAnalysisToCard(c, analysisMap.get(c.id)))
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    }
     const packaged = packageItems(items.slice(0, max), ent);
     if (withPins) await attachPins(supabase, packaged.items);
 
@@ -416,6 +427,7 @@ export async function GET(req: NextRequest) {
       plan: ent.planId,
       showcaseLimit: ent.showcaseLimit,
       hiddenByPlan: packaged.hiddenByPlan,
+      engineV2Preview: isEngineV2Preview(),
     });
   } catch (e) {
     const message = dbErrorFromUnknown(e);
