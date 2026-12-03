@@ -4,15 +4,14 @@
  *
  * Uso: node scripts/ops/deploy-main.mjs [sha]
  */
-import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
+import { addVercelAuth } from "./vercel-auth.mjs";
 
 const TEAM = "team_rHcVB3GSmR2jYuRDbivWbbHu";
 const WEB = "prj_xdn7VWISpdrnwhWZmkACtk7nwFwe";
 const REPO_ID = 1423212216; // danielhdz4-ai/plataformadeinversion
-const token = JSON.parse(
-  readFileSync(process.env.USERPROFILE + "/AppData/Roaming/com.vercel.cli/Data/auth.json", "utf8")
-).token;
+const headers = { "content-type": "application/json" };
+addVercelAuth(headers);
 
 const arg = process.argv[2];
 const sha =
@@ -26,7 +25,7 @@ const sha =
 
 const r = await fetch(`https://api.vercel.com/v13/deployments?teamId=${TEAM}&forceNew=1`, {
   method: "POST",
-  headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+  headers,
   body: JSON.stringify({
     name: "web",
     project: WEB,

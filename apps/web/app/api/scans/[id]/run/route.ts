@@ -42,9 +42,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
   }
 
+  const rerun = new URL(req.url).searchParams.get("rerun") === "1";
+  const terminalStatuses = new Set(["completed", "completed_empty", "failed"]);
+
   const { data: scanRow, error } = await supabase
     .from("scans")
-    .select("polygon, filters, operation, status, progress_pct")
+    .select(
+      "polygon, filters, operation, status, progress_pct, zone_total, error_message, completion_reason"
+    )
     .eq("id", id)
     .single();
   if (error || !scanRow) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -56,8 +61,38 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const prevStatus = scanRow.status as string | undefined;
   const prevProgress = (scanRow.progress_pct as number | undefined) ?? 0;
-  if (prevStatus === "completed") {
-    return NextResponse.json({ ok: true, status: "completed" }, { status: 200 });
+
+  if (prevStatus && terminalStatuses.has(prevStatus) && !rerun) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "SCAN_ALREADY_COMPLETED",
+        status: prevStatus,
+        message:
+          "Este análisis ya terminó. Usa POST con ?rerun=1 para recalcular con el motor actual (borra resultados previos).",
+        needsRerun:
+          scanRow.zone_total == null ||
+          Boolean(scanRow.error_message?.includes("No pudimos clasificar")),
+      },
+      { status: 409 }
+    );
+  }
+
+  if (rerun && prevStatus && terminalStatuses.has(prevStatus)) {
+    const admin = createAdminClient();
+    await admin.from("scan_results").delete().eq("scan_id", id);
+    await admin
+      .from("scans")
+      .update({
+        status: "running",
+        progress_pct: 5,
+        error_message: null,
+        completion_reason: null,
+        zone_total: null,
+        zone_matching_filters: null,
+        result_total: null,
+      })
+      .eq("id", id);
   }
   if (forceFinish && (prevStatus === "running" || prevStatus === "pending")) {
     after(async () => {
@@ -154,30 +189,35 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         .update({ progress_pct: 15, error_message: "Importando anuncios del barrio (portales)…" })
         .eq("id", id);
 
+      if (actionsDispatched) {
+        await admin
+          .from("scans")
+          .update({
+            progress_pct: 22,
+            error_message:
+              "Importación profunda en la nube (GitHub Actions). La página se actualiza sola; si pediste aviso, el correo sale al terminar el ranking.",
+          })
+          .eq("id", id);
+        console.info("scan ingest deferred to Actions", id);
+        return;
+      }
+
       try {
-        if (actionsDispatched) {
-          ingest = { ok: true, skipped: true, reason: "github_actions_ingest" };
-        } else {
-          ingest = await promiseWithTimeout(
-            prefetchScanZoneInventory(polygon, {
-              scanId: id,
-              portals,
-              postalCode: postalCodeForAfter,
-            }),
-            ingestMs,
-            "ingest_timeout"
-          );
-        }
+        ingest = await promiseWithTimeout(
+          prefetchScanZoneInventory(polygon, {
+            scanId: id,
+            portals,
+            postalCode: postalCodeForAfter,
+          }),
+          ingestMs,
+          "ingest_timeout"
+        );
         console.info("zone ingest", id, ingest);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         ingest = { ok: false, error: msg };
         console.error("zone ingest throw", id, e);
-        // Solo logs internos: el usuario ve progreso, nunca el error técnico.
-        await admin
-          .from("scans")
-          .update({ progress_pct: 40 })
-          .eq("id", id);
+        await admin.from("scans").update({ progress_pct: 40 }).eq("id", id);
       }
 
       await admin.from("scans").update({ progress_pct: 55 }).eq("id", id);
