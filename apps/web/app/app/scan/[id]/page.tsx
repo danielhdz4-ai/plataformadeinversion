@@ -519,6 +519,31 @@ function ScanResultsPageContent() {
               {scanErrorMessage}
             </p>
           )}
+          {(status === "completed" || status === "completed_empty") &&
+            zoneTotal === 0 &&
+            rows.length > 0 && (
+              <div className="mx-3 mt-3 rounded-xl border border-mint/35 bg-mint/10 p-3 text-xs text-ink">
+                <p>
+                  Este análisis es anterior al motor actual (sin <code className="text-[10px]">zone_total</code>
+                  ). Recalcula para alinear mapa, totales y ranking.
+                </p>
+                <button
+                  type="button"
+                  className="mt-2 rounded-lg bg-raised px-3 py-1.5 text-[11px] font-semibold text-white"
+                  onClick={() => {
+                    void (async () => {
+                      const res = await fetch(`/api/scans/${id}/run?rerun=1`, { method: "POST" });
+                      if (res.ok || res.status === 202) {
+                        setStatus("running");
+                        window.location.reload();
+                      }
+                    })();
+                  }}
+                >
+                  Recalcular con motor nuevo
+                </button>
+              </div>
+            )}
           <AppPanelHeader
             title="Resultados del scan"
             subtitle={

@@ -42,9 +42,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
   }
 
+  const rerun = new URL(req.url).searchParams.get("rerun") === "1";
+  const terminalStatuses = new Set(["completed", "completed_empty", "failed"]);
+
   const { data: scanRow, error } = await supabase
     .from("scans")
-    .select("polygon, filters, operation, status, progress_pct")
+    .select(
+      "polygon, filters, operation, status, progress_pct, zone_total, error_message, completion_reason"
+    )
     .eq("id", id)
     .single();
   if (error || !scanRow) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -56,8 +61,38 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const prevStatus = scanRow.status as string | undefined;
   const prevProgress = (scanRow.progress_pct as number | undefined) ?? 0;
-  if (prevStatus === "completed") {
-    return NextResponse.json({ ok: true, status: "completed" }, { status: 200 });
+
+  if (prevStatus && terminalStatuses.has(prevStatus) && !rerun) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "SCAN_ALREADY_COMPLETED",
+        status: prevStatus,
+        message:
+          "Este análisis ya terminó. Usa POST con ?rerun=1 para recalcular con el motor actual (borra resultados previos).",
+        needsRerun:
+          scanRow.zone_total == null ||
+          Boolean(scanRow.error_message?.includes("No pudimos clasificar")),
+      },
+      { status: 409 }
+    );
+  }
+
+  if (rerun && prevStatus && terminalStatuses.has(prevStatus)) {
+    const admin = createAdminClient();
+    await admin.from("scan_results").delete().eq("scan_id", id);
+    await admin
+      .from("scans")
+      .update({
+        status: "running",
+        progress_pct: 5,
+        error_message: null,
+        completion_reason: null,
+        zone_total: null,
+        zone_matching_filters: null,
+        result_total: null,
+      })
+      .eq("id", id);
   }
   if (forceFinish && (prevStatus === "running" || prevStatus === "pending")) {
     after(async () => {

@@ -9,6 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
+import { fetchAllScanResultListingIds } from "@/lib/scan/fetch-scan-result-ids.server";
 import { fetchListingRowsInChunks } from "@/lib/supabase/fetch-in-chunks";
 
 const DEFAULT_LIMIT = 80;
@@ -173,12 +174,15 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
 
   const allResultIds: string[] = [];
   if (forMap && resultTotal > ranked.length) {
-    const { data: allRanks } = await supabase
-      .from("scan_results")
-      .select("listing_id")
-      .eq("scan_id", id)
-      .order("rank");
-    for (const r of allRanks ?? []) allResultIds.push(r.listing_id as string);
+    try {
+      allResultIds.push(...(await fetchAllScanResultListingIds(supabase, id)));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return NextResponse.json(
+        { error: publicDbError("api/scans/results map ids", msg) },
+        { status: 500 }
+      );
+    }
   } else {
     for (const r of ranked) allResultIds.push(r.listing_id as string);
   }
@@ -211,6 +215,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       results: [],
       pins,
       mapCount: pins.length,
+      usedMapFallback: false,
+      usedRelaxedZoneFallback: false,
+      usedRankFilter: false,
       resultTotal,
       zoneTotal,
       zoneMatchingFilters,
