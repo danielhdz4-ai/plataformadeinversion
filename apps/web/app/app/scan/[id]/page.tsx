@@ -138,18 +138,24 @@ function ScanResultsPageContent() {
         polygon?: unknown;
         operation?: string;
         error_message?: string | null;
+        completion_reason?: string | null;
       };
       if (!cancelled) {
         setLoadError(null);
         setStatus(scan.status ?? "failed");
-        setScanErrorMessage(safeScanMessage(scan.error_message));
+        setScanErrorMessage(
+          safeScanMessage(scan.completion_reason ?? scan.error_message)
+        );
         setScanOperation(scan.operation ?? "buy_to_rent");
         if (scan.operation === "buy") setSort("price_asc");
         const parsedPoly = parseScanPolygon(scan.polygon);
         if (parsedPoly) setPolygon(parsedPoly);
       }
-      const r = await fetch(`/api/scans/${id}/results`);
-      if (!r.ok) {
+      const [listRes, mapRes] = await Promise.all([
+        fetch(`/api/scans/${id}/results?limit=150&offset=0`),
+        fetch(`/api/scans/${id}/results?view=map`),
+      ]);
+      if (!listRes.ok || !mapRes.ok) {
         if (!cancelled && s.ok) {
           const stillRunning = scan.status === "running" || scan.status === "pending";
           if (stillRunning) {
@@ -160,23 +166,30 @@ function ScanResultsPageContent() {
         }
         return;
       }
-      const data = (await r.json()) as {
+      const data = (await listRes.json()) as {
         results: ResultRow[];
-        pins?: Pin[];
-        mapCount?: number;
+        resultTotal?: number;
         zoneTotal?: number;
         zoneMatchingFilters?: number;
-        usedMapFallback?: boolean;
         polygon?: ScanPolygon;
         filters?: ScanRunFilters;
       };
+      const mapData = (await mapRes.json()) as {
+        pins?: Pin[];
+        mapCount?: number;
+        resultTotal?: number;
+      };
       if (!cancelled) {
         setRows(data.results ?? []);
-        setPins(data.pins ?? []);
-        setMapCount(data.mapCount ?? data.pins?.length ?? 0);
+        setPins(mapData.pins ?? []);
+        const rt = mapData.resultTotal ?? data.resultTotal ?? 0;
+        setMapCount(mapData.mapCount ?? mapData.pins?.length ?? 0);
         setZoneTotal(data.zoneTotal ?? 0);
         setZoneMatchingFilters(data.zoneMatchingFilters ?? 0);
-        setMapFallback(Boolean(data.usedMapFallback));
+        setMapFallback(false);
+        if (rt > 0 && (mapData.pins?.length ?? 0) !== rt) {
+          console.warn("scan pins mismatch", { pins: mapData.pins?.length, resultTotal: rt });
+        }
         if (data.filters) {
           setScanFilters(data.filters);
           if (!viewFiltersReady && !hadUrlRefine.current) {
@@ -192,7 +205,8 @@ function ScanResultsPageContent() {
       }
     }
     load();
-    const terminal = status === "completed" || status === "failed";
+    const terminal =
+      status === "completed" || status === "completed_empty" || status === "failed";
     const t = setInterval(load, terminal ? 8000 : 2000);
     return () => {
       cancelled = true;
@@ -479,7 +493,7 @@ function ScanResultsPageContent() {
                 : "El scan falló. Repite con otra zona o filtros más amplios."}
             </p>
           )}
-          {status === "completed" && scanErrorMessage && (
+          {(status === "completed" || status === "completed_empty") && scanErrorMessage && (
             <p className="mx-3 mt-3 rounded-xl border border-line bg-raised p-3 text-xs text-lime">
               {scanErrorMessage}
             </p>
