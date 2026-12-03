@@ -46,7 +46,7 @@ export function SpainLocationSearch({
     if (q.length < 2) return;
     try {
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.timeout(18_000),
       });
       if (!res.ok) return;
       const data = (await res.json()) as { results?: GeocodeHit[] };

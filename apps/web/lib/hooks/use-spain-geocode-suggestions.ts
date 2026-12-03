@@ -33,7 +33,7 @@ export function useSpainGeocodeSuggestions(query: string, debounceMs = 320) {
       setError(null);
       try {
         const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
-          signal: AbortSignal.timeout(12_000),
+          signal: AbortSignal.timeout(18_000),
         });
         if (seq !== seqRef.current) return;
         if (!res.ok) {
