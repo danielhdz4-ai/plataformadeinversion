@@ -59,6 +59,10 @@ type ListingRow = {
   opportunity_valuation_mid?: number | null;
   opportunity_computed_at?: string | null;
   is_opportunity?: boolean | null;
+  opportunity_engine_version?: string | null;
+  opportunity_discount_verified?: boolean | null;
+  opportunity_needs_review?: boolean | null;
+  opportunity_data_confidence?: string | null;
 };
 
 export function buildListingSummary(
@@ -180,9 +184,19 @@ export function buildListingSummary(
           opportunity_valuation_mid: row.opportunity_valuation_mid,
           opportunity_computed_at: row.opportunity_computed_at,
           is_opportunity: row.is_opportunity ?? undefined,
+          opportunity_engine_version: row.opportunity_engine_version,
+          opportunity_discount_verified: row.opportunity_discount_verified,
+          opportunity_needs_review: row.opportunity_needs_review,
+          opportunity_data_confidence: row.opportunity_data_confidence,
         },
         draft as ListingSummary,
-        { displayRoi: grossRoiPct }
+        {
+          displayRoi: grossRoiPct,
+          engineV2: String(row.opportunity_engine_version ?? "").startsWith("v2-"),
+          discountVerified: Boolean(row.opportunity_discount_verified),
+          needsReview: Boolean(row.opportunity_needs_review),
+          dataConfidence: row.opportunity_data_confidence ?? null,
+        }
       )
     : computeOpportunityMetrics(
         {

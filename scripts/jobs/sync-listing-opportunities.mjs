@@ -138,6 +138,10 @@ async function processListing(listing, notaryMap, batchStart) {  if (listingTooO
     opportunity_discount_pct: computed.discountPct,
     opportunity_valuation_mid: computed.valuationMid,
     opportunity_computed_at: batchStart,
+    opportunity_engine_version: "legacy-v1",
+    opportunity_discount_verified: false,
+    opportunity_needs_review: false,
+    opportunity_data_confidence: null,
   };
 
   const { error } = await supabase.from("listings").update(payload).eq("id", listing.id);

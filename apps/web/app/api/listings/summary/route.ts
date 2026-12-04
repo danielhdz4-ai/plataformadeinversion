@@ -54,6 +54,8 @@ export async function POST(req: NextRequest) {
       source_portal, source_url, scraped_at, price_drop_pct, price_previous,
       opportunity_score, opportunity_discount_pct, opportunity_valuation_mid,
       opportunity_computed_at, is_opportunity,
+      opportunity_engine_version, opportunity_discount_verified,
+      opportunity_needs_review, opportunity_data_confidence,
       listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count ),
       listing_enrichment ( catastral_surface, year_built )
     `

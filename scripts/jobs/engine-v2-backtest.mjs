@@ -70,7 +70,9 @@ if (child.status !== 0) {
 }
 
 const analyses = JSON.parse(child.stdout);
-const discounts = analyses.map((a) => a.discount_mid_pct).filter((d) => d != null);
+const discounts = analyses
+  .map((a) => a.discount_conservative_pct ?? a.discount_mid_pct)
+  .filter((d) => d != null);
 const high = discounts.filter((d) => d > 30).length;
 const verified = analyses.filter((a) => a.discount_verified).length;
 const withVal = analyses.filter((a) => a.valuation_mid != null).length;
@@ -95,3 +97,7 @@ const report = {
 };
 
 console.log(JSON.stringify(report, null, 2));
+if (!report.passTargetPctAbove30) {
+  console.error("FAIL: más del 3 % del muestral con descuento > 30 %");
+  process.exitCode = 1;
+}

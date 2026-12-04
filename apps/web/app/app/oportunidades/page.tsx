@@ -674,7 +674,9 @@ function OportunidadesPageContent() {
     feedOpportunityScore: row.score,
     feedDiscountPct: row.discountPct,
     feedValuationMid: row.valuationMid,
-    feedEngineV2: Boolean(row.scoreVersion),
+    feedEngineV2:
+      Boolean((row as { engineV2?: boolean }).engineV2) ||
+      String(row.scoreVersion ?? "").startsWith("v2-"),
     feedDiscountVerified: row.discountVerified,
     feedNeedsReview: row.needsReview,
     feedDataConfidence: row.dataConfidence,

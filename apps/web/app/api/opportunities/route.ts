@@ -62,7 +62,9 @@ const LISTING_SELECT = `
   id, title, price, sqm, city, postal_code, ccaa, source_portal, source_url,
   thumbnail_url, bedrooms, bathrooms, scraped_at, property_kind,
   is_opportunity, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid,
-  opportunity_computed_at, price_drop_pct, price_previous,
+  opportunity_computed_at, opportunity_engine_version, opportunity_discount_verified,
+  opportunity_needs_review, opportunity_data_confidence,
+  price_drop_pct, price_previous,
   listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count )
 `;
 
@@ -137,6 +139,11 @@ function rowToCard(r: Row) {
     discountPct: discount,
     valuationMid: r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null,
     score: storedScore,
+    scoreVersion: (r.opportunity_engine_version as string | null) ?? null,
+    discountVerified: Boolean(r.opportunity_discount_verified),
+    needsReview: Boolean(r.opportunity_needs_review),
+    dataConfidence: (r.opportunity_data_confidence as string | null) ?? null,
+    engineV2: String(r.opportunity_engine_version ?? "").startsWith("v2-"),
     computedAt: (r.opportunity_computed_at as string | null) ?? null,
     priceDropPct: r.price_drop_pct != null ? Number(r.price_drop_pct) : null,
     pricePrevious: r.price_previous != null ? Number(r.price_previous) : null,

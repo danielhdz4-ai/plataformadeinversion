@@ -13,7 +13,8 @@
 | **B1** | Score/descuento persistido en UI | 🟡 | PR `cursor/score-unified-b1-d52e` |
 | **B5** | Modal = feed (mismo resolver) | 🟡 | mismo PR |
 | **A6.3–A6.5** | Geo, precio dudoso, dedupe en ranking | 🟡 | PR `cursor/scan-data-quality-a6-d52e` |
-| **B2–B4** | Valoración v2, renta, datos | 🔴 | siguientes |
+| **B2** | Valoración v2 sombra + backtest semanal | 🟡 | migración provenance + sync conservador |
+| **B3–B4** | Renta/reforma/datos jobs | 🔴 | tras 7d backtest verde |
 | **C** | Ficha inversión completa | 🔴 | tras B1 |
 | **D** | Alertas, pop-ups, retención | 🔴 | D1–D3 tras B1 |
 | **E** | Rendimiento, SEO, golden tests | 🟡 | continuo |
