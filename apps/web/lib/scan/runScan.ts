@@ -17,6 +17,12 @@ import {
   fetchListingRowsInChunks,
   fetchRowsInChunksByColumn,
 } from "@/lib/supabase/fetch-in-chunks";
+import { loadListingPinsByIds } from "@/lib/scan/load-listing-pins.server";
+import {
+  dedupeScanListingsByPriceRent,
+  isEligibleForScanRanking,
+  scanGeoContextFromFilters,
+} from "@/lib/scan/scan-listing-quality";
 import { SCAN_ZONE_SOFT_WARN_BELOW } from "@/lib/scan/zone-target";
 
 type ListingRow = {
@@ -27,6 +33,10 @@ type ListingRow = {
   sqm: number | null;
   property_kind: string | null;
   source_portal: string | null;
+  postal_code: string | null;
+  city: string | null;
+  geocode_quality: number | null;
+  title: string | null;
   opportunity_discount_pct: number | null;
   opportunity_score: number | null;
 };
@@ -124,7 +134,7 @@ export async function runScanForPolygon(
   }
 
   const LISTING_COLS =
-    "id, price, bedrooms, bathrooms, sqm, property_kind, source_portal, opportunity_discount_pct, opportunity_score";
+    "id, price, bedrooms, bathrooms, sqm, property_kind, source_portal, postal_code, city, geocode_quality, title, opportunity_discount_pct, opportunity_score";
 
   const allRows = await fetchListingRowsInChunks<ListingRow>(
     admin,
@@ -134,10 +144,36 @@ export async function runScanForPolygon(
   );
 
   const residential = allRows.filter((l) => isResidentialPropertyKind(l.property_kind));
-  const zoneMatchingFilters = residential.filter((l) => listingMatchesScanFilters(listingFilterCtx(l), norm))
-    .length;
-
   const listingIds = residential.map((l) => l.id);
+  const geoCtx = scanGeoContextFromFilters(filters as Record<string, unknown>);
+  const pinById = await loadListingPinsByIds(admin, listingIds);
+
+  let excludedQuality = 0;
+  const qualityResidential = residential.filter((l) => {
+    const pin = pinById.get(l.id);
+    const gate = isEligibleForScanRanking(
+      {
+        id: l.id,
+        price: Number(l.price),
+        sqm: l.sqm,
+        city: l.city,
+        postal_code: l.postal_code,
+        geocode_quality: l.geocode_quality,
+        title: l.title,
+      },
+      pin,
+      geoCtx
+    );
+    if (!gate.ok) {
+      excludedQuality += 1;
+      return false;
+    }
+    return true;
+  });
+
+  const zoneMatchingFilters = qualityResidential.filter((l) =>
+    listingMatchesScanFilters(listingFilterCtx(l), norm)
+  ).length;
   const investments = await fetchRowsInChunksByColumn<InvRow>(
     admin,
     "listing_investment",
@@ -169,22 +205,30 @@ export async function runScanForPolygon(
   const passesWizard = (l: ListingRow) =>
     listingMatchesScanFilters(listingFilterCtx(l), norm);
 
-  const filteredListings = residential.filter((l) => {
-    if (!passesWizard(l)) return false;
-    if (!useRoi) return true;
-    const inv = invMap.get(l.id);
-    const price = Number(l.price);
-    const { roiGross: roi } = scanRankRoiForListing(
-      operation,
-      price,
-      l.bedrooms,
-      inv,
-      roomCompsById.get(l.id)
-    );
-    if (norm.onlyWithRoi && (roi == null || roi <= 0)) return false;
-    if (minRoi > 0 && (roi == null || roi < minRoi)) return false;
-    return true;
-  });
+  const filteredListings = dedupeScanListingsByPriceRent(
+    qualityResidential.filter((l) => {
+      if (!passesWizard(l)) return false;
+      if (!useRoi) return true;
+      const inv = invMap.get(l.id);
+      const price = Number(l.price);
+      const { roiGross: roi } = scanRankRoiForListing(
+        operation,
+        price,
+        l.bedrooms,
+        inv,
+        roomCompsById.get(l.id)
+      );
+      if (norm.onlyWithRoi && (roi == null || roi <= 0)) return false;
+      if (minRoi > 0 && (roi == null || roi < minRoi)) return false;
+      return true;
+    }),
+    new Map(
+      [...invMap.entries()].map(([id, inv]) => [
+        id,
+        inv.rent_est != null ? Number(inv.rent_est) : null,
+      ])
+    )
+  );
 
   const mapRanked = (rows: ListingRow[], opts?: { useRawRoi?: boolean }) => {
     const relaxed = Boolean(opts?.useRawRoi);
@@ -249,11 +293,11 @@ export async function runScanForPolygon(
   let completionReason: string | null = null;
   let relaxedRanking = false;
 
-  if (ranked.length === 0 && residential.length > 0) {
+  if (ranked.length === 0 && qualityResidential.length > 0) {
     relaxedRanking = true;
     completionReason =
       "Los filtros del wizard ocultaban todo el inventario. Mostramos pisos en zona con criterios ampliados.";
-    const loose = residential.filter((l) => {
+    const loose = qualityResidential.filter((l) => {
       const price = Number(l.price);
       if (price < priceMin || price > priceMax) return false;
       if (norm.sourcePortals?.length && !norm.sourcePortals.includes(l.source_portal ?? "")) return false;
@@ -305,9 +349,12 @@ export async function runScanForPolygon(
       .eq("id", scanId);
   }
 
-  if (completionReason) {
-    // aviso suave en completion_reason
-  } else if (zoneTotal > 0 && zoneTotal < SCAN_ZONE_SOFT_WARN_BELOW) {
+  if (excludedQuality > 0 && ranked.length > 0) {
+    const note = `${excludedQuality} anuncios en zona quedaron fuera por geolocalización aproximada, precio dudoso o fuera del radio.`;
+    completionReason = completionReason ? `${completionReason} ${note}` : note;
+  }
+
+  if (zoneTotal > 0 && zoneTotal < SCAN_ZONE_SOFT_WARN_BELOW && !completionReason) {
     completionReason = lowStockNotice(zoneTotal);
   }
 
