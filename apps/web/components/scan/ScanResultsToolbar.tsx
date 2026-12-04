@@ -17,6 +17,9 @@ export function ScanResultsToolbar({
   priceCeiling,
   onPriceMinChange,
   onPriceMaxChange,
+  qualityExcludedCount,
+  includeQualityExcluded,
+  onIncludeQualityExcludedChange,
 }: {
   scanId: string;
   sort: ListingSort;
@@ -33,6 +36,9 @@ export function ScanResultsToolbar({
   priceCeiling: number;
   onPriceMinChange: (v: number) => void;
   onPriceMaxChange: (v: number) => void;
+  qualityExcludedCount?: number;
+  includeQualityExcluded?: boolean;
+  onIncludeQualityExcludedChange?: (v: boolean) => void;
 }) {
   const btn =
     "rounded-md border border-line bg-deep px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface";
@@ -74,6 +80,19 @@ export function ScanResultsToolbar({
           </select>
         </div>
       </div>
+      {typeof qualityExcludedCount === "number" &&
+        qualityExcludedCount > 0 &&
+        onIncludeQualityExcludedChange && (
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
+            <input
+              type="checkbox"
+              className="rounded border-line"
+              checked={Boolean(includeQualityExcluded)}
+              onChange={(e) => onIncludeQualityExcludedChange(e.target.checked)}
+            />
+            Mostrar {qualityExcludedCount} con ubicación o precio dudoso (fuera del ranking)
+          </label>
+        )}
       <div className="flex flex-wrap items-end gap-3">
         <p className="text-xs font-medium text-ink-muted">Filtro precio (resultados)</p>
         <label className="text-[11px] text-ink-muted">

@@ -29,8 +29,9 @@ import { useListingSummaries } from "@/lib/listing/use-listing-summaries";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type ResultRow = {
-  rank: number;
-  roi_gross: number;
+  rank: number | null;
+  roi_gross: number | null;
+  qualityExcluded?: boolean;
   rent_est?: number | null;
   rent_confidence?: string | null;
   comparables_count?: number | null;
@@ -83,6 +84,8 @@ function ScanResultsPageContent() {
   const [scanErrorMessage, setScanErrorMessage] = useState<string | null>(null);
   const [scanFilters, setScanFilters] = useState<ScanRunFilters | null>(null);
   const [scanOperation, setScanOperation] = useState<string>("buy_to_rent");
+  const [qualityExcludedCount, setQualityExcludedCount] = useState(0);
+  const [includeQualityExcluded, setIncludeQualityExcluded] = useState(false);
   const [ingestProvenance, setIngestProvenance] = useState<{
     listings_upserted?: number;
     in_polygon_after?: number;
@@ -172,9 +175,10 @@ function ScanResultsPageContent() {
         const parsedPoly = parseScanPolygon(scan.polygon);
         if (parsedPoly) setPolygon(parsedPoly);
       }
+      const qualityQ = includeQualityExcluded ? "&includeQualityExcluded=1" : "";
       const [listRes, mapRes] = await Promise.all([
-        fetch(`/api/scans/${id}/results?limit=150&offset=0`),
-        fetch(`/api/scans/${id}/results?view=map`),
+        fetch(`/api/scans/${id}/results?limit=150&offset=0${qualityQ}`),
+        fetch(`/api/scans/${id}/results?view=map${qualityQ}`),
       ]);
       if (!listRes.ok || !mapRes.ok) {
         if (!cancelled && s.ok) {
@@ -194,6 +198,7 @@ function ScanResultsPageContent() {
         zoneMatchingFilters?: number;
         polygon?: ScanPolygon;
         filters?: ScanRunFilters;
+        qualityExcludedCount?: number;
       };
       const mapData = (await mapRes.json()) as {
         pins?: Pin[];
@@ -207,6 +212,7 @@ function ScanResultsPageContent() {
         setMapCount(mapData.mapCount ?? mapData.pins?.length ?? 0);
         setZoneTotal(data.zoneTotal ?? 0);
         setZoneMatchingFilters(data.zoneMatchingFilters ?? 0);
+        setQualityExcludedCount(data.qualityExcludedCount ?? 0);
         setMapFallback(false);
         if (rt > 0 && (mapData.pins?.length ?? 0) !== rt) {
           console.warn("scan pins mismatch", { pins: mapData.pins?.length, resultTotal: rt });
@@ -233,7 +239,7 @@ function ScanResultsPageContent() {
       cancelled = true;
       clearInterval(t);
     };
-  }, [id, status]);
+  }, [id, status, includeQualityExcluded]);
 
   const priceBounds = useMemo(() => {
     if (rows.length === 0) return { min: 0, max: 500_000 };
@@ -499,6 +505,9 @@ function ScanResultsPageContent() {
             priceMax: Math.max(f.priceMin ?? 0, v),
           }))
         }
+        qualityExcludedCount={qualityExcludedCount}
+        includeQualityExcluded={includeQualityExcluded}
+        onIncludeQualityExcludedChange={setIncludeQualityExcluded}
       />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         <aside className="flex min-h-0 w-full shrink-0 flex-col border-r border-line bg-deep lg:w-[min(380px,34vw)]">

@@ -30,6 +30,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
 
   const view = req.nextUrl.searchParams.get("view");
   const forMap = view === "map";
+  const includeQualityExcluded =
+    req.nextUrl.searchParams.get("includeQualityExcluded") === "1";
   const limitParam = Number(req.nextUrl.searchParams.get("limit") ?? (forMap ? MAX_LIMIT : DEFAULT_LIMIT));
   const offsetParam = Number(req.nextUrl.searchParams.get("offset") ?? 0);
   const limit = Math.min(MAX_LIMIT, Math.max(1, Number.isFinite(limitParam) ? limitParam : DEFAULT_LIMIT));
@@ -44,9 +46,15 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     .single();
 
   const polygon = parseScanPolygon(scanRow?.polygon);
-  const scanFilters = normalizeScanFilters(
-    (scanRow?.filters ?? {}) as Record<string, unknown>
-  );
+  const rawScanFilters = (scanRow?.filters ?? {}) as Record<string, unknown>;
+  const scanFilters = normalizeScanFilters(rawScanFilters);
+  const qualityExcludedCount =
+    typeof rawScanFilters.qualityExcludedCount === "number"
+      ? rawScanFilters.qualityExcludedCount
+      : 0;
+  const qualityExcludedIds = Array.isArray(rawScanFilters.qualityExcludedIds)
+    ? rawScanFilters.qualityExcludedIds.filter((x): x is string => typeof x === "string")
+    : [];
 
   const { count: resultsCount, error: countErr } = await supabase
     .from("scan_results")
@@ -63,7 +71,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const zoneTotal = scanRow?.zone_total ?? 0;
   const zoneMatchingFilters = scanRow?.zone_matching_filters ?? 0;
 
-  if (resultTotal === 0) {
+  const admin = createAdminClient();
+
+  if (resultTotal === 0 && !(includeQualityExcluded && qualityExcludedIds.length > 0)) {
     return NextResponse.json({
       results: [],
       pins: [],
@@ -78,37 +88,50 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       usedRankFilter: false,
       status: scanRow?.status,
       completionReason: scanRow?.completion_reason,
+      qualityExcludedCount,
       limit,
       offset,
     });
   }
 
   const rangeFrom = forMap ? 0 : offset;
-  const rangeTo = forMap ? Math.max(0, resultTotal - 1) : offset + limit - 1;
+  const rangeTo = forMap
+    ? Math.max(0, resultTotal - 1)
+    : Math.min(offset + limit - 1, Math.max(offset, resultTotal - 1));
 
-  const { data: rankRows, error } = await supabase
-    .from("scan_results")
-    .select(
-      "rank, roi_gross, listing_id, rent_est, rent_confidence, comparables_count, ranking_relaxed"
-    )
-    .eq("scan_id", id)
-    .order("rank")
-    .range(rangeFrom, Math.min(rangeTo, Math.max(rangeFrom, resultTotal - 1)));
+  let ranked: {
+    rank: number;
+    roi_gross: number | null;
+    listing_id: string;
+    rent_est: number | null;
+    rent_confidence: string | null;
+    comparables_count: number | null;
+    ranking_relaxed: boolean | null;
+  }[] = [];
 
-  if (error) {
-    return NextResponse.json(
-      { error: publicDbError("api/scans/results", error.message) },
-      { status: 500 }
-    );
+  if (resultTotal > 0) {
+    const { data: rankRows, error } = await supabase
+      .from("scan_results")
+      .select(
+        "rank, roi_gross, listing_id, rent_est, rent_confidence, comparables_count, ranking_relaxed"
+      )
+      .eq("scan_id", id)
+      .order("rank")
+      .range(rangeFrom, Math.max(rangeFrom, rangeTo));
+
+    if (error) {
+      return NextResponse.json(
+        { error: publicDbError("api/scans/results", error.message) },
+        { status: 500 }
+      );
+    }
+    ranked = (rankRows ?? []) as typeof ranked;
   }
 
-  const ranked = rankRows ?? [];
   const listingIds = ranked.map((r) => r.listing_id as string);
 
   type ListingPayload = Record<string, unknown>;
   let listingsById = new Map<string, ListingPayload>();
-
-  const admin = createAdminClient();
 
   if (listingIds.length > 0) {
     const rows = await fetchListingRowsInChunks<{
@@ -172,6 +195,48 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     })
     .filter(Boolean);
 
+  type ResultItem = NonNullable<(typeof displayResults)[number]> & {
+    qualityExcluded?: boolean;
+  };
+  let extraExcluded: ResultItem[] = [];
+  if (includeQualityExcluded && qualityExcludedIds.length > 0) {
+    const rankedSet = new Set(listingIds);
+    const toLoad = qualityExcludedIds.filter((eid) => !rankedSet.has(eid));
+    if (toLoad.length > 0) {
+      const extraRows = await fetchListingRowsInChunks<{
+        id: string;
+        title: string | null;
+        price: number;
+        source_url: string | null;
+        city: string | null;
+        postal_code: string | null;
+        source_portal: string | null;
+        thumbnail_url: string | null;
+        bedrooms: number | null;
+        bathrooms: number | null;
+        sqm: number | null;
+      }>(
+        admin,
+        "listings",
+        `id, title, price, source_url, city, postal_code, source_portal, thumbnail_url,
+         bedrooms, bathrooms, sqm,
+         listing_investment ( rent_est, rent_confidence )`,
+        toLoad
+      );
+      extraExcluded = extraRows.map((listing) => ({
+        rank: null,
+        roi_gross: null,
+        rent_est: null,
+        rent_confidence: null,
+        comparables_count: null,
+        ranking_relaxed: false,
+        qualityExcluded: true,
+        listing: listing as unknown as ListingPayload,
+      }));
+    }
+  }
+  const combinedResults = [...displayResults, ...extraExcluded] as ResultItem[];
+
   const allResultIds: string[] = [];
   if (forMap && resultTotal > ranked.length) {
     try {
@@ -185,6 +250,11 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     }
   } else {
     for (const r of ranked) allResultIds.push(r.listing_id as string);
+  }
+  if (includeQualityExcluded && qualityExcludedIds.length > 0) {
+    for (const eid of qualityExcludedIds) {
+      if (!allResultIds.includes(eid)) allResultIds.push(eid);
+    }
   }
 
   if (forMap && allResultIds.length > MAP_PIN_CHUNK) {
@@ -225,12 +295,17 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       filters: scanFilters,
       status: scanRow?.status,
       completionReason: scanRow?.completion_reason,
+      qualityExcludedCount,
       limit,
       offset: 0,
     });
   }
 
-  const pinIds = forMap ? allResultIds : listingIds;
+  const pinIds = forMap
+    ? allResultIds
+    : includeQualityExcluded
+      ? [...listingIds, ...qualityExcludedIds.filter((eid) => !listingIds.includes(eid))]
+      : listingIds;
   let pins: { id: string; lng: number; lat: number; price: number; roi: number | null }[] = [];
   if (pinIds.length > 0) {
     const { data: pinRows } = await supabase.rpc("listings_pins_by_ids", { ids: pinIds });
@@ -245,9 +320,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     );
   }
 
-  if (!forMap && pins.length !== displayResults.length) {
+  if (!forMap && pins.length !== combinedResults.length) {
     const allowed = new Set(
-      displayResults
+      combinedResults
         .map((r) => (r?.listing as { id?: string } | undefined)?.id)
         .filter((id): id is string => Boolean(id))
     );
@@ -255,7 +330,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   }
 
   return NextResponse.json({
-    results: displayResults,
+    results: combinedResults,
     pins,
     mapCount: forMap ? pins.length : pins.length,
     resultTotal,
@@ -268,6 +343,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     usedRankFilter: false,
     status: scanRow?.status,
     completionReason: scanRow?.completion_reason,
+    qualityExcludedCount,
     limit,
     offset,
   });

@@ -1,5 +1,6 @@
 import { SCAN_API_OPERATIONS, assertScanOperationAllowed } from "@/lib/scan/allowed-operations";
 import { validateScanPolygon } from "@/lib/scan/validate-scan-polygon";
+import { assertScanHourlyCreateLimit } from "@/lib/platform/scan-hourly-limit";
 import { assertScanQuota } from "@/lib/platform/scan-quota";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { publicDbError } from "@/lib/ops/db-api-errors";
@@ -91,6 +92,16 @@ export async function POST(req: NextRequest) {
           ? "Los scans por zona requieren un plan de pago."
           : `Has usado tu scan gratuito de este mes (${quota.used}/${quota.limit}). Mejora tu plan para seguir.`;
       return NextResponse.json({ error: msg, code: "SCAN_LIMIT" }, { status: 402 });
+    }
+    const hourly = await assertScanHourlyCreateLimit(user.id);
+    if (!hourly.ok) {
+      return NextResponse.json(
+        {
+          error: `Demasiados análisis en la última hora (${hourly.used}/${hourly.limit}). Espera un poco antes de crear otro.`,
+          code: "SCAN_HOURLY_LIMIT",
+        },
+        { status: 429 }
+      );
     }
   }
 

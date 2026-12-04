@@ -59,20 +59,28 @@ async function finalizeScan(
     zoneTotal: number;
     zoneMatchingFilters: number;
     completionReason: string | null;
+    qualityMeta?: { excludedCount: number; excludedIds: string[] };
   }
 ) {
-  await admin
-    .from("scans")
-    .update({
-      status: opts.status,
-      progress_pct: 100,
-      error_message: null,
-      completion_reason: opts.completionReason,
-      result_total: opts.resultTotal,
-      zone_total: opts.zoneTotal,
-      zone_matching_filters: opts.zoneMatchingFilters,
-    })
-    .eq("id", scanId);
+  const patch: Record<string, unknown> = {
+    status: opts.status,
+    progress_pct: 100,
+    error_message: null,
+    completion_reason: opts.completionReason,
+    result_total: opts.resultTotal,
+    zone_total: opts.zoneTotal,
+    zone_matching_filters: opts.zoneMatchingFilters,
+  };
+  if (opts.qualityMeta && (opts.qualityMeta.excludedCount > 0 || opts.qualityMeta.excludedIds.length > 0)) {
+    const { data: scanMeta } = await admin.from("scans").select("filters").eq("id", scanId).maybeSingle();
+    const prev = (scanMeta?.filters ?? {}) as Record<string, unknown>;
+    patch.filters = {
+      ...prev,
+      qualityExcludedCount: opts.qualityMeta.excludedCount,
+      qualityExcludedIds: opts.qualityMeta.excludedIds,
+    };
+  }
+  await admin.from("scans").update(patch).eq("id", scanId);
   if (opts.status === "completed" && opts.resultTotal > 0) {
     await notifyScanCompleteIfRequested(scanId);
   }
@@ -148,7 +156,9 @@ export async function runScanForPolygon(
   const geoCtx = scanGeoContextFromFilters(filters as Record<string, unknown>);
   const pinById = await loadListingPinsByIds(admin, listingIds);
 
+  const QUALITY_EXCLUDED_ID_CAP = 80;
   let excludedQuality = 0;
+  const qualityExcludedIds: string[] = [];
   const qualityResidential = residential.filter((l) => {
     const pin = pinById.get(l.id);
     const gate = isEligibleForScanRanking(
@@ -166,6 +176,9 @@ export async function runScanForPolygon(
     );
     if (!gate.ok) {
       excludedQuality += 1;
+      if (qualityExcludedIds.length < QUALITY_EXCLUDED_ID_CAP) {
+        qualityExcludedIds.push(l.id);
+      }
       return false;
     }
     return true;
@@ -326,6 +339,11 @@ export async function runScanForPolygon(
     }
   }
 
+  const qualityMeta =
+    excludedQuality > 0
+      ? { excludedCount: excludedQuality, excludedIds: qualityExcludedIds }
+      : undefined;
+
   if (ranked.length === 0) {
     await finalizeScan(admin, scanId, {
       status: "completed_empty",
@@ -336,6 +354,7 @@ export async function runScanForPolygon(
         residential.length === 0
           ? EMPTY_ZONE_NOTICE
           : "Ningún anuncio pasó los filtros y el ranking. Amplía precio, habitaciones o repite sin ROI mínimo.",
+      qualityMeta,
     });
     return 0;
   }
@@ -369,6 +388,7 @@ export async function runScanForPolygon(
     zoneTotal,
     zoneMatchingFilters,
     completionReason,
+    qualityMeta,
   });
   return ranked.length;
 }

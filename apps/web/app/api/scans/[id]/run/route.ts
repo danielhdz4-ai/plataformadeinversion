@@ -18,6 +18,8 @@ import { refreshPostalCodeLive } from "@/lib/scrape/scrape-postal-code.server";
 import { geocodeSpainQuery, reverseGeocodeSpain } from "@/lib/map/geocode-spain";
 import { portalsForCpLiveImport } from "@/lib/scrape/cp-live-portals";
 import { promiseWithTimeout } from "@/lib/ops/promise-timeout";
+import { clientRateLimitKey, rateLimit } from "@/lib/api/rate-limit";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { after, NextResponse } from "next/server";
@@ -33,12 +35,32 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const isCron = cronSecret && authHeader === `Bearer ${cronSecret}`;
 
   const supabase = await getDbClient();
+  let runUserId: string | null = null;
   if (!isCron && !isOpenAccess()) {
     const auth = await requireAppUser();
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    runUserId = auth.user.id;
     const { data: scan } = await supabase.from("scans").select("user_id").eq("id", id).single();
     if (!scan || scan.user_id !== auth.user.id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const { isAdmin } = await getRequestPlanContext();
+    if (!isAdmin) {
+      const runLimit = Number(process.env.SCAN_HOURLY_RUN_LIMIT ?? "16");
+      const rl = rateLimit(clientRateLimitKey(req, runUserId), {
+        limit: Number.isFinite(runLimit) && runLimit > 0 ? runLimit : 16,
+        windowMs: 60 * 60 * 1000,
+      });
+      if (!rl.ok) {
+        return NextResponse.json(
+          {
+            error: "Demasiadas ejecuciones de análisis en la última hora. Inténtalo más tarde.",
+            code: "SCAN_RUN_HOURLY_LIMIT",
+            retryAfterSec: rl.retryAfterSec,
+          },
+          { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+        );
+      }
     }
   }
 
