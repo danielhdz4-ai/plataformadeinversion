@@ -9,11 +9,10 @@
 |--------|-----------|--------|------------|
 | **A1** | Polígono paginado, estados, `/results` | 🟢 prod (`main` 7d7bd2f, 3 dic) | #50 merge directo a `main`; migración SQL aplicada |
 | **A6** | Verificación post-A1 | 🟡 parcial | A6.1–A6.2 en prod (#51); A6.3–A6.8 pendientes |
-| **A2** | Modos 400 flip/sublease; `buy` sin ROI=0 | 🟡 | PR `cursor/scan-block-a2-a4-d52e` |
-| **A3** | `grossRoiForDisplay` en ranking scan | 🟡 | mismo PR |
-| **A4** | Límites polígono, Cerca de mí, responsive | 🟡 | mismo PR (rate limit pendiente) |
-| **A5** | `qa-scanners.mjs` en CI semanal | 🟡 | workflow `qa-scanners-weekly.yml` |
-| **B1–B5** | Score único, valoración v2, modal coherente | 🔴 | PR 3+ |
+| **A2–A5** | Modos, ranking, polígono, QA semanal | 🟢 prod (`main` a1b2118) | rate limit A4 pendiente |
+| **B1** | Score/descuento persistido en UI | 🟡 | PR `cursor/score-unified-b1-d52e` |
+| **B5** | Modal = feed (mismo resolver) | 🟡 | mismo PR |
+| **B2–B4** | Valoración v2, renta, datos | 🔴 | siguientes |
 | **C** | Ficha inversión completa | 🔴 | tras B1 |
 | **D** | Alertas, pop-ups, retención | 🔴 | D1–D3 tras B1 |
 | **E** | Rendimiento, SEO, golden tests | 🟡 | continuo |

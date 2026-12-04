@@ -1,4 +1,4 @@
-import { computeOpportunityMetrics, opportunityMetricsFromFeed } from "@/lib/listing/opportunity-metrics";
+import { resolveOpportunityMetricsForUi } from "@/lib/listing/resolve-opportunity-metrics";
 import { listingMatchesOpportunityFilters } from "@/lib/listing/filter-opportunity";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { filterListings } from "@/lib/scan/apply-scan-filters";
@@ -45,9 +45,8 @@ export function applyListingViewPipeline<T extends ViewListingRow>(
 
   const withOpp = base.filter((row) => {
     const summary = summaries[row.id];
-    const metrics =
-      summary?.opportunity ??
-      opportunityMetricsFromFeed({
+    const metrics = resolveOpportunityMetricsForUi(
+      {
         price: row.price,
         sqm: row.sqm,
         roi: row.roi,
@@ -56,45 +55,21 @@ export function applyListingViewPipeline<T extends ViewListingRow>(
         sourceUrl: row.sourceUrl,
         scrapedAt: row.scrapedAt,
         rentConfidence: row.rentConfidence,
-        opportunityScore: row.opportunityScore,
-        discountPct: row.discountPct,
-        valuationMid: row.valuationMid,
+        opportunity_score: row.opportunityScore,
+        opportunity_discount_pct: row.discountPct,
+        opportunity_valuation_mid: row.valuationMid,
+        opportunity_computed_at:
+          row.opportunityScore != null || row.discountPct != null ? "feed" : null,
+      },
+      summary,
+      {
+        displayRoi: row.roi ?? summary?.roi.grossRoiPct ?? null,
         engineV2: Boolean(row.scoreVersion),
         discountVerified: row.discountVerified,
         needsReview: row.needsReview,
-        dataConfidence: row.dataConfidence,
-      }) ??
-      (row.opportunityScore != null || row.discountPct != null
-        ? {
-            ...computeOpportunityMetrics(
-              {
-                price: row.price,
-                sqm: row.sqm,
-                roi: row.roi,
-                sourcePortal: row.source_portal ?? row.source,
-                title: row.title,
-                sourceUrl: row.sourceUrl,
-                scrapedAt: row.scrapedAt,
-                rentConfidence: row.rentConfidence,
-              },
-              summary
-            ),
-            opportunityScore: row.opportunityScore ?? null,
-            discountPct: row.discountPct ?? null,
-          }
-        : computeOpportunityMetrics(
-            {
-              price: row.price,
-              sqm: row.sqm,
-              roi: row.roi,
-              sourcePortal: row.source_portal ?? row.source,
-              title: row.title,
-              sourceUrl: row.sourceUrl,
-              scrapedAt: row.scrapedAt,
-              rentConfidence: row.rentConfidence,
-            },
-            summary
-          ));
+        dataConfidence: row.dataConfidence ?? null,
+      }
+    );
     const strict =
       (filters.minDiscountPct ?? 0) > 0 ||
       (filters.minOpportunityScore ?? 0) > 0 ||

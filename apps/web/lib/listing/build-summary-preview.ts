@@ -1,5 +1,9 @@
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
+import {
+  hasPersistedOpportunityMetrics,
+  resolveOpportunityMetricsForUi,
+} from "@/lib/listing/resolve-opportunity-metrics";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { DEFAULT_ITP_PCT } from "@/lib/listing/tax-itp";
@@ -15,6 +19,10 @@ export function buildListingSummaryPreview(row: {
   source_portal?: string | null;
   source_url?: string | null;
   scraped_at?: string | null;
+  opportunity_score?: number | null;
+  opportunity_discount_pct?: number | null;
+  opportunity_valuation_mid?: number | null;
+  opportunity_computed_at?: string | null;
   listing_investment?: {
     rent_est: number | null;
     roi_gross: number | null;
@@ -72,19 +80,39 @@ export function buildListingSummaryPreview(row: {
     nearbyPlaces: { note: "Mapa de POIs próximamente." },
   };
 
-  const opportunity = computeOpportunityMetrics(
-    {
-      price,
-      sqm,
-      roi: grossRoiPct,
-      sourcePortal: row.source_portal ?? null,
-      title: row.title ?? null,
-      sourceUrl: row.source_url ?? null,
-      scrapedAt: row.scraped_at ?? null,
-      rentConfidence: inv?.rent_confidence ?? null,
-    },
-    draft as ListingSummary
-  );
+  const opportunity = hasPersistedOpportunityMetrics(row)
+    ? resolveOpportunityMetricsForUi(
+        {
+          id: row.id,
+          price,
+          sqm,
+          roi: grossRoiPct,
+          sourcePortal: row.source_portal ?? null,
+          title: row.title ?? null,
+          sourceUrl: row.source_url ?? null,
+          scrapedAt: row.scraped_at ?? null,
+          rentConfidence: inv?.rent_confidence ?? null,
+          opportunity_score: row.opportunity_score,
+          opportunity_discount_pct: row.opportunity_discount_pct,
+          opportunity_valuation_mid: row.opportunity_valuation_mid,
+          opportunity_computed_at: row.opportunity_computed_at,
+        },
+        draft as ListingSummary,
+        { displayRoi: grossRoiPct }
+      )
+    : computeOpportunityMetrics(
+        {
+          price,
+          sqm,
+          roi: grossRoiPct,
+          sourcePortal: row.source_portal ?? null,
+          title: row.title ?? null,
+          sourceUrl: row.source_url ?? null,
+          scrapedAt: row.scraped_at ?? null,
+          rentConfidence: inv?.rent_confidence ?? null,
+        },
+        draft as ListingSummary
+      );
 
   return { ...draft, opportunity };
 }

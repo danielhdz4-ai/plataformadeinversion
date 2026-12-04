@@ -2,6 +2,10 @@ import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveCoherentSqm } from "@/lib/listing/listing-data-quality";
 import { computeInvestmentPerspective } from "@/lib/listing/investment-perspective";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
+import {
+  hasPersistedOpportunityMetrics,
+  resolveOpportunityMetricsForUi,
+} from "@/lib/listing/resolve-opportunity-metrics";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import type { ListingSummary, RentComparable, SerpaviMunicipalRent } from "@/lib/listing/summary-types";
 import { enrichNotaryPortal } from "@/lib/notariado/enrich-portal-from-stats";
@@ -50,6 +54,11 @@ type ListingRow = {
     rent_confidence: string | null;
     comparables_count: number;
   } | null;
+  opportunity_score?: number | null;
+  opportunity_discount_pct?: number | null;
+  opportunity_valuation_mid?: number | null;
+  opportunity_computed_at?: string | null;
+  is_opportunity?: boolean | null;
 };
 
 export function buildListingSummary(
@@ -153,20 +162,42 @@ export function buildListingSummary(
     },
   };
 
-  const opportunity = computeOpportunityMetrics(
-    {
-      price,
-      sqm: sqmResolved,
-      roi: grossRoiPct,
-      sourcePortal: row.source_portal,
-      title: row.title,
-      sourceUrl: row.source_url,
-      scrapedAt: row.scraped_at,
-      rentConfidence: inv?.rent_confidence ?? null,
-      priceDropPct: (row as { price_drop_pct?: number | null }).price_drop_pct ?? null,
-    },
-    draft as ListingSummary
-  );
+  const opportunity = hasPersistedOpportunityMetrics(row)
+    ? resolveOpportunityMetricsForUi(
+        {
+          id: row.id,
+          price,
+          sqm: sqmResolved,
+          roi: grossRoiPct,
+          sourcePortal: row.source_portal,
+          title: row.title,
+          sourceUrl: row.source_url,
+          scrapedAt: row.scraped_at,
+          rentConfidence: inv?.rent_confidence ?? null,
+          priceDropPct: (row as { price_drop_pct?: number | null }).price_drop_pct ?? null,
+          opportunity_score: row.opportunity_score,
+          opportunity_discount_pct: row.opportunity_discount_pct,
+          opportunity_valuation_mid: row.opportunity_valuation_mid,
+          opportunity_computed_at: row.opportunity_computed_at,
+          is_opportunity: row.is_opportunity ?? undefined,
+        },
+        draft as ListingSummary,
+        { displayRoi: grossRoiPct }
+      )
+    : computeOpportunityMetrics(
+        {
+          price,
+          sqm: sqmResolved,
+          roi: grossRoiPct,
+          sourcePortal: row.source_portal,
+          title: row.title,
+          sourceUrl: row.source_url,
+          scrapedAt: row.scraped_at,
+          rentConfidence: inv?.rent_confidence ?? null,
+          priceDropPct: (row as { price_drop_pct?: number | null }).price_drop_pct ?? null,
+        },
+        draft as ListingSummary
+      );
 
   const full = { ...draft, opportunity };
   return {

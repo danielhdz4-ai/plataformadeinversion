@@ -52,6 +52,8 @@ export async function POST(req: NextRequest) {
       `
       id, price, sqm, title, bedrooms, postal_code, city, ccaa,
       source_portal, source_url, scraped_at, price_drop_pct, price_previous,
+      opportunity_score, opportunity_discount_pct, opportunity_valuation_mid,
+      opportunity_computed_at, is_opportunity,
       listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count ),
       listing_enrichment ( catastral_surface, year_built )
     `
