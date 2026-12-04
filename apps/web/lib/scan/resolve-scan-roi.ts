@@ -1,3 +1,4 @@
+import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { estimateRoomRentMonthly, isRoomRentComparable } from "@/lib/listing/room-rent";
@@ -44,6 +45,52 @@ export function scanRentAndRoiForListing(
   const comparablesCount = inv?.comparables_count ?? 0;
   const roi = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null) ?? 0;
   return { rentMonthly: rent, roiGross: roi, comparablesCount };
+}
+
+/**
+ * ROI para ranking del escáner: misma regla que feed/ficha (`grossRoiForDisplay`).
+ * Devuelve null si la renta no es defendible (p. ej. techo 7,8 % heurístico).
+ */
+export function scanRankRoiForListing(
+  operation: string,
+  price: number,
+  bedrooms: number | null | undefined,
+  inv: InvRow | undefined,
+  roomComps?: RentComparable[],
+  opts?: { preferStoredRoi?: boolean }
+): { rentMonthly: number | null; roiGross: number | null; comparablesCount: number } {
+  if (!scanOperationUsesRoi(operation)) {
+    return { rentMonthly: null, roiGross: null, comparablesCount: 0 };
+  }
+
+  const rentConf = inv?.rent_confidence ?? null;
+  const compN = inv?.comparables_count ?? 0;
+
+  if (
+    opts?.preferStoredRoi &&
+    operation !== "buy_to_rent_rooms" &&
+    inv?.roi_gross != null &&
+    inv.roi_gross > 0 &&
+    inv.roi_gross <= 50
+  ) {
+    const rent = resolveRentEstMonthly(price, inv.rent_est ?? null);
+    const display = grossRoiForDisplay(inv.roi_gross, rentConf, compN, {
+      salePrice: price,
+      rentEstMonthly: rent,
+    });
+    return { rentMonthly: rent, roiGross: display, comparablesCount: compN };
+  }
+
+  const calc = scanRentAndRoiForListing(operation, price, bedrooms, inv, roomComps);
+  const display = grossRoiForDisplay(calc.roiGross, rentConf, calc.comparablesCount || compN, {
+    salePrice: price,
+    rentEstMonthly: calc.rentMonthly,
+  });
+  return {
+    rentMonthly: calc.rentMonthly,
+    roiGross: display,
+    comparablesCount: calc.comparablesCount || compN,
+  };
 }
 
 function mapRentComparable(c: Record<string, unknown>): RentComparable {

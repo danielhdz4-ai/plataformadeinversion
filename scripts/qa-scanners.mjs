@@ -41,6 +41,8 @@ async function main() {
     .map((s) => s.trim())
     .filter(Boolean);
 
+  await checkPolygonLimit();
+
   if (!scanIds.length) {
     console.log("Define QA_SCAN_IDS=id1,id2,... con escáneres ya ejecutados en prod.");
     return;
@@ -62,7 +64,41 @@ async function main() {
     if (rt > 0 && pins !== rt) fail(`${id} pins ${pins} !== resultTotal ${rt}`);
     if (zt === 1000 && rt === 0) fail(`${id} sospecha tope 1000: zoneTotal=1000 y sin resultados`);
 
+    const listRes = await timedFetch(`${BASE}/api/scans/${id}/results?limit=50`);
+    if (listRes.res.ok) {
+      const listBody = await listRes.res.json();
+      const top = (listBody.results ?? []).slice(0, 20);
+      const rois = top.map((r) => r.roi_gross).filter((v) => v != null && v > 0);
+      const uniq = new Set(rois.map((v) => Math.round(Number(v) * 100)));
+      if (rois.length >= 10 && uniq.size <= 2) {
+        fail(`${id} ≥10 top con ROI repetido (posible techo renta)`);
+      }
+    }
+
     console.log("OK", id, { ms: Math.round(ms), resultTotal: rt, pins, zoneTotal: zt });
+  }
+}
+
+async function checkPolygonLimit() {
+  const huge = {
+    type: "Polygon",
+    coordinates: [
+      [
+        [-8.5, 36],
+        [-2, 36],
+        [-2, 44],
+        [-8.5, 44],
+        [-8.5, 36],
+      ],
+    ],
+  };
+  const res = await fetch(`${BASE}/api/scans`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ polygon: huge, operation: "buy_to_rent" }),
+  });
+  if (res.status !== 400 && res.status !== 401 && res.status !== 402) {
+    fail(`polígono enorme debería 400/401, got ${res.status}`);
   }
 }
 

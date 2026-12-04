@@ -26,6 +26,7 @@ import {
   selectedPortals,
 } from "@/lib/scan/portal-options";
 import { DEMO_POLYGON } from "@/lib/scan/demo-polygon";
+import { polygonAreaKm2 } from "@/lib/scan/validate-scan-polygon";
 import type { ScanPolygon } from "@/lib/scan/types";
 import { maxPurchasePriceFromCash } from "@pi/roi-engine";
 import Link from "next/link";
@@ -141,6 +142,33 @@ function NewScanPageContent() {
 
   const zoneReady = Boolean(polygon && (zoneMode === "draw" ? true : center));
   const areaKm2 = useMemo(() => circleAreaKm2(radiusKm), [radiusKm]);
+  const zoneAreaKm2 = useMemo(() => {
+    if (!polygon) return 0;
+    if (zoneMode === "draw") return polygonAreaKm2(polygon);
+    return areaKm2;
+  }, [polygon, zoneMode, areaKm2]);
+
+  const switchZoneMode = (mode: ZoneMode) => {
+    if (mode === "draw" && !ent.canDrawScanZone) {
+      openPaywall("scan_draw_zone");
+      return;
+    }
+    if (mode === "near" && !ent.canUseScanNearMe) {
+      openPaywall("scan_near_me");
+      return;
+    }
+    setZoneMode(mode);
+    if (mode === "draw") {
+      setPolygon(null);
+      setPlaceLabel(null);
+      return;
+    }
+    if (center) {
+      setPolygon(circlePolygon(center.lng, center.lat, radiusKm));
+    } else {
+      setPolygon(null);
+    }
+  };
   const maxPriceFromBudget = useMemo(
     () =>
       maxPurchasePriceFromCash({
@@ -358,8 +386,8 @@ function NewScanPageContent() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1 overflow-hidden">
-      <aside className="flex min-h-0 w-full max-w-[440px] shrink-0 flex-col border-r border-line bg-surface lg:w-[440px]">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+      <aside className="flex max-h-[min(52vh,520px)] min-h-0 w-full max-w-full shrink-0 flex-col overflow-y-auto border-b border-line bg-surface lg:max-h-none lg:w-[440px] lg:max-w-[440px] lg:border-b-0 lg:border-r">
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
           <h1 className="text-2xl font-bold tracking-tight text-ink">Radar</h1>
           <p className="mt-1 text-sm text-ink-muted">
@@ -425,17 +453,7 @@ function NewScanPageContent() {
                   <button
                     key={mode}
                     type="button"
-                    onClick={() => {
-                      if (mode === "draw" && !ent.canDrawScanZone) {
-                        openPaywall("scan_draw_zone");
-                        return;
-                      }
-                      if (mode === "near" && !ent.canUseScanNearMe) {
-                        openPaywall("scan_near_me");
-                        return;
-                      }
-                      setZoneMode(mode);
-                    }}
+                    onClick={() => switchZoneMode(mode)}
                     className={`rounded-lg px-2 py-2 text-[11px] font-semibold ${
                       zoneMode === mode ? "bg-raised text-white" : "text-ink-muted hover:text-ink"
                     }`}
@@ -484,7 +502,8 @@ function NewScanPageContent() {
               )}
               {placeLabel && (
                 <p className="rounded-lg border border-line bg-deep px-3 py-2 text-sm text-ink">
-                  {placeLabel} · ~{areaKm2.toFixed(1)} km² (radio {radiusKm} km)
+                  {placeLabel} · ~{zoneAreaKm2.toFixed(1)} km²
+                  {zoneMode !== "draw" ? ` (radio ${radiusKm} km)` : " (polígono dibujado)"}
                 </p>
               )}
               {selectedPinId && (

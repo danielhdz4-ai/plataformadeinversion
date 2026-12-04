@@ -8,7 +8,11 @@ import { EMPTY_ZONE_NOTICE, lowStockNotice } from "@/lib/scan/user-facing-messag
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseScanPolygon } from "@/lib/map/parse-scan-polygon";
 import type { ScanPolygon } from "@/lib/scan/types";
-import { loadRoomRentComparablesForScan, scanRentAndRoiForListing } from "@/lib/scan/resolve-scan-roi";
+import {
+  loadRoomRentComparablesForScan,
+  scanRankRoiForListing,
+} from "@/lib/scan/resolve-scan-roi";
+import { validateScanPolygon } from "@/lib/scan/validate-scan-polygon";
 import {
   fetchListingRowsInChunks,
   fetchRowsInChunksByColumn,
@@ -23,6 +27,8 @@ type ListingRow = {
   sqm: number | null;
   property_kind: string | null;
   source_portal: string | null;
+  opportunity_discount_pct: number | null;
+  opportunity_score: number | null;
 };
 
 type InvMapRow = {
@@ -89,6 +95,18 @@ export async function runScanForPolygon(
   }
 
   const poly = parseScanPolygon(polygon) ?? polygon;
+  const polyValid = validateScanPolygon(poly);
+  if (!polyValid.ok) {
+    await finalizeScan(admin, scanId, {
+      status: "failed",
+      resultTotal: 0,
+      zoneTotal: 0,
+      zoneMatchingFilters: 0,
+      completionReason: polyValid.message,
+    });
+    return 0;
+  }
+
   const geojson = JSON.stringify(poly);
 
   const ids = await fetchAllPolygonListingIds(admin, geojson);
@@ -106,7 +124,7 @@ export async function runScanForPolygon(
   }
 
   const LISTING_COLS =
-    "id, price, bedrooms, bathrooms, sqm, property_kind, source_portal";
+    "id, price, bedrooms, bathrooms, sqm, property_kind, source_portal, opportunity_discount_pct, opportunity_score";
 
   const allRows = await fetchListingRowsInChunks<ListingRow>(
     admin,
@@ -156,15 +174,15 @@ export async function runScanForPolygon(
     if (!useRoi) return true;
     const inv = invMap.get(l.id);
     const price = Number(l.price);
-    const { roiGross: roi } = scanRentAndRoiForListing(
+    const { roiGross: roi } = scanRankRoiForListing(
       operation,
       price,
       l.bedrooms,
       inv,
       roomCompsById.get(l.id)
     );
-    if (norm.onlyWithRoi && roi <= 0) return false;
-    if (minRoi > 0 && roi < minRoi) return false;
+    if (norm.onlyWithRoi && (roi == null || roi <= 0)) return false;
+    if (minRoi > 0 && (roi == null || roi < minRoi)) return false;
     return true;
   });
 
@@ -177,47 +195,54 @@ export async function runScanForPolygon(
         const rentEst = inv?.rent_est != null ? Number(inv.rent_est) : null;
         const rentConf = inv?.rent_confidence ?? null;
         const compN = inv?.comparables_count != null ? Number(inv.comparables_count) : null;
+        const discount =
+          l.opportunity_discount_pct != null ? Number(l.opportunity_discount_pct) : null;
+        const score = l.opportunity_score != null ? Number(l.opportunity_score) : null;
         if (!useRoi) {
           return {
             listing_id: l.id,
-            roi_gross: 0,
+            roi_gross: null as number | null,
             price,
+            discount_pct: discount,
+            opportunity_score: score,
             rent_est: rentEst,
             rent_confidence: rentConf,
             comparables_count: compN,
             ranking_relaxed: relaxed,
           };
         }
-        let roi = 0;
-        if (
-          operation !== "buy_to_rent_rooms" &&
-          opts?.useRawRoi &&
-          inv?.roi_gross != null &&
-          inv.roi_gross > 0 &&
-          inv.roi_gross <= 50
-        ) {
-          roi = Number(inv.roi_gross);
-        } else {
-          const calc = scanRentAndRoiForListing(
-            operation,
-            price,
-            l.bedrooms,
-            inv,
-            roomCompsById.get(l.id)
-          );
-          roi = calc.roiGross;
-        }
+        const { roiGross: roi } = scanRankRoiForListing(
+          operation,
+          price,
+          l.bedrooms,
+          inv,
+          roomCompsById.get(l.id),
+          { preferStoredRoi: opts?.useRawRoi }
+        );
         return {
           listing_id: l.id,
           roi_gross: roi,
           price,
+          discount_pct: discount,
+          opportunity_score: score,
           rent_est: rentEst,
           rent_confidence: rentConf,
           comparables_count: compN,
           ranking_relaxed: relaxed,
         };
       })
-      .sort((a, b) => (useRoi ? b.roi_gross - a.roi_gross : a.price - b.price));
+      .sort((a, b) => {
+        if (!useRoi) {
+          const dA = a.discount_pct ?? -Infinity;
+          const dB = b.discount_pct ?? -Infinity;
+          if (dB !== dA) return dB - dA;
+          const sA = a.opportunity_score ?? -Infinity;
+          const sB = b.opportunity_score ?? -Infinity;
+          if (sB !== sA) return sB - sA;
+          return a.price - b.price;
+        }
+        return (b.roi_gross ?? -1) - (a.roi_gross ?? -1);
+      });
   };
 
   let ranked = mapRanked(filteredListings);

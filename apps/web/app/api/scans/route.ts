@@ -1,3 +1,5 @@
+import { SCAN_API_OPERATIONS, assertScanOperationAllowed } from "@/lib/scan/allowed-operations";
+import { validateScanPolygon } from "@/lib/scan/validate-scan-polygon";
 import { assertScanQuota } from "@/lib/platform/scan-quota";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { publicDbError } from "@/lib/ops/db-api-errors";
@@ -28,9 +30,7 @@ const bodySchema = z.object({
     coordinates: z.array(z.array(z.tuple([z.number(), z.number()]))),
   }),
   filters: filtersSchema.optional(),
-  operation: z
-    .enum(["buy", "buy_to_rent", "buy_to_rent_rooms", "buy_to_rent_airbnb", "sublease", "sublease_rooms", "flip"])
-    .default("buy_to_rent"),
+  operation: z.enum(SCAN_API_OPERATIONS).default("buy_to_rent"),
 });
 
 export async function GET() {
@@ -98,6 +98,19 @@ export async function POST(req: NextRequest) {
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: "Los datos del análisis no son válidos.", code: "VALIDATION" }, { status: 400 });
+  }
+
+  const opCheck = assertScanOperationAllowed(parsed.data.operation);
+  if (!opCheck.ok) {
+    return NextResponse.json({ error: opCheck.message, code: "OPERATION_UNSUPPORTED" }, { status: 400 });
+  }
+
+  const polyCheck = validateScanPolygon(parsed.data.polygon);
+  if (!polyCheck.ok) {
+    return NextResponse.json(
+      { error: polyCheck.message, code: polyCheck.code, areaKm2: polyCheck.areaKm2 },
+      { status: 400 }
+    );
   }
 
   const { data, error } = await supabase

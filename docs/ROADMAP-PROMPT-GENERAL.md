@@ -8,11 +8,11 @@
 | Bloque | Contenido | Estado | PR / notas |
 |--------|-----------|--------|------------|
 | **A1** | Polígono paginado, estados, `/results` | 🟢 prod (`main` 7d7bd2f, 3 dic) | #50 merge directo a `main`; migración SQL aplicada |
-| **A6** | Verificación post-A1 | 🟡 parcial | A6.1–A6.2 en PR `cursor/scan-a6-followup-d52e`; A6.3–A6.8 → PR 2 |
-| **A2** | Modos 400 flip/sublease; `buy` sin ROI=0 | 🔴 | PR 2 |
-| **A3** | `grossRoiForDisplay` en ranking scan | 🔴 | PR 2 |
-| **A4** | Límites polígono, Cerca de mí, responsive | 🔴 | PR 2 |
-| **A5** | `qa-scanners.mjs` en CI semanal | 🟡 esqueleto | ampliar en PR 2 |
+| **A6** | Verificación post-A1 | 🟡 parcial | A6.1–A6.2 en prod (#51); A6.3–A6.8 pendientes |
+| **A2** | Modos 400 flip/sublease; `buy` sin ROI=0 | 🟡 | PR `cursor/scan-block-a2-a4-d52e` |
+| **A3** | `grossRoiForDisplay` en ranking scan | 🟡 | mismo PR |
+| **A4** | Límites polígono, Cerca de mí, responsive | 🟡 | mismo PR (rate limit pendiente) |
+| **A5** | `qa-scanners.mjs` en CI semanal | 🟡 | workflow `qa-scanners-weekly.yml` |
 | **B1–B5** | Score único, valoración v2, modal coherente | 🔴 | PR 3+ |
 | **C** | Ficha inversión completa | 🔴 | tras B1 |
 | **D** | Alertas, pop-ups, retención | 🔴 | D1–D3 tras B1 |
