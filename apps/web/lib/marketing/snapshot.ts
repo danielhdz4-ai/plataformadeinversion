@@ -1,4 +1,6 @@
 import type { OpportunityCardData } from "@/components/ui/OpportunityCard";
+import { primaryCatalogCount } from "@/lib/catalog/canonical-stats";
+import { fetchCatalogStats } from "@/lib/catalog/fetch-catalog-stats.server";
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import { computeDealNumbers } from "@/lib/listing/deal-numbers";
 import { explainOpportunityScore } from "@/lib/listing/opportunity-score-breakdown";
@@ -101,12 +103,10 @@ export async function getListingsCount(): Promise<number | null> {
   const supabase = createPublicClient();
   if (!supabase) return null;
   try {
-    const { data, error } = await supabase.rpc("catalog_stats", { p_cp: null });
-    if (!error && data && typeof data === "object") {
-      const withAnalysis = (data as { with_analysis?: number }).with_analysis;
-      if (typeof withAnalysis === "number" && withAnalysis > 0) return withAnalysis;
-      const total = (data as { sale_active_total?: number }).sale_active_total;
-      if (typeof total === "number") return total;
+    const stats = await fetchCatalogStats(supabase, null);
+    if (stats) {
+      const primary = primaryCatalogCount(stats);
+      if (primary > 0) return primary;
     }
     const { count } = await supabase
       .from("listings")
@@ -136,6 +136,7 @@ export async function loadOpportunities(opts: {
       .eq("status", "active")
       .eq("operation", "sale")
       .eq("is_opportunity", true)
+      .eq("opportunity_discount_verified", true)
       .not("thumbnail_url", "is", null)
       .not("opportunity_valuation_mid", "is", null)
       .gte("scraped_at", since)

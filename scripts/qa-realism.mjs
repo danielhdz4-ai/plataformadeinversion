@@ -109,6 +109,26 @@ async function checkCounts(stats, feedLen) {
   if (!stats) return;
   const pub = stats.withAnalysis ?? 0;
   if (pub === 0 && feedLen > 0) fail("A7", "catalog_stats withAnalysis=0 con feed no vacío");
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && key && stats.saleActiveTotal != null) {
+    const sb = createClient(url, key, { auth: { persistSession: false } });
+    const { data, error } = await sb.rpc("catalog_stats", { p_cp: null });
+    if (!error && data) {
+      const rpc = data;
+      for (const [apiKey, rpcKey] of [
+        ["withAnalysis", "with_analysis"],
+        ["saleActiveTotal", "sale_active_total"],
+        ["opportunitiesQualified", "opportunities_qualified"],
+        ["municipalities", "municipalities"],
+      ]) {
+        const a = stats[apiKey] ?? 0;
+        const b = rpc[rpcKey] ?? 0;
+        if (a !== b) fail("A7b", `${apiKey} API=${a} RPC=${b}`);
+      }
+    }
+  }
 }
 
 async function main() {

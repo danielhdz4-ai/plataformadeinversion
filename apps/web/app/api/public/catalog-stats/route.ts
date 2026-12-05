@@ -1,3 +1,5 @@
+import { primaryCatalogCount } from "@/lib/catalog/canonical-stats";
+import { fetchCatalogStats } from "@/lib/catalog/fetch-catalog-stats.server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { NextResponse } from "next/server";
 
@@ -9,15 +11,13 @@ export async function GET() {
   if (!supabase) {
     return NextResponse.json({ error: "db_unavailable" }, { status: 503 });
   }
-  const { data, error } = await supabase.rpc("catalog_stats", { p_cp: null });
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  const stats = await fetchCatalogStats(supabase, null);
+  if (!stats) {
+    return NextResponse.json({ error: "catalog_stats_failed" }, { status: 500 });
   }
-  const row = (data ?? {}) as Record<string, number>;
   return NextResponse.json({
-    saleActiveTotal: row.sale_active_total ?? 0,
-    withAnalysis: row.with_analysis ?? 0,
-    verifiedDiscount: row.verified_discount ?? 0,
-    new7d: row.new_7d ?? 0,
+    ...stats,
+    primaryCount: primaryCatalogCount(stats),
+    generatedAt: new Date().toISOString(),
   });
 }
