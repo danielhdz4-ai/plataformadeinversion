@@ -3,6 +3,7 @@ import { FaqSection } from "@/components/marketing/FaqSection";
 import { FeaturedOpportunity } from "@/components/marketing/FeaturedOpportunity";
 import { FinalCta } from "@/components/marketing/FinalCta";
 import { Hero } from "@/components/marketing/Hero";
+import { HomeCatalogStats } from "@/components/marketing/HomeCatalogStats";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { LiveCalculator } from "@/components/marketing/LiveCalculator";
@@ -29,7 +30,7 @@ export const metadata = pageMetadata({
 });
 
 export default async function HomePage() {
-  const { cards, listingsCount } = await getHomePublicSnapshot();
+  const { cards, listingsCount, catalog } = await getHomePublicSnapshot();
   const featured = cards.find((c) => c.scoreParts && c.scoreParts.length > 1) ?? cards[0];
   const heroCards = cards.slice(0, 3);
   const marqueeCards = cards.slice(3).length >= 4 ? cards.slice(3) : cards;
@@ -38,6 +39,7 @@ export default async function HomePage() {
     <>
       <JsonLd data={[organizationLd(), websiteLd(), softwareApplicationLd()]} />
       <Hero cards={heroCards} listingsCount={listingsCount} />
+      <HomeCatalogStats catalog={catalog} />
       <OpportunityMarquee cards={marqueeCards} />
       <FeaturedOpportunity data={featured} />
       <HowItWorks />

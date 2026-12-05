@@ -49,7 +49,7 @@ export function HeroCards({
           </span>
           <span>
             <AnimatedCounter value={listingsCount} className="tnum font-heading text-xl font-medium text-white" />{" "}
-            anuncios activos analizados
+            anuncios con análisis de motor
           </span>
         </div>
       ) : null}

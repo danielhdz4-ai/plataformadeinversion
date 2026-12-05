@@ -237,9 +237,13 @@ export function computeInvestmentPerspective(
     scoreProfitability(roi),
     scoreDataRisk(summary),
   ];
-  const globalScore = Math.round(
+  const axisMean = Math.round(
     axes.reduce((a, x) => a + x.score, 0) / Math.max(1, axes.length)
   );
+  const globalScore =
+    summary.opportunity.engineV2 && summary.opportunity.opportunityScore != null
+      ? summary.opportunity.opportunityScore
+      : axisMean;
   const qualifies = qualifiesAsOpportunity(summary.opportunity, roi, price);
   const lowProfitability = roi == null || roi < 4.5;
   const renovation = renovationHeuristic(summary, price, summary.sqm);

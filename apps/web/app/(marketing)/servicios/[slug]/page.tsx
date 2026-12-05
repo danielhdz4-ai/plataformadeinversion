@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { SectionShell } from "@/components/ui/SectionShell";
 import { FinalCta } from "@/components/marketing/FinalCta";
@@ -29,6 +29,9 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function ServicioPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
+  if (slug === "calculadora-rentabilidad") {
+    redirect("/herramientas/calculadora-rentabilidad-alquiler");
+  }
   const idx = SERVICES.findIndex((x) => x.slug === slug);
   if (idx < 0) notFound();
   const s = SERVICES[idx];

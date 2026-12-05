@@ -44,14 +44,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "weekly" as const,
   }));
   const dynamic: Entry[] = [
-    ...SERVICES.map((s) => ({ path: `/servicios/${s.slug}`, priority: 0.7, changeFrequency: "monthly" as const })),
+    ...SERVICES.filter((s) => s.slug !== "calculadora-rentabilidad").map((s) => ({
+      path: `/servicios/${s.slug}`,
+      priority: 0.7,
+      changeFrequency: "monthly" as const,
+    })),
     ...Object.keys(BAND_CONFIG).map((slug) => ({ path: `/oportunidades/${slug}`, priority: 0.8, changeFrequency: "daily" as const })),
     ...Object.keys(GUIDE_CATEGORIES)
       .filter((c) => GUIDES.some((g) => g.category === c))
       .map((c) => ({ path: `/guias/${c}`, priority: 0.6, changeFrequency: "weekly" as const })),
     ...GUIDES.map((g) => ({ path: blogHref(g), priority: 0.75, changeFrequency: "monthly" as const })),
   ];
-  return [...STATIC, ...dynamic, ...seoEntries].map((e) => ({
+  const seen = new Set<string>();
+  const merged = [...STATIC, ...dynamic, ...seoEntries].filter((e) => {
+    if (seen.has(e.path)) return false;
+    seen.add(e.path);
+    return true;
+  });
+  return merged.map((e) => ({
     url: `${SITE_URL}${e.path}`,
     lastModified: now,
     changeFrequency: e.changeFrequency,

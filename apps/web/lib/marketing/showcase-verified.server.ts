@@ -4,6 +4,7 @@ import { computeDealNumbers } from "@/lib/listing/deal-numbers";
 import { isBankServicerPortal } from "@/lib/listing/bank-portals";
 import { explainOpportunityScore } from "@/lib/listing/opportunity-score-breakdown";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
+import { ACTIVE_ENGINE_VERSION, isEngineV2Active } from "@/lib/engine-v2/constants";
 import { createPublicClient } from "@/lib/supabase/public";
 
 export type ShowcaseVerifiedRow = OpportunityCardData & { sourcePortal?: string | null };
@@ -140,6 +141,7 @@ export async function loadShowcaseVerified(opts: LoadShowcaseOpts = {}): Promise
       .eq("status", "active")
       .eq("operation", "sale")
       .eq("opportunity_discount_verified", true)
+      .eq("opportunity_needs_review", false)
       .in("opportunity_data_confidence", ["A", "B"])
       .not("thumbnail_url", "is", null)
       .not("opportunity_valuation_mid", "is", null)
@@ -151,6 +153,9 @@ export async function loadShowcaseVerified(opts: LoadShowcaseOpts = {}): Promise
       .neq("source_portal", "demo")
       .limit(400);
 
+    if (isEngineV2Active()) {
+      q = q.eq("opportunity_engine_version", ACTIVE_ENGINE_VERSION);
+    }
     if (opts.bankOnly) {
       q = q.in("source_portal", [...["hipoges", "solvia", "altamira", "servihabitat"]]);
     }
