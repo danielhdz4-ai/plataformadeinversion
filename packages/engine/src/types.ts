@@ -1,4 +1,4 @@
-export const ENGINE_VERSION = "v2-shadow-0.4.0" as const;
+export const ENGINE_VERSION = "v2-shadow-0.4.1" as const;
 
 export type DataConfidence = "A" | "B" | "C";
 
