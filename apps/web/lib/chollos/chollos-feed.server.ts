@@ -17,7 +17,11 @@ import {
   scoreCholloRow,
   type CholloStrategy,
 } from "@/lib/chollos/chollos-qualify";
-import { isPriceSuspect, PLACEHOLDER_ROUND_PRICES } from "@/lib/listing/price-suspect";
+import {
+  countPortalRoundPrices,
+  isPriceSuspect,
+  portalPriceRepeatCount,
+} from "@/lib/listing/price-suspect";
 
 type Row = Record<string, unknown>;
 
@@ -37,7 +41,10 @@ function invRow(raw: unknown) {
   return raw ?? null;
 }
 
-export function rowToCholloCard(r: Row) {
+export function rowToCholloCard(
+  r: Row,
+  suspectCtx?: { portalPriceRepeatCount?: number }
+) {
   const inv = invRow(r.listing_investment);
   const price = Number(r.price);
   const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
@@ -75,7 +82,11 @@ export function rowToCholloCard(r: Row) {
     rentConfidence: (inv?.rent_confidence as string | null) ?? null,
     discountPct: discount,
     pricePerSqm: sqm && sqm > 0 ? Math.round((price / sqm) * 10) / 10 : null,
-    priceSuspect: isPriceSuspect(price),
+    priceSuspect: isPriceSuspect({
+      price,
+      sqm,
+      portalPriceRepeatCount: suspectCtx?.portalPriceRepeatCount,
+    }),
     lng: null as number | null,
     lat: null as number | null,
   };
@@ -105,7 +116,6 @@ export async function queryChollosRows(
     .gte("price", Math.max(CHOLLOS_PRICE_MIN_DEFAULT, opts.priceMin))
     .lte("price", Math.min(CHOLLOS_PRICE_MAX_DEFAULT, opts.priceMax))
     .neq("source_portal", "demo")
-    .not("price", "in", `(${PLACEHOLDER_ROUND_PRICES.join(",")})`)
     .order("scraped_at", { ascending: false })
     .range(offset, offset + opts.fetchCap - 1);
 
@@ -149,9 +159,21 @@ export async function loadNationalChollosFeed(
     offset,
   });
 
+  const portalCounts = countPortalRoundPrices(
+    rows.map((r) => ({
+      price: Number(r.price),
+      source_portal: r.source_portal as string | null,
+    }))
+  );
+
   const ranked = rows
     .map((r) => {
-      const card = rowToCholloCard(r);
+      const repeats = portalPriceRepeatCount(
+        portalCounts,
+        Number(r.price),
+        r.source_portal as string | null
+      );
+      const card = rowToCholloCard(r, { portalPriceRepeatCount: repeats });
       const candidate = {
         price: card.price,
         sqm: card.sqm,
@@ -160,6 +182,7 @@ export async function loadNationalChollosFeed(
         scrapedAt: card.scrapedAt,
         title: card.title,
         propertyKind: r.property_kind as string | null,
+        priceSuspect: card.priceSuspect,
       };
       if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) return null;
       const cholloScore = scoreCholloRow(candidate, strategy);
@@ -240,8 +263,20 @@ export async function loadChollosZoneFeed(
   });
 
   const items = [];
+  const portalCounts = countPortalRoundPrices(
+    residential.map((r) => ({
+      price: Number(r.price),
+      source_portal: r.source_portal as string | null,
+    }))
+  );
+
   for (const r of residential) {
-    const card = rowToCholloCard(r);
+    const repeats = portalPriceRepeatCount(
+      portalCounts,
+      Number(r.price),
+      r.source_portal as string | null
+    );
+    const card = rowToCholloCard(r, { portalPriceRepeatCount: repeats });
     const candidate = {
       price: card.price,
       sqm: card.sqm,
@@ -250,6 +285,7 @@ export async function loadChollosZoneFeed(
       scrapedAt: card.scrapedAt,
       title: card.title,
       propertyKind: r.property_kind as string | null,
+      priceSuspect: card.priceSuspect,
     };
     if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) continue;
     const pin = pinById.get(r.id as string);

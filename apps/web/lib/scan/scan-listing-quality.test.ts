@@ -7,6 +7,15 @@ import {
 } from "./scan-listing-quality";
 
 describe("scan listing quality", () => {
+  it("rechaza geocode_quality null", () => {
+    const r = isEligibleForScanRanking(
+      { id: "z", price: 150_000, sqm: 80, geocode_quality: null, postal_code: "28013" },
+      { lng: -3.7, lat: 40.4 },
+      { centerLng: -3.7, centerLat: 40.4, radiusKm: 2, placeLabel: "Madrid" }
+    );
+    expect(r.ok).toBe(false);
+  });
+
   it("rechaza geocode_quality 5", () => {
     const r = isEligibleForScanRanking(
       {

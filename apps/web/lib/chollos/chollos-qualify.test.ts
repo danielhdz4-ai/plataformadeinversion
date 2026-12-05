@@ -11,9 +11,14 @@ describe("qualifiesAsChollo", () => {
     expect(qualifiesAsChollo({ price: 90_000, sqm: 25, roiGross: 7 })).toBe(false);
   });
 
-  it("rechaza placeholders 15k/19k/20k y sin m²", () => {
-    expect(qualifiesAsChollo({ price: 15_000, sqm: 70, roiGross: 8 })).toBe(false);
+  it("rechaza sin m²", () => {
     expect(qualifiesAsChollo({ price: 65_000, sqm: null, roiGross: 8 })).toBe(false);
+  });
+
+  it("penaliza priceSuspect en score", () => {
+    const ok = scoreCholloRow({ price: 55_000, sqm: 60, roiGross: 8, priceSuspect: false }, "rent");
+    const bad = scoreCholloRow({ price: 55_000, sqm: 60, roiGross: 8, priceSuspect: true }, "rent");
+    expect(bad).toBeLessThan(ok);
   });
 });
 

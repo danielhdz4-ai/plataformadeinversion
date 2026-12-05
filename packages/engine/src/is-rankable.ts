@@ -36,7 +36,8 @@ export function isCapitalOrLargeCityLabel(label?: string | null, city?: string |
 }
 
 export function hasDefensibleGeocodeQuality(geocodeQuality: number | null | undefined): boolean {
-  return (geocodeQuality ?? 1) < 5;
+  if (geocodeQuality == null) return false;
+  return geocodeQuality < 5;
 }
 
 export function isSqmPlausible(sqm: number | null | undefined): sqm is number {

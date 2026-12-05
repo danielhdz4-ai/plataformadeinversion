@@ -1,0 +1,75 @@
+name: Launch gate — ENGINE v2 sync 0.4.2
+
+on:
+  workflow_dispatch:
+    inputs:
+      shadow_pages:
+        description: "Páginas shadow (×500 listings)"
+        required: false
+        default: "12"
+      listing_ids:
+        description: "IDs extra (coma), p. ej. AS-363"
+        required: false
+        default: "ee6192ee-c8d8-4e7e-aac6-d61791295de9"
+
+jobs:
+  engine-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install & build packages
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @pi/roi-engine build
+          pnpm --filter @pi/engine build
+          pnpm --filter @pi/engine test
+        # ~3–5 min
+
+      - name: Shadow listing_analysis (páginas)
+        run: node scripts/jobs/analyze-listings-shadow-pages.mjs
+        env:
+          ENGINE_V2: "1"
+          ENGINE_VERSION: v2-shadow-0.4.2
+          ENGINE_SHADOW_LIMIT: "500"
+          ENGINE_SHADOW_PAGES: ${{ github.event.inputs.shadow_pages }}
+          ENGINE_V2_SYNC_LISTINGS: "0"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        # ~1–2 min × páginas (12 páginas ≈ 15–25 min)
+
+      - name: Shadow IDs concretos + sync listings
+        run: |
+          ENGINE_V2=1 ENGINE_VERSION=v2-shadow-0.4.2 LISTING_IDS="${{ github.event.inputs.listing_ids }}" \
+            node scripts/jobs/analyze-listing-ids-shadow.mjs
+          node scripts/jobs/sync-engine-v2-to-listings.mjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        # ~2–5 min
+
+      - name: Verify AS-363 (resumen job)
+        id: verify
+        run: |
+          node scripts/ops/verify-listing-opportunity.mjs ee6192ee-c8d8-4e7e-aac6-d61791295de9 | tee verify-as363.json
+          echo "summary<<EOF" >> "$GITHUB_OUTPUT"
+          cat verify-as363.json >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+        env:
+          ENGINE_VERSION: v2-shadow-0.4.2
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Resumen workflow
+        run: |
+          echo "## Launch gate ENGINE sync (est. 20–45 min según shadow_pages)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.verify.outputs.summary }}" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

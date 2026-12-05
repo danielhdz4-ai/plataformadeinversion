@@ -4,7 +4,6 @@
  */
 
 import { isNonStandardValuationTypology } from "@pi/engine/gate";
-import { isPriceSuspect } from "@/lib/listing/price-suspect";
 
 export type CholloStrategy = "any" | "rent" | "flip";
 
@@ -24,6 +23,7 @@ export type CholloCandidate = {
   bedrooms?: number | null;
   title?: string | null;
   propertyKind?: string | null;
+  priceSuspect?: boolean;
 };
 
 export function qualifiesAsChollo(
@@ -35,7 +35,6 @@ export function qualifiesAsChollo(
   const maxEur = opts?.maxEurPerSqm ?? CHOLLOS_MAX_EUR_PER_SQM;
   const price = row.price;
   if (!Number.isFinite(price) || price < priceMin || price > priceMax) return false;
-  if (isPriceSuspect(price)) return false;
   if (isNonStandardValuationTypology(row.title, row.propertyKind)) return false;
 
   const sqm = row.sqm;
@@ -87,6 +86,8 @@ export function scoreCholloRow(
     if (age <= 5) s += 8;
     else if (age <= 14) s += 4;
   }
+
+  if (row.priceSuspect) s = Math.max(0, s - 40);
 
   return Math.min(100, Math.max(0, s));
 }
