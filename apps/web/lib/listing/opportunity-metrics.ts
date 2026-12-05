@@ -1,3 +1,4 @@
+import { shouldPublishCpValuation } from "@pi/engine";
 import { classifySellerKind, type SellerKind } from "@/lib/listing/seller-kind";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 
@@ -33,6 +34,7 @@ export type OpportunityListingInput = {
   scrapedAt?: string | null;
   rentConfidence?: string | null;
   yearBuilt?: number | null;
+  propertyKind?: string | null;
   /** Bajada verificada precalculada en `listings.price_drop_pct` (fallback a summary). */
   priceDropPct?: number | null;
 };
@@ -53,13 +55,15 @@ export function resolveValuation(input: {
   price: number;
   sqm: number | null;
   summary: ListingSummary | null | undefined;
+  title?: string | null;
+  propertyKind?: string | null;
 }): Pick<
   OpportunityMetrics,
   "valuationMid" | "valuationLow" | "valuationHigh" | "discountPct" | "valuationConfidence"
 > {
-  const { price, sqm, summary } = input;
+  const { price, sqm, summary, title, propertyKind } = input;
   const notary = summary?.notary;
-  const cpM2 = summary?.neighborhood.cpAvgPriceM2 ?? notary?.priceM2 ?? null;
+  const cpM2 = summary?.neighborhood?.cpAvgPriceM2 ?? notary?.priceM2 ?? null;
   const hasSqm = sqm != null && sqm > 0;
 
   let valuationMid: number | null = null;
@@ -86,6 +90,24 @@ export function resolveValuation(input: {
   // cualquier piso pequeño en un «chollo» del 40 %.
 
   if (valuationMid == null || !Number.isFinite(valuationMid) || valuationMid <= 0) {
+    return {
+      valuationMid: null,
+      valuationLow: null,
+      valuationHigh: null,
+      discountPct: null,
+      valuationConfidence: "low",
+    };
+  }
+
+  const publishGate = shouldPublishCpValuation({
+    sqm,
+    title: title ?? null,
+    propertyKind: propertyKind ?? null,
+    operationsCount: notary?.operationsCount ?? null,
+    esEstimado: notary?.esEstimado ?? false,
+    comparablesCount: summary?.comparables?.length ?? 0,
+  });
+  if (!publishGate.publish) {
     return {
       valuationMid: null,
       valuationLow: null,
@@ -227,7 +249,13 @@ export function computeOpportunityMetrics(
   summary?: ListingSummary | null
 ): OpportunityMetrics {
   const sqm = listing.sqm ?? null;
-  const val = resolveValuation({ price: listing.price, sqm, summary });
+  const val = resolveValuation({
+    price: listing.price,
+    sqm,
+    summary,
+    title: listing.title,
+    propertyKind: listing.propertyKind,
+  });
   const grossRoi = summary?.roi.grossRoiPct ?? listing.roi ?? null;
   const age = scrapedAgeDays(listing.scrapedAt);
   const dropPct = summary?.priceDrop?.pct ?? listing.priceDropPct ?? null;

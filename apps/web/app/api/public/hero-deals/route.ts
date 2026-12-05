@@ -29,6 +29,7 @@ export async function GET() {
     .eq("status", "active")
     .eq("operation", "sale")
     .eq("is_opportunity", true)
+    .eq("opportunity_discount_verified", true)
     .not("opportunity_valuation_mid", "is", null)
     .gte("opportunity_discount_pct", MIN_DISCOUNT)
     .lte("opportunity_discount_pct", MAX_CREDIBLE_DISCOUNT)

@@ -87,6 +87,7 @@ export type ListingSummary = {
     rentChangePct: number;
     source?: "penotariado" | "estimated";
     sourceLabel?: string;
+    displayable?: boolean;
   };
   demographics: ListingCensusSection | { note: string };
   localDevelopments: readonly {

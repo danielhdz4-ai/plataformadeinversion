@@ -1,5 +1,7 @@
 /** Espejo de apps/web/lib/listing/opportunity-metrics + seller-kind + qualify (jobs Node). */
 
+import { shouldPublishCpValuation } from "./valuation-publish-gate.mjs";
+
 const BANK_PORTALS = new Set(["hipoges", "solvia", "altamira", "servihabitat"]);
 const AUCTION_RE = /\b(subasta|puja|judicial|remate|auction)\b/i;
 const BANK_RE = /\b(banco|entidad|hipoteca|activo\s+bancario|npl|hipoges|solvia|sareb)\b/i;
@@ -26,7 +28,7 @@ function scrapedAgeDays(scrapedAt) {
   return Math.max(0, Math.floor((Date.now() - t) / 86400000));
 }
 
-export function resolveValuationFromNotary(price, sqm, notary) {
+export function resolveValuationFromNotary(price, sqm, notary, ctx = {}) {
   if (!notary) {
     return { valuationMid: null, discountPct: null, vsCpPct: null, confidence: "low" };
   }
@@ -57,6 +59,18 @@ export function resolveValuationFromNotary(price, sqm, notary) {
       : null;
 
   if (valuationMid == null || !Number.isFinite(valuationMid) || valuationMid <= 0) {
+    return { valuationMid: null, discountPct: null, vsCpPct, confidence: "low" };
+  }
+
+  const gate = shouldPublishCpValuation({
+    sqm,
+    title: ctx.title ?? null,
+    propertyKind: ctx.propertyKind ?? null,
+    operationsCount: ops,
+    esEstimado,
+    comparablesCount: ctx.comparablesCount ?? 0,
+  });
+  if (!gate.publish) {
     return { valuationMid: null, discountPct: null, vsCpPct, confidence: "low" };
   }
 
@@ -138,7 +152,11 @@ export function computeListingOpportunity(listing, notary) {
   const sqm = listing.sqm != null ? Number(listing.sqm) : null;
   const inv = listing.listing_investment;
   const roi = inv?.roi_gross != null ? Number(inv.roi_gross) : null;
-  const val = resolveValuationFromNotary(price, sqm, notary);
+  const val = resolveValuationFromNotary(price, sqm, notary, {
+    title: listing.title,
+    propertyKind: listing.property_kind,
+    comparablesCount: inv?.comparables_count ?? 0,
+  });
   const age = scrapedAgeDays(listing.scraped_at);
   const sellerKind = classifySellerKind({
     sourcePortal: listing.source_portal,

@@ -101,9 +101,16 @@ export async function getListingsCount(): Promise<number | null> {
   const supabase = createPublicClient();
   if (!supabase) return null;
   try {
+    const { data, error } = await supabase.rpc("catalog_stats", { p_cp: null });
+    if (!error && data && typeof data === "object") {
+      const withAnalysis = (data as { with_analysis?: number }).with_analysis;
+      if (typeof withAnalysis === "number" && withAnalysis > 0) return withAnalysis;
+      const total = (data as { sale_active_total?: number }).sale_active_total;
+      if (typeof total === "number") return total;
+    }
     const { count } = await supabase
       .from("listings")
-      .select("id", { count: "estimated", head: true })
+      .select("id", { count: "exact", head: true })
       .eq("status", "active")
       .eq("operation", "sale");
     return count ?? null;

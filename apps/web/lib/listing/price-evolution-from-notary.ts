@@ -1,9 +1,12 @@
+import { priceSeriesIsDisplayable } from "@/lib/listing/price-series-display";
 import type { NotaryPortalStats } from "@/lib/notariado/types";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 
 export type PriceEvolutionBlock = ListingSummary["priceEvolution"] & {
   source: "penotariado" | "estimated";
   sourceLabel: string;
+  /** false si la serie es plana o insuficiente para mostrar gráfico */
+  displayable?: boolean;
 };
 
 function formatMonthKey(key: string): string {
@@ -42,6 +45,7 @@ function buildEstimatedEvolution(cpAvgM2: number | null): PriceEvolutionBlock {
     rentChangePct: pctChange(rentM2[0]!.y, rentM2.at(-1)!.y),
     source: "estimated",
     sourceLabel: "Estimación a partir de €/m² del CP (sin serie mensual notarial)",
+    displayable: priceSeriesIsDisplayable(saleM2),
   };
 }
 
@@ -73,6 +77,18 @@ export function buildPriceEvolutionFromNotary(
 
     const place = portal.placeName ?? (notary?.portal?.postalCode ? `CP ${portal.postalCode}` : "Mercado local");
     const rentFromEst = buildEstimatedEvolution(cpAvgM2 ?? saleM2.at(-1)!.y).rentM2;
+    const saleDisplayable = priceSeriesIsDisplayable(saleM2);
+    if (!saleDisplayable) {
+      return {
+        saleM2: [],
+        rentM2: [],
+        saleChangePct: 0,
+        rentChangePct: 0,
+        source: "estimated",
+        sourceLabel: "Sin evolución mensual fiable en este CP (muestra insuficiente o serie plana)",
+        displayable: false,
+      };
+    }
     return {
       saleM2,
       rentM2: rentM2.length >= 2 ? rentM2 : rentFromEst,
@@ -85,6 +101,7 @@ export function buildPriceEvolutionFromNotary(
           : 0,
       source: "penotariado",
       sourceLabel: `Estadística notarial del CP · ${place} · ${portal.periodFrom}–${portal.periodTo}`,
+      displayable: true,
     };
   }
 
@@ -94,15 +111,19 @@ export function buildPriceEvolutionFromNotary(
       x: String(row.year),
       y: row.priceM2,
     }));
+    const yearlyDisplayable = priceSeriesIsDisplayable(saleM2);
     return {
-      saleM2,
-      rentM2: buildEstimatedEvolution(cpAvgM2).rentM2,
-      saleChangePct:
-        portal?.additional?.priceChangePct12m ??
-        pctChange(saleM2[0]!.y, saleM2.at(-1)!.y),
+      saleM2: yearlyDisplayable ? saleM2 : [],
+      rentM2: yearlyDisplayable ? buildEstimatedEvolution(cpAvgM2).rentM2 : [],
+      saleChangePct: yearlyDisplayable
+        ? (portal?.additional?.priceChangePct12m ?? pctChange(saleM2[0]!.y, saleM2.at(-1)!.y))
+        : 0,
       rentChangePct: 0,
       source: "penotariado",
-      sourceLabel: `Mediana anual notariado · CP ${portal?.postalCode ?? "—"}`,
+      sourceLabel: yearlyDisplayable
+        ? `Mediana anual notariado · CP ${portal?.postalCode ?? "—"}`
+        : "Sin evolución anual fiable en este CP",
+      displayable: yearlyDisplayable,
     };
   }
 

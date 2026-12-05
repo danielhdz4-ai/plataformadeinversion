@@ -46,6 +46,7 @@ type ListingRow = {
   ccaa?: string | null;
   source_portal?: string | null;
   title?: string | null;
+  property_kind?: string | null;
   source_url?: string | null;
   scraped_at?: string | null;
   listing_investment?: {
@@ -205,6 +206,7 @@ export function buildListingSummary(
           roi: grossRoiPct,
           sourcePortal: row.source_portal,
           title: row.title,
+          propertyKind: (row.property_kind as string | null) ?? null,
           sourceUrl: row.source_url,
           scrapedAt: row.scraped_at,
           rentConfidence: inv?.rent_confidence ?? null,

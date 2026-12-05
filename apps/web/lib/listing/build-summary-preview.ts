@@ -16,6 +16,7 @@ export function buildListingSummaryPreview(
   price: number;
   sqm: number | null;
   title?: string | null;
+  property_kind?: string | null;
   postal_code?: string | null;
   source_portal?: string | null;
   source_url?: string | null;
@@ -110,6 +111,7 @@ export function buildListingSummaryPreview(
           roi: grossRoiPct,
           sourcePortal: row.source_portal ?? null,
           title: row.title ?? null,
+          propertyKind: (row.property_kind as string | null) ?? null,
           sourceUrl: row.source_url ?? null,
           scrapedAt: row.scraped_at ?? null,
           rentConfidence: inv?.rent_confidence ?? null,
