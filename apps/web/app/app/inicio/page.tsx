@@ -236,12 +236,14 @@ export default function InicioPage() {
     catalogStats?.withAnalysis ??
     total ??
     items.length;
-  const activeOpportunities =
-    catalogStats?.opportunitiesQualified ??
-    catalogStats?.verifiedDiscount ??
-    catalogTotal;
+  const activeOpportunities = Math.max(
+    catalogStats?.opportunitiesQualified ?? 0,
+    catalogStats?.verifiedDiscount ?? 0,
+    total ?? 0,
+    items.length
+  );
   const municipalityCount = catalogStats?.municipalities ?? provinces;
-  const newWeekCount = catalogStats?.new7d ?? newThisWeek;
+  const newWeekCount = Math.max(catalogStats?.new7d ?? 0, newThisWeek);
 
   const scoreTop = (n: number) =>
     [...items]

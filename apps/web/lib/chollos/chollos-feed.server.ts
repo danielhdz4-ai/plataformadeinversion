@@ -17,6 +17,7 @@ import {
   scoreCholloRow,
   type CholloStrategy,
 } from "@/lib/chollos/chollos-qualify";
+import { PLACEHOLDER_ROUND_PRICES } from "@/lib/listing/price-suspect";
 
 type Row = Record<string, unknown>;
 
@@ -94,17 +95,23 @@ export async function queryChollosRows(
 ): Promise<Row[]> {
   const maxAge = opts.maxAgeDays ?? CHOLLOS_MAX_AGE_DAYS;
   const offset = Math.max(0, opts.offset ?? 0);
+  const priceFloor = Math.max(CHOLLOS_PRICE_MIN_DEFAULT, opts.priceMin);
   let q = supabase
     .from("listings")
     .select(LISTING_SELECT)
     .eq("status", "active")
     .eq("operation", "sale")
     .gte("scraped_at", freshSinceIso(maxAge))
-    .gte("price", Math.max(CHOLLOS_PRICE_MIN_DEFAULT, opts.priceMin))
+    .gte("price", priceFloor)
     .lte("price", Math.min(CHOLLOS_PRICE_MAX_DEFAULT, opts.priceMax))
     .neq("source_portal", "demo")
+    .order("scraped_at", { ascending: false })
     .order("price", { ascending: true })
     .range(offset, offset + opts.fetchCap - 1);
+
+  for (const bad of PLACEHOLDER_ROUND_PRICES) {
+    if (priceFloor <= bad) q = q.neq("price", bad);
+  }
 
   if (opts.cp?.length === 5) q = q.eq("postal_code", opts.cp);
   if (opts.ccaa) q = q.eq("ccaa", opts.ccaa);
@@ -136,32 +143,51 @@ export async function loadNationalChollosFeed(
   const priceMax = opts.priceMax ?? CHOLLOS_PRICE_MAX_DEFAULT;
   const strategy = opts.strategy ?? "any";
 
-  const rows = await queryChollosRows(supabase, {
-    cp: opts.cp,
-    city: opts.city,
-    ccaa: opts.ccaa,
-    priceMin,
-    priceMax,
-    fetchCap: Math.min(600, limit * 5 + offset),
-    offset,
-  });
+  let scanOffset = offset;
+  let ranked: { card: ReturnType<typeof rowToCholloCard> & { score: number; cholloScore: number }; sort: number }[] =
+    [];
+  const maxPages = 4;
+  const pageSize = Math.min(800, Math.max(400, limit * 8));
 
-  const ranked = rows
-    .map((r) => {
-      const card = rowToCholloCard(r);
-      const candidate = {
-        price: card.price,
-        sqm: card.sqm,
-        roiGross: card.roi,
-        discountPct: card.discountPct,
-        scrapedAt: card.scrapedAt,
-      };
-      if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) return null;
-      const cholloScore = scoreCholloRow(candidate, strategy);
-      return { card: { ...card, score: cholloScore, cholloScore }, sort: cholloScore };
-    })
-    .filter((x): x is NonNullable<typeof x> => x != null)
-    .sort((a, b) => b.sort - a.sort || a.card.price - b.card.price);
+  for (let page = 0; page < maxPages && ranked.length < limit + 40; page++) {
+    const rows = await queryChollosRows(supabase, {
+      cp: opts.cp,
+      city: opts.city,
+      ccaa: opts.ccaa,
+      priceMin,
+      priceMax,
+      fetchCap: pageSize,
+      offset: scanOffset,
+    });
+    if (!rows.length) break;
+    scanOffset += rows.length;
+
+    const batch = rows
+      .map((r) => {
+        const card = rowToCholloCard(r);
+        const candidate = {
+          price: card.price,
+          sqm: card.sqm,
+          roiGross: card.roi,
+          discountPct: card.discountPct,
+          scrapedAt: card.scrapedAt,
+        };
+        if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) return null;
+        const cholloScore = scoreCholloRow(candidate, strategy);
+        return { card: { ...card, score: cholloScore, cholloScore }, sort: cholloScore };
+      })
+      .filter((x): x is NonNullable<typeof x> => x != null);
+
+    const seen = new Set(ranked.map((x) => x.card.id));
+    for (const row of batch) {
+      if (seen.has(row.card.id)) continue;
+      seen.add(row.card.id);
+      ranked.push(row);
+    }
+    if (rows.length < pageSize) break;
+  }
+
+  ranked.sort((a, b) => b.sort - a.sort || a.card.price - b.card.price);
 
   const diversified = diversifyByPostalPrefix(
     ranked.map((x) => x.card),
