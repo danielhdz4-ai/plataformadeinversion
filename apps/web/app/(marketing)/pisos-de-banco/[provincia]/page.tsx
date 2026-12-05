@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { SeoCaptureLanding } from "@/components/marketing/SeoCaptureLanding";
 import { bankProvinceBySlug } from "@/lib/marketing/pisos-banco-seo";
 import { loadSeoLandingShowcase } from "@/lib/marketing/seo-landing-data";
+import { BANK_LANDING_STORY } from "@/lib/marketing/seo-landing-visuals";
 import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
 import { seoLandingRobots } from "@/lib/seo/launch";
 import { pageMetadata } from "@/lib/seo";
@@ -57,29 +58,49 @@ export default async function PisosDeBancoProvinciaPage({ params }: { params: Pr
       ]}
       listingsCount={data.listingsCount}
       heroCards={data.heroCards}
+      marqueeCards={data.marqueeCards}
       carouselDiscount={data.carouselDiscount}
       carouselRoi={data.carouselRoi}
+      carouselLocal={data.carouselLocal}
+      carouselLocalTitle={`Oportunidades en ${prov.name}`}
       featured={data.featured}
+      imageStory={BANK_LANDING_STORY}
       body={
         <>
           <h2>Inventario en {prov.name}</h2>
           <p>
-            Mostramos hasta doce inmuebles por carrusel, priorizando descuento verificado y ROI neto estimado. Los precios
-            y rentas provienen del anuncio y de comparables; la valoración usa estadística notarial cuando la muestra es
+            Los carruseles mezclan activos de servicers en {prov.name} con una selección nacional del radar cuando hace
+            falta completar la muestra. Priorizamos siempre descuento verificado (confianza ≥ B) y fotos únicas — la
+            misma regla que en la home.
+          </p>
+          <p>
+            Cada tarjeta enlaza a la ficha con valoración, renta estimada y desglose del score. Los precios y rentas
+            provienen del anuncio y de comparables; la valoración usa estadística notarial cuando la muestra es
             suficiente.
+          </p>
+          <h2>Servicers que rastreamos</h2>
+          <p>
+            Hipoges, Solvia, Altamira y Servihabitat publican en portales habituales. No hace falta buscar en cuatro
+            sitios: filtramos por CP {prov.postalPrefix}× y comunidad {prov.ccaa}, y marcamos el portal de origen en cada
+            ficha.
           </p>
           <h2>Cómo interpretar el score</h2>
           <p>
             El score resume descuento, rentabilidad, frescura y calidad de datos. No es una recomendación de compra: revisa
-            la ficha, el rango de valoración y la renta antes de decidir. Detalle en{" "}
+            el rango de valoración, la renta y el estado del inmueble antes de una visita. Detalle en{" "}
             <a href="/metodologia">metodología</a>.
+          </p>
+          <h2>Próximo paso</h2>
+          <p>
+            Regístrate gratis, guarda favoritos en {prov.citySample} o alrededores y lanza un escáner si quieres ampliar
+            el radio más allá de los carruseles estáticos de esta página.
           </p>
         </>
       }
       faq={[
         {
           q: `¿Cuántos pisos de banco hay en ${prov.name}?`,
-          a: "El número exacto varía cada día. Solo publicamos tarjetas verificadas; si el inventario es bajo, la página puede permanecer en noindex hasta alcanzar el umbral de 15 inmuebles.",
+          a: `El inventario cambia a diario. En esta página ves una muestra actualizada cada hora; el contador global del radar suma todos los anuncios analizados en España.`,
         },
         {
           q: "¿Puedo ver el anuncio original?",
