@@ -1,27 +1,9 @@
 "use client";
 
+import { fetchListingSummary } from "@/lib/listing/fetch-listing-summary";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { useEffect, useRef, useState } from "react";
-
-async function fetchSummaries(
-  ids: string[],
-  mode: "whole" | "rooms",
-  light: boolean
-): Promise<Record<string, ListingSummary>> {
-  if (ids.length === 0) return {};
-  const res = await fetch("/api/listings/summary", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids: ids.slice(0, 60), mode, light }),
-  });
-  const data = (await res.json().catch(() => ({}))) as {
-    summaries?: Record<string, ListingSummary>;
-  };
-  if (res.ok) return data.summaries ?? {};
-  if (res.status === 402 && data.summaries) return data.summaries;
-  return {};
-}
 
 export function useListingSummaries(
   ids: string[],
@@ -30,7 +12,7 @@ export function useListingSummaries(
   const mode = options?.mode ?? "whole";
   const detailId = options?.detailId ?? null;
   const ent = useEntitlements();
-  const detailLight = ent.loading || ent.previewMode;
+  const detailLight = ent.loading || !ent.canViewMarketAnalysis;
   const [summaries, setSummaries] = useState<Record<string, ListingSummary>>({});
   const [listLoading, setListLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -48,7 +30,7 @@ export function useListingSummaries(
     let cancelled = false;
     setListLoading(true);
     (async () => {
-      const batch = await fetchSummaries(current, mode, true);
+      const batch = await fetchListingSummary(current, { mode, light: true });
       if (cancelled) return;
       setSummaries((prev) => ({ ...prev, ...batch }));
       setListLoading(false);
@@ -59,14 +41,14 @@ export function useListingSummaries(
   }, [key, mode]);
 
   useEffect(() => {
-    if (!detailId) {
+    if (!detailId || ent.loading) {
       setDetailLoading(false);
       return;
     }
     let cancelled = false;
     setDetailLoading(true);
     (async () => {
-      const batch = await fetchSummaries([detailId], mode, detailLight);
+      const batch = await fetchListingSummary([detailId], { mode, light: detailLight });
       if (cancelled) return;
       setSummaries((prev) => ({ ...prev, ...batch }));
       setDetailLoading(false);
@@ -74,7 +56,7 @@ export function useListingSummaries(
     return () => {
       cancelled = true;
     };
-  }, [detailId, mode, detailLight]);
+  }, [detailId, mode, detailLight, ent.loading]);
 
   const waitingDetail =
     detailId != null && detailLoading && summaries[detailId] == null;

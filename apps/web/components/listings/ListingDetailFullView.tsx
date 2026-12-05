@@ -67,6 +67,7 @@ export function ListingDetailFullView({
   listing,
   summary,
   summaryLoading,
+  summaryEnriching = false,
   backHref,
   backLabel,
   onBack,
@@ -78,6 +79,8 @@ export function ListingDetailFullView({
   listing: ListingDetailData;
   summary: ListingSummary | null;
   summaryLoading?: boolean;
+  /** Resumen completo (comparables / INE) aún en vuelo tras vista rápida. */
+  summaryEnriching?: boolean;
   backHref: string;
   backLabel: string;
   /** Si se indica, «volver» cierra el overlay en vez de navegar. */
@@ -273,10 +276,8 @@ export function ListingDetailFullView({
             />
           ) : (
             <>
-          {summary && (
-            <div className="mb-6">
-              <InteractiveMarketChart summary={summary} listingPriceM2={listingM2} />
-            </div>
+          {summaryEnriching && (
+            <p className="mb-4 text-xs text-ink-muted">Completando comparables y datos de zona…</p>
           )}
           {summaryLoading && !summary && (
             <p className="mb-6 rounded-xl border border-line bg-surface p-6 text-sm text-ink-muted">
@@ -342,6 +343,13 @@ export function ListingDetailFullView({
 
           {tab === "mercado" && (
             <div className="space-y-6">
+              {summary ? (
+                <InteractiveMarketChart summary={summary} listingPriceM2={listingM2} />
+              ) : summaryLoading ? (
+                <p className="rounded-xl border border-line bg-surface p-6 text-sm text-ink-muted">
+                  Cargando gráficos de mercado…
+                </p>
+              ) : null}
               {summary?.neighborhood.listingPriceM2 != null && summary.neighborhood.cpAvgPriceM2 != null && (
                 <section className="brasa-card p-5">
                   <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink">
