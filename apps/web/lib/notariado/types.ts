@@ -43,6 +43,10 @@ export type NotaryPortalStats = {
     foreignByNationality: { country: string; residentsPct: number; nonResidentsPct: number; totalPct: number }[];
   };
   sourceUrl: string;
+  /** Fila derivada de anuncios (bootstrap), no informe del portal notarial. */
+  esEstimado?: boolean;
+  /** Series mensuales rellenadas con el agregado CP (no histórico real). */
+  seriesIsSynthesized?: boolean;
 };
 
 export type NotaryStatsRow = {
