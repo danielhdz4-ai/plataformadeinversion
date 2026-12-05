@@ -166,7 +166,8 @@ export function ListingResumenPanel({
             </button>
           }
         >
-          {priceEvolution.saleM2.length >= 2 || priceEvolution.rentM2.length >= 2 ? (
+          {priceEvolution.displayable !== false &&
+          (priceEvolution.saleM2.length >= 2 || priceEvolution.rentM2.length >= 2) ? (
             <div className="grid gap-2 sm:grid-cols-2">
               <MetricCard
                 label="Venta €/m²"

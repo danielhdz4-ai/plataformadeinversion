@@ -22,3 +22,11 @@ export {
   isCapitalOrLargeCityLabel,
 } from "./is-rankable.js";
 export type { IsRankableInput, IsRankableContext, IsRankableResult } from "./is-rankable.js";
+export {
+  MIN_NOTARY_OPS_FOR_PUBLISH,
+  MIN_COMPS_WITHOUT_OPS,
+  isNonStandardValuationTypology,
+  shouldPublishCpValuation,
+  canUseValoradaEnHeadline,
+} from "./valuation-publish-gate.js";
+export type { PublishCpValuationInput, PublishCpValuationResult } from "./valuation-publish-gate.js";

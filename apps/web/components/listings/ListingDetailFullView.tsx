@@ -189,6 +189,7 @@ export function ListingDetailFullView({
                   valuationLow={summary?.opportunity.valuationLow ?? null}
                   valuationHigh={summary?.opportunity.valuationHigh ?? null}
                   discountPct={summary?.opportunity.discountPct ?? null}
+                  valuationConfidence={summary?.opportunity.valuationConfidence ?? "low"}
                   propertyLabel="esta vivienda"
                 />
               )}
