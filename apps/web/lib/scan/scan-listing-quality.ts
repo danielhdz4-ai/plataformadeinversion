@@ -50,6 +50,23 @@ export function passesScanDistanceGate(
   return km <= ctx.radiusKm * 1.15 + 0.3;
 }
 
+/**
+ * CP cuyo centroide está fuera del radio del escáner (p. ej. 28033 dentro de radio 2 km
+ * porque el pin cayó en centroide de ciudad).
+ */
+export function passesPostalCentroidDistanceGate(
+  postalCode: string | null | undefined,
+  cpCentroid: { lat: number; lng: number } | undefined,
+  ctx: ScanGeoContext
+): boolean {
+  if (ctx.centerLng == null || ctx.centerLat == null || ctx.radiusKm == null) return true;
+  const cp = postalCode?.replace(/\D/g, "").slice(0, 5);
+  if (!cp || cp.length !== 5) return true;
+  if (!cpCentroid) return true;
+  const km = haversineKm(ctx.centerLat, ctx.centerLng, cpCentroid.lat, cpCentroid.lng);
+  return km <= ctx.radiusKm * 1.12 + 0.25;
+}
+
 /** Precio no defendible para ranking de scan (A6.4). */
 export function isScanPriceImplausible(
   price: number,
@@ -83,7 +100,10 @@ export function isEligibleForScanRanking(
   listing: ScanListingQualityInput,
   pin: { lng: number; lat: number } | undefined,
   ctx: ScanGeoContext,
-  opts?: { skipDistanceCheck?: boolean }
+  opts?: {
+    skipDistanceCheck?: boolean;
+    cpCentroid?: { lat: number; lng: number };
+  }
 ): { ok: true } | { ok: false; reason: "geo" | "distance" | "price" | "sqm" } {
   const rank = isRankable(
     {
@@ -100,6 +120,12 @@ export function isEligibleForScanRanking(
     return { ok: false, reason: "price" };
   }
   if (!opts?.skipDistanceCheck && !passesScanDistanceGate(pin, ctx)) {
+    return { ok: false, reason: "distance" };
+  }
+  if (
+    !opts?.skipDistanceCheck &&
+    !passesPostalCentroidDistanceGate(listing.postal_code, opts?.cpCentroid, ctx)
+  ) {
     return { ok: false, reason: "distance" };
   }
   if (isScanPriceImplausible(listing.price, listing.sqm, ctx, listing.city)) {

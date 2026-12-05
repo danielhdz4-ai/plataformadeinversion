@@ -39,13 +39,12 @@ export function qualifiesAsChollo(
   if (isNonStandardValuationTypology(row.title, row.propertyKind)) return false;
 
   const sqm = row.sqm;
-  if (sqm != null && sqm > 0) {
-    if (sqm < 22) return false;
-    if (sqm >= 350 && price < 40_000) return false;
-    const eurM2 = price / sqm;
-    if (eurM2 > maxEur) return false;
-    if (eurM2 < 80) return false;
-  }
+  if (sqm == null || sqm <= 0) return false;
+  if (sqm < 22) return false;
+  if (sqm >= 350 && price < 40_000) return false;
+  const eurM2 = price / sqm;
+  if (eurM2 > maxEur) return false;
+  if (eurM2 < 80) return false;
 
   return true;
 }
@@ -89,5 +88,5 @@ export function scoreCholloRow(
     else if (age <= 14) s += 4;
   }
 
-  return s;
+  return Math.min(100, Math.max(0, s));
 }

@@ -17,6 +17,7 @@ import {
   scoreCholloRow,
   type CholloStrategy,
 } from "@/lib/chollos/chollos-qualify";
+import { isPriceSuspect, PLACEHOLDER_ROUND_PRICES } from "@/lib/listing/price-suspect";
 
 type Row = Record<string, unknown>;
 
@@ -74,6 +75,7 @@ export function rowToCholloCard(r: Row) {
     rentConfidence: (inv?.rent_confidence as string | null) ?? null,
     discountPct: discount,
     pricePerSqm: sqm && sqm > 0 ? Math.round((price / sqm) * 10) / 10 : null,
+    priceSuspect: isPriceSuspect(price),
     lng: null as number | null,
     lat: null as number | null,
   };
@@ -103,7 +105,8 @@ export async function queryChollosRows(
     .gte("price", Math.max(CHOLLOS_PRICE_MIN_DEFAULT, opts.priceMin))
     .lte("price", Math.min(CHOLLOS_PRICE_MAX_DEFAULT, opts.priceMax))
     .neq("source_portal", "demo")
-    .order("price", { ascending: true })
+    .not("price", "in", `(${PLACEHOLDER_ROUND_PRICES.join(",")})`)
+    .order("scraped_at", { ascending: false })
     .range(offset, offset + opts.fetchCap - 1);
 
   if (opts.cp?.length === 5) q = q.eq("postal_code", opts.cp);

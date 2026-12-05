@@ -61,10 +61,16 @@ El timeout de **creación** del scan que viste (`scan_step_zone_ids_timeout`) oc
 
 1. Aplicar migraciones pendientes.
 2. `pnpm --filter @pi/engine build`
-3. Job sombra + sync:
+3. Job sombra + sync (catálogo completo o IDs):
    ```bash
-   ENGINE_VERSION=v2-shadow-0.4.2 node scripts/jobs/run-engine-shadow-batch.mjs  # según vuestro wrapper
-   ENGINE_VERSION=v2-shadow-0.4.2 node scripts/jobs/sync-engine-v2-to-listings.mjs
+   ENGINE_V2=1 node --env-file=.env.local scripts/ops/run-with-supabase-service-role.mjs \
+     node scripts/jobs/analyze-listings-shadow-pages.mjs
+
+   # AS-363 u otros IDs:
+   ENGINE_V2=1 LISTING_IDS=ee6192ee-c8d8-4e7e-aac6-d61791295de9 node --env-file=.env.local \
+     scripts/jobs/analyze-listing-ids-shadow.mjs
+
+   node --env-file=.env.local scripts/ops/verify-listing-opportunity.mjs ee6192ee-c8d8-4e7e-aac6-d61791295de9
    ```
 
 ### IDs a comprobar (salida requerida antes de cerrar P0)

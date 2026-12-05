@@ -42,7 +42,7 @@ export function grossRoiForDisplayDetailed(input: GrossRoiDisplayInput): number 
     salePrice >= 25_000 &&
     isRentAtYieldCeiling(salePrice, rentEstMonthly ?? null)
   ) {
-    if (conf !== "high" || comps < 4) return null;
+    return null;
   }
 
   if (comps < 2 && (conf === "low" || conf === "")) {

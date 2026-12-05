@@ -23,6 +23,23 @@ describe("scan listing quality", () => {
     if (!r.ok) expect(r.reason).toBe("geo");
   });
 
+  it("rechaza CP cuyo centroide está fuera del radio (pin engañoso)", () => {
+    const r = isEligibleForScanRanking(
+      {
+        id: "c",
+        price: 150_000,
+        sqm: 80,
+        geocode_quality: 4,
+        postal_code: "28033",
+      },
+      { lng: -3.7038, lat: 40.4168 },
+      { centerLng: -3.7038, centerLat: 40.4168, radiusKm: 2, placeLabel: "Madrid centro" },
+      { cpCentroid: { lat: 40.48, lng: -3.65 } }
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toBe("distance");
+  });
+
   it("rechaza listing fuera del radio", () => {
     const far = { lng: -4.5, lat: 40.4 };
     const km = haversineKm(40.4, -3.7, far.lat, far.lng);

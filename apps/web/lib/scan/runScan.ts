@@ -19,11 +19,13 @@ import {
 } from "@/lib/supabase/fetch-in-chunks";
 import { loadListingPinsByIds } from "@/lib/scan/load-listing-pins.server";
 import { runScanStep } from "@/lib/scan/scan-step-budget";
+import { loadCpCentroidsByPostalCode } from "@/lib/scan/load-cp-centroids.server";
 import {
   dedupeScanListingsByPriceRent,
   isEligibleForScanRanking,
   scanGeoContextFromFilters,
 } from "@/lib/scan/scan-listing-quality";
+import { effectiveRentConfidence } from "@/lib/listing/rent-confidence";
 import { isSqmPlausible } from "@pi/engine";
 import { SCAN_ZONE_SOFT_WARN_BELOW } from "@/lib/scan/zone-target";
 
@@ -162,6 +164,10 @@ export async function runScanForPolygon(
   const residential = allRows.filter((l) => isResidentialPropertyKind(l.property_kind));
   const listingIds = residential.map((l) => l.id);
   const geoCtx = scanGeoContextFromFilters(filters as Record<string, unknown>);
+  const cpCentroidByCode = await loadCpCentroidsByPostalCode(
+    admin,
+    residential.map((l) => l.postal_code ?? "")
+  );
   const pinStep = await runScanStep(scanId, "listing_pins", 8_000, () =>
     loadListingPinsByIds(admin, listingIds)
   );
@@ -173,6 +179,7 @@ export async function runScanForPolygon(
   const qualityExcludedIds: string[] = [];
   const qualityResidential = residential.filter((l) => {
     const pin = pinById.get(l.id);
+    const cpKey = l.postal_code?.replace(/\D/g, "").slice(0, 5);
     const gate = isEligibleForScanRanking(
       {
         id: l.id,
@@ -185,7 +192,10 @@ export async function runScanForPolygon(
       },
       pin,
       geoCtx,
-      { skipDistanceCheck: qualityDegraded }
+      {
+        skipDistanceCheck: qualityDegraded,
+        cpCentroid: cpKey ? cpCentroidByCode.get(cpKey) : undefined,
+      }
     );
     if (!gate.ok) {
       excludedQuality += 1;
@@ -264,8 +274,13 @@ export async function runScanForPolygon(
         const price = Number(l.price);
         const inv = invMap.get(l.id);
         const rentEst = inv?.rent_est != null ? Number(inv.rent_est) : null;
-        const rentConf = inv?.rent_confidence ?? null;
         const compN = inv?.comparables_count != null ? Number(inv.comparables_count) : null;
+        const rentConf = effectiveRentConfidence(
+          inv?.rent_confidence ?? null,
+          price,
+          rentEst,
+          compN
+        );
         const discount =
           l.opportunity_discount_pct != null ? Number(l.opportunity_discount_pct) : null;
         const score = l.opportunity_score != null ? Number(l.opportunity_score) : null;
