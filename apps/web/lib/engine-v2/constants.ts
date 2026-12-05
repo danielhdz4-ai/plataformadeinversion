@@ -11,10 +11,16 @@ export function isEngineV2Preview(): boolean {
 
 /** Motor v2 alimenta feed y fichas (producción). */
 export function isEngineV2Active(): boolean {
-  return (
+  if (process.env.ENGINE_V2_ACTIVE === "0" || process.env.ENGINE_V2_ACTIVE === "false") {
+    return false;
+  }
+  if (
     isEngineV2Preview() ||
     process.env.ENGINE_V2_ACTIVE === "1" ||
     process.env.ENGINE_V2_ACTIVE === "true" ||
     process.env.NEXT_PUBLIC_ENGINE_V2_ACTIVE === "1"
-  );
+  ) {
+    return true;
+  }
+  return process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
 }

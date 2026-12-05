@@ -1,20 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { isHomeVerifiedShowcaseEnabled, isSeoLaunchEnabled } from "./launch";
 
-describe("launch flags pre-lanzamiento", () => {
-  it("SEO_LAUNCH off por defecto sin env", () => {
-    const prev = process.env.SEO_LAUNCH;
-    delete process.env.SEO_LAUNCH;
-    delete process.env.NEXT_PUBLIC_SEO_LAUNCH;
-    expect(isSeoLaunchEnabled()).toBe(false);
-    if (prev !== undefined) process.env.SEO_LAUNCH = prev;
+describe("launch flags", () => {
+  const saved = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...saved };
   });
 
-  it("HOME_VERIFIED off por defecto sin env", () => {
-    const prev = process.env.HOME_VERIFIED;
-    delete process.env.HOME_VERIFIED;
-    delete process.env.NEXT_PUBLIC_HOME_VERIFIED;
+  it("SEO_LAUNCH on explícito", () => {
+    process.env.SEO_LAUNCH = "on";
+    process.env.VERCEL_ENV = "preview";
+    expect(isSeoLaunchEnabled()).toBe(true);
+  });
+
+  it("HOME_VERIFIED off explícito", () => {
+    process.env.HOME_VERIFIED = "off";
+    process.env.VERCEL_ENV = "production";
     expect(isHomeVerifiedShowcaseEnabled()).toBe(false);
-    if (prev !== undefined) process.env.HOME_VERIFIED = prev;
   });
 });

@@ -2,17 +2,23 @@
  * Puerta de lanzamiento SEO (PROMPT 17).
  * Pre-lanzamiento: `SEO_LAUNCH=off` (default hasta G1–G10 PASS).
  */
-export function isSeoLaunchEnabled(): boolean {
-  const v = process.env.SEO_LAUNCH ?? process.env.NEXT_PUBLIC_SEO_LAUNCH ?? "off";
+function envOn(key: string, nextKey: string, productionDefault: boolean): boolean {
+  const v = process.env[key] ?? process.env[nextKey];
   if (v === "off" || v === "0" || v === "false") return false;
-  return v === "on" || v === "1" || v === "true";
+  if (v === "on" || v === "1" || v === "true") return true;
+  if (v == null || v === "") {
+    return productionDefault && (process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production");
+  }
+  return false;
 }
 
-/** Home pública: escaparate solo verificado (conf A/B). Pre-lanzamiento: `off` (default). */
+export function isSeoLaunchEnabled(): boolean {
+  return envOn("SEO_LAUNCH", "NEXT_PUBLIC_SEO_LAUNCH", true);
+}
+
+/** Home pública: escaparate solo verificado (conf A/B). */
 export function isHomeVerifiedShowcaseEnabled(): boolean {
-  const v = process.env.HOME_VERIFIED ?? process.env.NEXT_PUBLIC_HOME_VERIFIED ?? "off";
-  if (v === "off" || v === "0" || v === "false") return false;
-  return v === "on" || v === "1" || v === "true";
+  return envOn("HOME_VERIFIED", "NEXT_PUBLIC_HOME_VERIFIED", true);
 }
 
 /** Referencia histórica PROMPT 17: umbral de contenido local (sitemap/quality), no bloquea robots. */
