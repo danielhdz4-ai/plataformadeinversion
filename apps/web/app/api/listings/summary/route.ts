@@ -13,6 +13,8 @@ import { entitlementsFor } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
+import { isEngineV2Active } from "@/lib/engine-v2/constants";
+import { loadAnalysisByListingIds, overlayAnalysisOnSummary } from "@/lib/engine-v2/load-analysis-map";
 import { z } from "zod";
 
 const bodySchema = z.object({
@@ -164,6 +166,20 @@ export async function POST(req: NextRequest) {
         ),
         postal_code: row.postal_code,
         ccaa: row.ccaa as string | null,
+        source_portal: row.source_portal as string | null,
+        title: row.title as string | null,
+        source_url: row.source_url as string | null,
+        scraped_at: row.scraped_at as string | null,
+        price_drop_pct: row.price_drop_pct as number | null,
+        opportunity_score: row.opportunity_score as number | null,
+        opportunity_discount_pct: row.opportunity_discount_pct as number | null,
+        opportunity_valuation_mid: row.opportunity_valuation_mid as number | null,
+        opportunity_computed_at: row.opportunity_computed_at as string | null,
+        is_opportunity: row.is_opportunity as boolean | null,
+        opportunity_engine_version: row.opportunity_engine_version as string | null,
+        opportunity_discount_verified: row.opportunity_discount_verified as boolean | null,
+        opportunity_needs_review: row.opportunity_needs_review as boolean | null,
+        opportunity_data_confidence: row.opportunity_data_confidence as string | null,
         listing_investment: inv
           ? {
               rent_est: inv.rent_est != null ? Number(inv.rent_est) : null,
@@ -278,6 +294,13 @@ export async function POST(req: NextRequest) {
       }
     } catch {
       // Sin tabla de historial: la app funciona igual, solo no muestra bajadas.
+    }
+  }
+
+  if (isEngineV2Active()) {
+    const analysisMap = await loadAnalysisByListingIds(Object.keys(summaries));
+    for (const id of Object.keys(summaries)) {
+      summaries[id] = overlayAnalysisOnSummary(summaries[id]!, analysisMap.get(id));
     }
   }
 

@@ -38,6 +38,8 @@ import {
   loadAnalysisByListingIds,
 } from "@/lib/engine-v2/load-analysis-map";
 import { isEngineV2Active, isEngineV2Preview } from "@/lib/engine-v2/constants";
+import { normalizeDataConfidenceLetter } from "@/lib/engine-v2/data-confidence";
+import { passesEngineV2ShowcaseGate } from "@/lib/engine-v2/showcase-gate";
 
 /**
  * Escaparate de Oportunidades.
@@ -146,7 +148,10 @@ function rowToCard(r: Row) {
     scoreVersion: (r.opportunity_engine_version as string | null) ?? null,
     discountVerified: Boolean(r.opportunity_discount_verified),
     needsReview: Boolean(r.opportunity_needs_review),
-    dataConfidence: (r.opportunity_data_confidence as string | null) ?? null,
+    dataConfidence:
+      normalizeDataConfidenceLetter(r.opportunity_data_confidence as string | null) ??
+      (r.opportunity_data_confidence as string | null) ??
+      null,
     engineV2: String(r.opportunity_engine_version ?? "").startsWith("v2-"),
     computedAt: (r.opportunity_computed_at as string | null) ?? null,
     priceDropPct: r.price_drop_pct != null ? Number(r.price_drop_pct) : null,
@@ -424,11 +429,13 @@ export async function GET(req: NextRequest) {
     }
 
     const ent = await entPromise;
-    if (isEngineV2Active()) {
+    const engineV2On = isEngineV2Active();
+    if (engineV2On) {
       const analysisMap = await loadAnalysisByListingIds(items.map((i) => i.id));
       items = items
         .map((c) => applyAnalysisToCard(c, analysisMap.get(c.id)))
-        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+        .filter((c) => passesEngineV2ShowcaseGate(c))
+        .sort((a, b) => (b.engineScore ?? b.score ?? 0) - (a.engineScore ?? a.score ?? 0));
     }
     const packaged = packageItems(items.slice(0, max), ent);
     if (withPins) await attachPins(supabase, packaged.items);
@@ -446,6 +453,7 @@ export async function GET(req: NextRequest) {
       showcaseLimit: ent.showcaseLimit,
       hiddenByPlan: packaged.hiddenByPlan,
       engineV2Preview: isEngineV2Preview(),
+      engineV2Active: engineV2On,
     });
   } catch (e) {
     const message = dbErrorFromUnknown(e);
