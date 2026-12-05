@@ -48,6 +48,7 @@ type ListingRow = {
   title?: string | null;
   source_url?: string | null;
   scraped_at?: string | null;
+  price_drop_pct?: number | null;
   listing_investment?: {
     rent_est: number | null;
     roi_gross: number | null;

@@ -13,8 +13,11 @@ export function isEngineV2Preview(): boolean {
 export function isEngineV2Active(): boolean {
   return (
     isEngineV2Preview() ||
+    process.env.ENGINE_V2 === "1" ||
+    process.env.ENGINE_V2 === "true" ||
     process.env.ENGINE_V2_ACTIVE === "1" ||
     process.env.ENGINE_V2_ACTIVE === "true" ||
-    process.env.NEXT_PUBLIC_ENGINE_V2_ACTIVE === "1"
+    process.env.NEXT_PUBLIC_ENGINE_V2_ACTIVE === "1" ||
+    process.env.NEXT_PUBLIC_ENGINE_V2 === "1"
   );
 }

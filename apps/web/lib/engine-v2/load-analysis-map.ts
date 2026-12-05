@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { normalizeDataConfidenceLetter } from "@/lib/engine-v2/data-confidence";
 import { ACTIVE_ENGINE_VERSION } from "./constants";
 
 export type ListingAnalysisRow = {
@@ -73,11 +74,14 @@ export function applyAnalysisToCard<
     discountPct: discount ?? card.discountPct,
     valuationMid: row.valuation_mid ?? card.valuationMid,
     roi: row.roi_net_pct ?? card.roi,
-    rentConfidence: row.rent_confidence ?? card.rentConfidence,
     scoreVersion: row.engine_version,
     discountVerified: Boolean(row.discount_verified),
-    dataConfidence: row.data_confidence,
+    dataConfidence: normalizeDataConfidenceLetter(row.data_confidence) ?? row.data_confidence,
     needsReview: Boolean(row.needs_review),
+    rentConfidence:
+      normalizeDataConfidenceLetter(row.rent_confidence) ??
+      row.rent_confidence ??
+      card.rentConfidence,
   };
 }
 
@@ -108,7 +112,7 @@ export function overlayAnalysisOnSummary<T extends { opportunity: import("@/lib/
       engineV2: true,
       discountVerified: Boolean(row.discount_verified),
       needsReview: Boolean(row.needs_review),
-      dataConfidence: row.data_confidence,
+      dataConfidence: normalizeDataConfidenceLetter(row.data_confidence) ?? row.data_confidence,
     },
   };
 }
