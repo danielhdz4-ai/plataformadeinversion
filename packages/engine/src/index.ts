@@ -14,3 +14,11 @@ export { valueFromMedianPerM2, bandFromMedianPerM2 } from "./size-elasticity.js"
 export { propertyKindGroup } from "./property-kind-group.js";
 export { cohortKey, percentileWithinCohort, calibrateRankingScore } from "./cohort-calibrate.js";
 export { flagsFromListingText } from "./listing-flags.js";
+export {
+  isRankable,
+  isPriceImplausible,
+  isSqmPlausible,
+  hasDefensibleGeocodeQuality,
+  isCapitalOrLargeCityLabel,
+} from "./is-rankable.js";
+export type { IsRankableInput, IsRankableContext, IsRankableResult } from "./is-rankable.js";

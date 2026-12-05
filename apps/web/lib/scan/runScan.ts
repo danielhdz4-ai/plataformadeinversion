@@ -18,11 +18,13 @@ import {
   fetchRowsInChunksByColumn,
 } from "@/lib/supabase/fetch-in-chunks";
 import { loadListingPinsByIds } from "@/lib/scan/load-listing-pins.server";
+import { runScanStep } from "@/lib/scan/scan-step-budget";
 import {
   dedupeScanListingsByPriceRent,
   isEligibleForScanRanking,
   scanGeoContextFromFilters,
 } from "@/lib/scan/scan-listing-quality";
+import { isSqmPlausible } from "@pi/engine";
 import { SCAN_ZONE_SOFT_WARN_BELOW } from "@/lib/scan/zone-target";
 
 type ListingRow = {
@@ -127,7 +129,13 @@ export async function runScanForPolygon(
 
   const geojson = JSON.stringify(poly);
 
-  const ids = await fetchAllPolygonListingIds(admin, geojson);
+  const zoneStep = await runScanStep(scanId, "zone_ids", 20_000, () =>
+    fetchAllPolygonListingIds(admin, geojson)
+  );
+  if (!zoneStep.ok || zoneStep.value == null) {
+    throw new Error(`zone_inventory: ${zoneStep.error}`);
+  }
+  const ids = zoneStep.value;
   const zoneTotal = ids.length;
 
   if (ids.length === 0) {
@@ -154,7 +162,11 @@ export async function runScanForPolygon(
   const residential = allRows.filter((l) => isResidentialPropertyKind(l.property_kind));
   const listingIds = residential.map((l) => l.id);
   const geoCtx = scanGeoContextFromFilters(filters as Record<string, unknown>);
-  const pinById = await loadListingPinsByIds(admin, listingIds);
+  const pinStep = await runScanStep(scanId, "listing_pins", 8_000, () =>
+    loadListingPinsByIds(admin, listingIds)
+  );
+  const pinById = pinStep.ok && pinStep.value ? pinStep.value : new Map();
+  const qualityDegraded = pinStep.degraded;
 
   const QUALITY_EXCLUDED_ID_CAP = 80;
   let excludedQuality = 0;
@@ -172,7 +184,8 @@ export async function runScanForPolygon(
         title: l.title,
       },
       pin,
-      geoCtx
+      geoCtx,
+      { skipDistanceCheck: qualityDegraded }
     );
     if (!gate.ok) {
       excludedQuality += 1;
@@ -221,6 +234,7 @@ export async function runScanForPolygon(
   const filteredListings = dedupeScanListingsByPriceRent(
     qualityResidential.filter((l) => {
       if (!passesWizard(l)) return false;
+      if (!isSqmPlausible(l.sqm)) return false;
       if (!useRoi) return true;
       const inv = invMap.get(l.id);
       const price = Number(l.price);
@@ -296,7 +310,7 @@ export async function runScanForPolygon(
           const sA = a.opportunity_score ?? -Infinity;
           const sB = b.opportunity_score ?? -Infinity;
           if (sB !== sA) return sB - sA;
-          return a.price - b.price;
+          return (b.price ?? 0) - (a.price ?? 0);
         }
         return (b.roi_gross ?? -1) - (a.roi_gross ?? -1);
       });
@@ -366,6 +380,12 @@ export async function runScanForPolygon(
       .from("scans")
       .update({ filters: { ...prev, rankingRelaxed: true } })
       .eq("id", scanId);
+  }
+
+  if (qualityDegraded) {
+    const deg =
+      "Algunos controles de calidad se simplificaron por tiempo de cálculo (quality_degraded). Repite con ?rerun=1 para máxima precisión.";
+    completionReason = completionReason ? `${completionReason} ${deg}` : deg;
   }
 
   if (excludedQuality > 0 && ranked.length > 0) {
