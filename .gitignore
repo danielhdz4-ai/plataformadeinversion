@@ -35,3 +35,4 @@ supabase/.temp/
 # Artefactos de operaciones scrape
 tmp-scrape-status.json
 scripts/ops/*.log
+actionlint

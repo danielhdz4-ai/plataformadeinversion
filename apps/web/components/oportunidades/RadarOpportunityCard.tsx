@@ -2,10 +2,7 @@
 
 import { decodeListingTitle } from "@/lib/decode-html";
 import type { ListingSummary } from "@/lib/listing/summary-types";
-import {
-  computeOpportunityMetrics,
-  opportunityMetricsFromFeed,
-} from "@/lib/listing/opportunity-metrics";
+import { resolveOpportunityMetricsForUi } from "@/lib/listing/resolve-opportunity-metrics";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { SELLER_KIND_LABEL } from "@/lib/listing/seller-kind";
 import { listingDetailHref } from "@/lib/listing/return-navigation";
@@ -99,9 +96,8 @@ export function RadarOpportunityCard({
     summary?.roi.comparablesCount ?? 0,
     { salePrice: price, rentEstMonthly: rentEst }
   );
-  const opportunity =
-    summary?.opportunity ??
-    opportunityMetricsFromFeed({
+  const opportunity = resolveOpportunityMetricsForUi(
+    {
       price,
       sqm: effectiveSqm,
       roi: displayRoi,
@@ -110,28 +106,21 @@ export function RadarOpportunityCard({
       sourceUrl: sourceUrl ?? undefined,
       scrapedAt,
       rentConfidence: summary?.roi.rentConfidence ?? null,
-      opportunityScore: feedOpportunityScore,
-      discountPct: feedDiscountPct,
-      valuationMid: feedValuationMid,
+      opportunity_score: feedOpportunityScore,
+      opportunity_discount_pct: feedDiscountPct,
+      opportunity_valuation_mid: feedValuationMid,
+      opportunity_computed_at:
+        feedOpportunityScore != null || feedDiscountPct != null ? "feed" : null,
+    },
+    summary,
+    {
+      displayRoi,
       engineV2: feedEngineV2,
       discountVerified: feedDiscountVerified,
       needsReview: feedNeedsReview,
-      dataConfidence: feedDataConfidence,
-    }) ??
-    computeOpportunityMetrics(
-      {
-        price,
-        sqm: effectiveSqm,
-        roi: displayRoi,
-        sourcePortal,
-        title: cleanTitle,
-        sourceUrl: sourceUrl ?? undefined,
-        scrapedAt,
-        rentConfidence: summary?.roi.rentConfidence ?? null,
-        yearBuilt: summary?.catastralYearBuilt ?? null,
-      },
-      summary
-    );
+      dataConfidence: feedDataConfidence ?? null,
+    }
+  );
 
   const score = opportunity.opportunityScore;
   const engineBadge = opportunity.engineV2

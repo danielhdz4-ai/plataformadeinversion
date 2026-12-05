@@ -18,6 +18,8 @@ import { refreshPostalCodeLive } from "@/lib/scrape/scrape-postal-code.server";
 import { geocodeSpainQuery, reverseGeocodeSpain } from "@/lib/map/geocode-spain";
 import { portalsForCpLiveImport } from "@/lib/scrape/cp-live-portals";
 import { promiseWithTimeout } from "@/lib/ops/promise-timeout";
+import { clientRateLimitKey, rateLimit } from "@/lib/api/rate-limit";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { after, NextResponse } from "next/server";
@@ -33,18 +35,43 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const isCron = cronSecret && authHeader === `Bearer ${cronSecret}`;
 
   const supabase = await getDbClient();
+  let runUserId: string | null = null;
   if (!isCron && !isOpenAccess()) {
     const auth = await requireAppUser();
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    runUserId = auth.user.id;
     const { data: scan } = await supabase.from("scans").select("user_id").eq("id", id).single();
     if (!scan || scan.user_id !== auth.user.id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { isAdmin } = await getRequestPlanContext();
+    if (!isAdmin) {
+      const runLimit = Number(process.env.SCAN_HOURLY_RUN_LIMIT ?? "16");
+      const rl = rateLimit(clientRateLimitKey(req, runUserId), {
+        limit: Number.isFinite(runLimit) && runLimit > 0 ? runLimit : 16,
+        windowMs: 60 * 60 * 1000,
+      });
+      if (!rl.ok) {
+        return NextResponse.json(
+          {
+            error: "Demasiadas ejecuciones de análisis en la última hora. Inténtalo más tarde.",
+            code: "SCAN_RUN_HOURLY_LIMIT",
+            retryAfterSec: rl.retryAfterSec,
+          },
+          { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+        );
+      }
+    }
   }
+
+  const rerun = new URL(req.url).searchParams.get("rerun") === "1";
+  const terminalStatuses = new Set(["completed", "completed_empty", "failed"]);
 
   const { data: scanRow, error } = await supabase
     .from("scans")
-    .select("polygon, filters, operation, status, progress_pct")
+    .select(
+      "polygon, filters, operation, status, progress_pct, zone_total, error_message, completion_reason"
+    )
     .eq("id", id)
     .single();
   if (error || !scanRow) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -56,8 +83,38 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const prevStatus = scanRow.status as string | undefined;
   const prevProgress = (scanRow.progress_pct as number | undefined) ?? 0;
-  if (prevStatus === "completed") {
-    return NextResponse.json({ ok: true, status: "completed" }, { status: 200 });
+
+  if (prevStatus && terminalStatuses.has(prevStatus) && !rerun) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "SCAN_ALREADY_COMPLETED",
+        status: prevStatus,
+        message:
+          "Este análisis ya terminó. Usa POST con ?rerun=1 para recalcular con el motor actual (borra resultados previos).",
+        needsRerun:
+          scanRow.zone_total == null ||
+          Boolean(scanRow.error_message?.includes("No pudimos clasificar")),
+      },
+      { status: 409 }
+    );
+  }
+
+  if (rerun && prevStatus && terminalStatuses.has(prevStatus)) {
+    const admin = createAdminClient();
+    await admin.from("scan_results").delete().eq("scan_id", id);
+    await admin
+      .from("scans")
+      .update({
+        status: "running",
+        progress_pct: 5,
+        error_message: null,
+        completion_reason: null,
+        zone_total: null,
+        zone_matching_filters: null,
+        result_total: null,
+      })
+      .eq("id", id);
   }
   if (forceFinish && (prevStatus === "running" || prevStatus === "pending")) {
     after(async () => {
@@ -154,30 +211,35 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         .update({ progress_pct: 15, error_message: "Importando anuncios del barrio (portales)…" })
         .eq("id", id);
 
+      if (actionsDispatched) {
+        await admin
+          .from("scans")
+          .update({
+            progress_pct: 22,
+            error_message:
+              "Importación profunda en la nube (GitHub Actions). La página se actualiza sola; si pediste aviso, el correo sale al terminar el ranking.",
+          })
+          .eq("id", id);
+        console.info("scan ingest deferred to Actions", id);
+        return;
+      }
+
       try {
-        if (actionsDispatched) {
-          ingest = { ok: true, skipped: true, reason: "github_actions_ingest" };
-        } else {
-          ingest = await promiseWithTimeout(
-            prefetchScanZoneInventory(polygon, {
-              scanId: id,
-              portals,
-              postalCode: postalCodeForAfter,
-            }),
-            ingestMs,
-            "ingest_timeout"
-          );
-        }
+        ingest = await promiseWithTimeout(
+          prefetchScanZoneInventory(polygon, {
+            scanId: id,
+            portals,
+            postalCode: postalCodeForAfter,
+          }),
+          ingestMs,
+          "ingest_timeout"
+        );
         console.info("zone ingest", id, ingest);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         ingest = { ok: false, error: msg };
         console.error("zone ingest throw", id, e);
-        // Solo logs internos: el usuario ve progreso, nunca el error técnico.
-        await admin
-          .from("scans")
-          .update({ progress_pct: 40 })
-          .eq("id", id);
+        await admin.from("scans").update({ progress_pct: 40 }).eq("id", id);
       }
 
       await admin.from("scans").update({ progress_pct: 55 }).eq("id", id);

@@ -1,6 +1,5 @@
-import { NATIONAL_BROWSE_MAX_AGE_DAYS, NATIONAL_BROWSE_PRICE_MAX, NATIONAL_BROWSE_PRICE_MIN } from "@/lib/listing/national-browse-feed";
-import { SALE_PRICE_CEILING, SALE_PRICE_FLOOR } from "@/lib/listing/price-sanity";
-import { cachedOpportunityCount } from "@/lib/listing/opportunity-feed-cache";
+import { fetchCatalogStats } from "@/lib/catalog/fetch-catalog-stats.server";
+import { primaryCatalogCount } from "@/lib/catalog/canonical-stats";
 import {
   dbErrorFromUnknown,
   isLikelyUnreachable,
@@ -24,27 +23,23 @@ export async function GET(req: NextRequest) {
   }
   const supabase = await getDbClient();
   const cp = req.nextUrl.searchParams.get("cp")?.replace(/\D/g, "").slice(0, 5) ?? null;
-  const freshSince = new Date(Date.now() - NATIONAL_BROWSE_MAX_AGE_DAYS * 86400000).toISOString();
 
   try {
-    const total = await cachedOpportunityCount(`api-count:${cp ?? "es"}`, async () => {
-      let q = supabase
-        .from("listings")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "active")
-        .eq("operation", "sale")
-        .gte("price", Math.max(SALE_PRICE_FLOOR, NATIONAL_BROWSE_PRICE_MIN))
-        .lte("price", Math.min(SALE_PRICE_CEILING, NATIONAL_BROWSE_PRICE_MAX))
-        .gte("scraped_at", freshSince);
-      if (cp) q = q.eq("postal_code", cp);
-      const { count, error } = await q;
-      if (error) throw error;
-      return count ?? 0;
-    });
+    const catalog = await fetchCatalogStats(supabase, cp?.length === 5 ? cp : null);
+    if (!catalog) throw new Error("catalog_stats");
 
+    const primary = primaryCatalogCount(catalog);
     const res = NextResponse.json({
-      total,
+      total: primary,
+      withAnalysis: catalog.withAnalysis,
+      opportunitiesQualified: catalog.opportunitiesQualified,
+      municipalities: catalog.municipalities,
+      saleActiveTotal: catalog.saleActiveTotal,
+      verifiedDiscount: catalog.verifiedDiscount,
+      new7d: catalog.new7d,
+      catalog,
       cp,
+      source: "catalog_stats",
       generatedAt: new Date().toISOString(),
     });
     res.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");

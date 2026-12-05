@@ -100,13 +100,22 @@ Workflows activos:
 
 ---
 
-## 5. Pendiente de producto (no bloquea demo)
+## 5. Emails y scan (cableado en prod)
+
+| Conexión | Variables / ruta |
+|----------|------------------|
+| **Resend** | `RESEND_API_KEY`, `EMAIL_FROM`, `OPS_ALERT_EMAIL` en Vercel + GH Secrets |
+| **Scan terminado** | Wizard `notifyEmail` → `notifyScanCompleteIfRequested` (idempotente `scan_email_sent_at`) |
+| **Alertas oportunidad** | `/app/alertas` + `alert_subscriptions` + cron Vercel `/api/cron/alerts` |
+| **Scan + ROI trazable** | Ranking en `scan_results` (comparables/confianza); ingest en `zone_ingest_runs` |
+| **Ingest pesado** | `GITHUB_WORKFLOW_TOKEN` + `CRON_SECRET` en Vercel → workflow `scan-zone-ingest` |
+
+Migración: `supabase/migrations/20251202243000_scan_traceability_alerts.sql` (alertas + columnas scan).
+
+## 6. Pendiente de producto
 
 | Conexión | Cuándo |
 |----------|--------|
-| **Resend** + dominio verificado | Emails “scan terminado” |
-| **Scrapers reales** (kelify / pisos.com) | Tras parsers en Actions |
-| **Dominio propio** | Sustituir `*.vercel.app` |
 | **Quitar acceso libre** | `OPEN_ACCESS=0` + login Supabase |
 
 ---

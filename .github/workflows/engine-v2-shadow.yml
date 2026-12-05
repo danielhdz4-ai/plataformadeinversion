@@ -2,8 +2,7 @@ name: ENGINE v2 shadow (listing_analysis)
 
 on:
   schedule:
-  # 10:15 UTC (~11:15 Madrid)
-    - cron: "15 10 * * *"
+    - cron: "15 10 * * *" # 10:15 UTC (~11:15 Madrid)
   workflow_dispatch:
 
 jobs:
@@ -12,8 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-      with:
-        version: 10
+        with:
+          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 22

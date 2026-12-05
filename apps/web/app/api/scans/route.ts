@@ -1,3 +1,6 @@
+import { SCAN_API_OPERATIONS, assertScanOperationAllowed } from "@/lib/scan/allowed-operations";
+import { validateScanPolygon } from "@/lib/scan/validate-scan-polygon";
+import { assertScanHourlyCreateLimit } from "@/lib/platform/scan-hourly-limit";
 import { assertScanQuota } from "@/lib/platform/scan-quota";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { publicDbError } from "@/lib/ops/db-api-errors";
@@ -28,9 +31,7 @@ const bodySchema = z.object({
     coordinates: z.array(z.array(z.tuple([z.number(), z.number()]))),
   }),
   filters: filtersSchema.optional(),
-  operation: z
-    .enum(["buy", "buy_to_rent", "buy_to_rent_rooms", "buy_to_rent_airbnb", "sublease", "sublease_rooms", "flip"])
-    .default("buy_to_rent"),
+  operation: z.enum(SCAN_API_OPERATIONS).default("buy_to_rent"),
 });
 
 export async function GET() {
@@ -92,12 +93,35 @@ export async function POST(req: NextRequest) {
           : `Has usado tu scan gratuito de este mes (${quota.used}/${quota.limit}). Mejora tu plan para seguir.`;
       return NextResponse.json({ error: msg, code: "SCAN_LIMIT" }, { status: 402 });
     }
+    const hourly = await assertScanHourlyCreateLimit(user.id);
+    if (!hourly.ok) {
+      return NextResponse.json(
+        {
+          error: `Demasiados análisis en la última hora (${hourly.used}/${hourly.limit}). Espera un poco antes de crear otro.`,
+          code: "SCAN_HOURLY_LIMIT",
+        },
+        { status: 429 }
+      );
+    }
   }
 
   const json = await req.json();
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: "Los datos del análisis no son válidos.", code: "VALIDATION" }, { status: 400 });
+  }
+
+  const opCheck = assertScanOperationAllowed(parsed.data.operation);
+  if (!opCheck.ok) {
+    return NextResponse.json({ error: opCheck.message, code: "OPERATION_UNSUPPORTED" }, { status: 400 });
+  }
+
+  const polyCheck = validateScanPolygon(parsed.data.polygon);
+  if (!polyCheck.ok) {
+    return NextResponse.json(
+      { error: polyCheck.message, code: polyCheck.code, areaKm2: polyCheck.areaKm2 },
+      { status: 400 }
+    );
   }
 
   const { data, error } = await supabase

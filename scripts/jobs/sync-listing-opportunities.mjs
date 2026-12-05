@@ -138,6 +138,10 @@ async function processListing(listing, notaryMap, batchStart) {  if (listingTooO
     opportunity_discount_pct: computed.discountPct,
     opportunity_valuation_mid: computed.valuationMid,
     opportunity_computed_at: batchStart,
+    opportunity_engine_version: "legacy-v1",
+    opportunity_discount_verified: false,
+    opportunity_needs_review: false,
+    opportunity_data_confidence: null,
   };
 
   const { error } = await supabase.from("listings").update(payload).eq("id", listing.id);
@@ -204,14 +208,27 @@ async function main() {
     if (data.length < PAGE) break;
   }
 
-  const { error: staleErr } = await supabase
-    .from("listings")
-    .update({ is_opportunity: false })
-    .eq("operation", "sale")
-    .eq("status", "active")
-    .eq("is_opportunity", true)
-    .or(`opportunity_computed_at.is.null,opportunity_computed_at.neq.${batchStart}`);
-  if (staleErr) throw staleErr;
+  const staleFilter = `opportunity_computed_at.is.null,opportunity_computed_at.neq.${batchStart}`;
+  const STALE_BATCH = 400;
+  while (true) {
+    const { data: staleRows, error: staleSelErr } = await supabase
+      .from("listings")
+      .select("id")
+      .eq("operation", "sale")
+      .eq("status", "active")
+      .eq("is_opportunity", true)
+      .or(staleFilter)
+      .limit(STALE_BATCH);
+    if (staleSelErr) throw staleSelErr;
+    if (!staleRows?.length) break;
+    const ids = staleRows.map((r) => r.id);
+    const { error: staleUpErr } = await supabase
+      .from("listings")
+      .update({ is_opportunity: false })
+      .in("id", ids);
+    if (staleUpErr) throw staleUpErr;
+    if (staleRows.length < STALE_BATCH) break;
+  }
 
   const { count: oppAfter } = await supabase
     .from("listings")

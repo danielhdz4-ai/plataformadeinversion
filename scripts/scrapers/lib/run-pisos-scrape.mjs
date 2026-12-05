@@ -6,6 +6,7 @@ import {
 } from "./parse-pisos-ld.mjs";
 import { isPlausibleMonthlyRent } from "./rent-plausible.mjs";
 import { nearAnchor, normalizeCp as normalizeCpShared } from "./cp-utils.mjs";
+import { listingScrapeTimestamps } from "./listing-timestamps.mjs";
 import { getCityConfig } from "./spain-city.mjs";
 
 const PORTAL = "pisos_com";
@@ -279,6 +280,7 @@ export async function runPisosRent(citySlug) {
         if (detail?.bedrooms && bedrooms == null) bedrooms = detail.bedrooms;
       }
       if (rent == null || !isPlausibleMonthlyRent(rent)) continue;
+      const stamps = listingScrapeTimestamps();
       const payload = {
         source_portal: PORTAL,
         source_external_id: `rent-${row.externalId}`,
@@ -294,7 +296,8 @@ export async function runPisosRent(citySlug) {
         thumbnail_url: row.thumbnail ?? null,
         status: "active",
         geocode_quality: 4,
-        last_seen_at: new Date().toISOString(),
+        scraped_at: stamps.scraped_at,
+        last_seen_at: stamps.last_seen_at,
       };
       if (dryRun()) {
         inserted++;

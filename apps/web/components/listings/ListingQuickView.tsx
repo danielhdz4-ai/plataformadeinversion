@@ -10,7 +10,8 @@ import { SaveListingButton } from "@/components/listings/SaveListingButton";
 import type { SidePanelListing } from "@/components/listings/ListingDetailSidePanel";
 import { decodeListingTitle } from "@/lib/decode-html";
 import { cleanListingTitle } from "@/lib/listing/display-title";
-import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
+import { grossRoiForDisplay } from "@/lib/listing/display-roi";
+import { resolveOpportunityMetricsForUi } from "@/lib/listing/resolve-opportunity-metrics";
 import { InvestmentPerspectivePanel } from "@/components/listings/InvestmentPerspectivePanel";
 import { scoreBreakdownFromMetrics } from "@/lib/listing/opportunity-score-breakdown";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
@@ -144,21 +145,37 @@ export function ListingQuickView({
     resolved.rentEst ??
     resolveRentEstMonthly(resolved.price, resolved.rentEst ?? null);
   const roiFromListing = resolveListingGrossRoiPct(resolved.price, rent, resolved.roi ?? null);
-  const roi = summary?.roi.grossRoiPct ?? roiFromListing ?? resolved.roi ?? null;
+  const roiRaw = summary?.roi.grossRoiPct ?? roiFromListing ?? resolved.roi ?? null;
+  const displayRoi = grossRoiForDisplay(
+    roiRaw,
+    summary?.roi.rentConfidence ?? null,
+    summary?.roi.comparablesCount ?? 0,
+    { salePrice: resolved.price, rentEstMonthly: rent }
+  );
+  const roi = displayRoi;
   const m2 = summary?.pricePerSqm ?? (sqm && sqm > 0 ? resolved.price / sqm : null);
-  const opp =
-    summary?.opportunity ??
-    computeOpportunityMetrics(
-      {
-        price: resolved.price,
-        sqm,
-        roi,
-        sourcePortal: resolved.sourcePortal,
-        title: resolved.title,
-        sourceUrl: resolved.sourceUrl,
-      },
-      summary
-    );
+  const opp = resolveOpportunityMetricsForUi(
+    {
+      price: resolved.price,
+      sqm,
+      roi: displayRoi,
+      sourcePortal: resolved.sourcePortal,
+      title: resolved.title,
+      sourceUrl: resolved.sourceUrl,
+      opportunity_score: summary?.opportunity?.opportunityScore ?? null,
+      opportunity_discount_pct: summary?.opportunity?.discountPct ?? null,
+      opportunity_valuation_mid: summary?.opportunity?.valuationMid ?? null,
+      opportunity_computed_at:
+        summary?.opportunity?.opportunityScore != null ||
+        summary?.opportunity?.discountPct != null
+          ? summary?.opportunity?.scrapedAgeDays != null
+            ? "summary-loaded"
+            : "summary"
+          : null,
+    },
+    summary,
+    { displayRoi }
+  );
   const specs = [
     resolved.bedrooms != null ? `${resolved.bedrooms} hab.` : null,
     resolved.bathrooms != null ? `${resolved.bathrooms} baños` : null,

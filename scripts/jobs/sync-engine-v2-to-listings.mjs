@@ -30,12 +30,14 @@ let n = 0;
 const batchStart = new Date().toISOString();
 for (const a of rows ?? []) {
   const score = a.score_for_ranking ?? null;
-  const disc = a.discount_conservative_pct ?? a.discount_mid_pct ?? null;
+  const disc = a.discount_conservative_pct ?? null;
   const isOpp =
     Boolean(a.discount_verified) &&
     !a.needs_review &&
     score != null &&
     score >= 45 &&
+    disc != null &&
+    disc >= 10 &&
     (a.data_confidence === "A" || a.data_confidence === "B");
   const { error: up } = await supabase
     .from("listings")
@@ -45,6 +47,10 @@ for (const a of rows ?? []) {
       opportunity_discount_pct: disc,
       opportunity_valuation_mid: a.valuation_mid,
       opportunity_computed_at: batchStart,
+      opportunity_engine_version: version,
+      opportunity_discount_verified: Boolean(a.discount_verified),
+      opportunity_needs_review: Boolean(a.needs_review),
+      opportunity_data_confidence: a.data_confidence ?? null,
     })
     .eq("id", a.listing_id);
   if (!up) n++;

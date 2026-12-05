@@ -1,6 +1,7 @@
 "use client";
 
-import { formatScrapedAgeEs } from "@/lib/listing/opportunity-metrics";
+import { canUseValoradaEnHeadline } from "@pi/engine/gate";
+import { formatScrapedAgeEs, type ValuationConfidence } from "@/lib/listing/opportunity-metrics";
 import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import type { ScoreBreakdown } from "@/lib/listing/opportunity-score-breakdown";
 import { SELLER_KIND_LABEL } from "@/lib/listing/seller-kind";
@@ -19,7 +20,9 @@ export function OpportunityVerifiedBadge() {
 export function DiscountPctBadge({ pct }: { pct: number | null | undefined }) {
   if (pct == null || pct < 5) return null;
   return (
-    <span className={`${pill} bg-lime text-lime-ink tabular-nums normal-case`}>
+    <span
+      className={`${pill} max-w-full shrink-0 bg-lime text-lime-ink tabular-nums normal-case whitespace-nowrap`}
+    >
       −{Math.round(pct)} %
     </span>
   );
@@ -34,6 +37,11 @@ export function OpportunityScoreBadge({
   breakdown?: ScoreBreakdown | null;
 }) {
   if (score == null) return null;
+  if (score === 0 || score === 12) {
+    return (
+      <span className={`${pill} bg-raised text-ink-muted normal-case`}>Sin analizar</span>
+    );
+  }
   const tone =
     score >= 75
       ? "bg-mint text-lime-ink"
@@ -139,6 +147,7 @@ export function PriceVsValuationHeadline({
   valuationLow,
   valuationHigh,
   discountPct,
+  valuationConfidence = "low",
   propertyLabel = "esta vivienda",
 }: {
   price: number;
@@ -146,29 +155,47 @@ export function PriceVsValuationHeadline({
   valuationLow?: number | null;
   valuationHigh?: number | null;
   discountPct: number | null;
+  valuationConfidence?: ValuationConfidence;
   propertyLabel?: string;
 }) {
   const fmt = (n: number) => Math.round(n).toLocaleString("es-ES");
-  if (valuationMid == null) {
+  if (valuationMid == null || !canUseValoradaEnHeadline(valuationConfidence)) {
     return <p className="text-3xl font-extrabold tabular-nums tracking-tight text-ink">{fmt(price)} €</p>;
   }
   const under = discountPct != null && discountPct > 0;
+  const range =
+    valuationLow != null && valuationHigh != null
+      ? `${fmt(valuationLow)}–${fmt(valuationHigh)} €`
+      : `${fmt(valuationMid)} €`;
   return (
-    <div className="space-y-1">
-      <p className="text-2xl font-extrabold leading-snug tracking-tight text-ink sm:text-3xl">
-        Pagas <span className="tabular-nums">{fmt(price)} €</span> por {propertyLabel} valorada en{" "}
-        <span className="tabular-nums text-lime">{fmt(valuationMid)} €</span>
+    <div className="max-w-full space-y-1">
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-2xl font-extrabold leading-snug tracking-tight text-ink sm:text-3xl">
+        <span>
+          <span className="tabular-nums">{fmt(price)} €</span>
+          <span className="ml-1 text-lg font-semibold text-ink-muted">precio de anuncio</span>
+        </span>
+        {valuationConfidence === "high" && under ? (
+          <span className="min-w-0 text-lg sm:text-xl">
+            Pagas este precio por {propertyLabel} valorada en{" "}
+            <span className="tabular-nums text-lime">{fmt(valuationMid)} €</span>
+          </span>
+        ) : (
+          <span className="min-w-0 text-base font-semibold text-ink-muted sm:text-lg">
+            Valoración orientativa <span className="tabular-nums text-ink">{range}</span>
+          </span>
+        )}
         {under && discountPct != null && (
-          <span className="ml-1.5 rounded-full bg-lime px-2.5 py-0.5 align-middle text-sm font-bold tabular-nums text-lime-ink">
+          <span className="inline-flex max-w-full shrink-0 rounded-full bg-lime px-2.5 py-0.5 text-sm font-bold tabular-nums text-lime-ink">
             −{Math.round(discountPct)} %
           </span>
         )}
       </p>
       <p className="text-xs text-ink-muted">
-        {valuationLow != null && valuationHigh != null
-          ? `Horquilla razonable ${fmt(valuationLow)}–${fmt(valuationHigh)} € · `
-          : ""}
-        calculada con ventas notariales de la zona y comparables de mercado.
+        <a href="/metodologia" className="text-lime hover:underline">
+          Cómo se calcula
+        </a>
+        {" · "}
+        estadística de zona y comparables cuando hay muestra suficiente.
       </p>
     </div>
   );

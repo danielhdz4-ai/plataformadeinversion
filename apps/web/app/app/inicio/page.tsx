@@ -32,8 +32,19 @@ type FeedItem = {
   roi: number | null;
   rentEst: number | null;
   discountPct?: number | null;
+  discountVerified?: boolean;
   score?: number | null;
   summary?: ListingSummary | null;
+};
+
+type CatalogStats = {
+  withAnalysis?: number;
+  saleActiveTotal?: number;
+  new7d?: number;
+  verifiedDiscount?: number;
+  opportunitiesQualified?: number;
+  municipalities?: number;
+  primaryCount?: number;
 };
 
 type FeedResponse = {
@@ -142,6 +153,7 @@ export default function InicioPage() {
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState(false);
   const [marquee, setMarquee] = useState<HeroDeal[]>([]);
+  const [catalogStats, setCatalogStats] = useState<CatalogStats | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,11 +171,12 @@ export default function InicioPage() {
         setLoading(false);
         if (!feedRes.ok) setFeedError(true);
 
-        void fetch("/api/opportunities/count", { signal: controller.signal })
+        void fetch("/api/public/catalog-stats", { signal: controller.signal })
           .then((r) => (r.ok ? r.json() : null))
-          .then((c: { total?: number } | null) => {
-            if (cancelled || !c?.total) return;
-            setTotal(c.total);
+          .then((c: CatalogStats | null) => {
+            if (cancelled || !c) return;
+            setCatalogStats(c);
+            if (c.withAnalysis != null && c.withAnalysis > 0) setTotal(c.withAnalysis);
           })
           .catch(() => {});
 
@@ -194,7 +207,8 @@ export default function InicioPage() {
       .filter((i) => i.price > 0)
       .sort((a, b) => a.price - b.price)
       .slice(0, 20);
-    const discounts = items.map((i) => i.discountPct).filter((d): d is number => d != null);
+    const verified = items.filter((i) => i.discountVerified && i.discountPct != null);
+    const discounts = verified.map((i) => i.discountPct).filter((d): d is number => d != null);
     const nets = items.map((i) => i.roi).filter((d): d is number => d != null);
     const cities = new Set(items.map((i) => i.city).filter(Boolean));
     const weekAgo = Date.now() - 7 * 86400000;
@@ -209,11 +223,25 @@ export default function InicioPage() {
     };
   }, [items]);
 
-  const bestDeal = items.reduce<FeedItem | null>((best, it) => {
-    const d = it.discountPct ?? 0;
-    const bd = best?.discountPct ?? 0;
-    return d > bd ? it : best;
-  }, null);
+  const bestDeal = items
+    .filter((it) => it.discountVerified && (it.discountPct ?? 0) > 0)
+    .reduce<FeedItem | null>((best, it) => {
+      const d = it.discountPct ?? 0;
+      const bd = best?.discountPct ?? 0;
+      return d > bd ? it : best;
+    }, null);
+
+  const catalogTotal =
+    catalogStats?.primaryCount ??
+    catalogStats?.withAnalysis ??
+    total ??
+    items.length;
+  const activeOpportunities =
+    catalogStats?.opportunitiesQualified ??
+    catalogStats?.verifiedDiscount ??
+    catalogTotal;
+  const municipalityCount = catalogStats?.municipalities ?? provinces;
+  const newWeekCount = catalogStats?.new7d ?? newThisWeek;
 
   const scoreTop = (n: number) =>
     [...items]
@@ -253,12 +281,12 @@ export default function InicioPage() {
           <div className="brasa-glow brasa-rise relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-deep via-deep to-void px-5 pb-7 pt-6 lg:px-7">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
               <span className="brasa-live-dot inline-block h-1.5 w-1.5 rounded-full bg-lime" />
-              Catálogo en vivo · {provinces || "—"} municipios
+              Catálogo en vivo · {municipalityCount || "—"} municipios
             </div>
             <h1 className="mt-3 max-w-3xl text-[32px] font-extrabold leading-[1.06] tracking-[-1.2px] text-ink sm:text-[42px]">
-              {total != null && total > 0 ? (
+              {catalogTotal > 0 ? (
                 <>
-                  Hay <span className="text-lime">{Math.max(total, items.length)}</span> oportunidades reales.{" "}
+                  Hay <span className="text-lime">{catalogTotal.toLocaleString("es-ES")}</span> anuncios analizados.{" "}
                   <span className="text-ink-muted">Las mejores, primero.</span>
                 </>
               ) : (
@@ -295,10 +323,23 @@ export default function InicioPage() {
           {/* KPIs */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
-              { label: "Oportunidades activas", value: total ?? items.length, suffix: "" },
-              { label: "Mejor descuento", value: maxDiscount ?? 0, suffix: " %", prefix: "−", accent: true },
-              { label: "ROI bruto medio", value: avgNet ?? 0, suffix: " %", decimals: 1 },
-              { label: "Nuevas esta semana", value: newThisWeek, suffix: "" },
+              { label: "Oportunidades activas", value: activeOpportunities, suffix: "" },
+              {
+                label: "Mejor descuento verificado",
+                value: maxDiscount ?? 0,
+                suffix: " %",
+                prefix: maxDiscount != null ? "−" : "",
+                accent: true,
+                empty: maxDiscount == null,
+              },
+              {
+                label: "ROI bruto medio",
+                value: avgNet ?? 0,
+                suffix: " %",
+                decimals: 1,
+                empty: avgNet == null,
+              },
+              { label: "Nuevas esta semana", value: newWeekCount, suffix: "" },
             ].map((k, i) => (
               <div
                 key={k.label}
@@ -311,7 +352,7 @@ export default function InicioPage() {
                     k.accent ? "text-lime" : "text-ink"
                   }`}
                 >
-                  {total == null ? (
+                  {(k as { empty?: boolean }).empty ? (
                     <span className="text-ink-muted/50">—</span>
                   ) : (
                     <>

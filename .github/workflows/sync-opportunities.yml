@@ -27,8 +27,9 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          OPPORTUNITY_CONCURRENCY: "16"
-          OPPORTUNITY_PAGE_SIZE: "250"
+          OPPORTUNITY_CONCURRENCY: "8"
+          OPPORTUNITY_PAGE_SIZE: "150"
+          OPPORTUNITY_SYNC_MAX: "7500"
       - name: Deduplicación cross-portal
         run: node scripts/jobs/dedup-listings.mjs --apply --limit=40000
         env:

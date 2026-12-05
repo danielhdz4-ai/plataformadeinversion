@@ -29,8 +29,13 @@ import { useListingSummaries } from "@/lib/listing/use-listing-summaries";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type ResultRow = {
-  rank: number;
-  roi_gross: number;
+  rank: number | null;
+  roi_gross: number | null;
+  qualityExcluded?: boolean;
+  rent_est?: number | null;
+  rent_confidence?: string | null;
+  comparables_count?: number | null;
+  ranking_relaxed?: boolean | null;
   listing: {
     id: string;
     title: string | null;
@@ -43,7 +48,11 @@ type ResultRow = {
     bedrooms?: number | null;
     bathrooms?: number | null;
     sqm?: number | null;
-    listing_investment?: { rent_est: number | null; rent_confidence: string | null };
+    listing_investment?: {
+      rent_est: number | null;
+      rent_confidence: string | null;
+      comparables_count?: number | null;
+    };
   };
 };
 
@@ -75,6 +84,14 @@ function ScanResultsPageContent() {
   const [scanErrorMessage, setScanErrorMessage] = useState<string | null>(null);
   const [scanFilters, setScanFilters] = useState<ScanRunFilters | null>(null);
   const [scanOperation, setScanOperation] = useState<string>("buy_to_rent");
+  const [qualityExcludedCount, setQualityExcludedCount] = useState(0);
+  const [includeQualityExcluded, setIncludeQualityExcluded] = useState(false);
+  const [ingestProvenance, setIngestProvenance] = useState<{
+    listings_upserted?: number;
+    in_polygon_after?: number;
+    status?: string;
+    portals?: string[];
+  } | null>(null);
   const usesRoi = scanOperationUsesRoi(scanOperation);
 
   useEffect(() => {
@@ -138,18 +155,32 @@ function ScanResultsPageContent() {
         polygon?: unknown;
         operation?: string;
         error_message?: string | null;
+        completion_reason?: string | null;
+        ingestProvenance?: {
+          listings_upserted?: number;
+          in_polygon_after?: number;
+          status?: string;
+          portals?: string[];
+        } | null;
       };
       if (!cancelled) {
         setLoadError(null);
         setStatus(scan.status ?? "failed");
-        setScanErrorMessage(safeScanMessage(scan.error_message));
+        setScanErrorMessage(
+          safeScanMessage(scan.completion_reason ?? scan.error_message)
+        );
         setScanOperation(scan.operation ?? "buy_to_rent");
+        setIngestProvenance(scan.ingestProvenance ?? null);
         if (scan.operation === "buy") setSort("price_asc");
         const parsedPoly = parseScanPolygon(scan.polygon);
         if (parsedPoly) setPolygon(parsedPoly);
       }
-      const r = await fetch(`/api/scans/${id}/results`);
-      if (!r.ok) {
+      const qualityQ = includeQualityExcluded ? "&includeQualityExcluded=1" : "";
+      const [listRes, mapRes] = await Promise.all([
+        fetch(`/api/scans/${id}/results?limit=150&offset=0${qualityQ}`),
+        fetch(`/api/scans/${id}/results?view=map${qualityQ}`),
+      ]);
+      if (!listRes.ok || !mapRes.ok) {
         if (!cancelled && s.ok) {
           const stillRunning = scan.status === "running" || scan.status === "pending";
           if (stillRunning) {
@@ -160,23 +191,32 @@ function ScanResultsPageContent() {
         }
         return;
       }
-      const data = (await r.json()) as {
+      const data = (await listRes.json()) as {
         results: ResultRow[];
-        pins?: Pin[];
-        mapCount?: number;
+        resultTotal?: number;
         zoneTotal?: number;
         zoneMatchingFilters?: number;
-        usedMapFallback?: boolean;
         polygon?: ScanPolygon;
         filters?: ScanRunFilters;
+        qualityExcludedCount?: number;
+      };
+      const mapData = (await mapRes.json()) as {
+        pins?: Pin[];
+        mapCount?: number;
+        resultTotal?: number;
       };
       if (!cancelled) {
         setRows(data.results ?? []);
-        setPins(data.pins ?? []);
-        setMapCount(data.mapCount ?? data.pins?.length ?? 0);
+        setPins(mapData.pins ?? []);
+        const rt = mapData.resultTotal ?? data.resultTotal ?? 0;
+        setMapCount(mapData.mapCount ?? mapData.pins?.length ?? 0);
         setZoneTotal(data.zoneTotal ?? 0);
         setZoneMatchingFilters(data.zoneMatchingFilters ?? 0);
-        setMapFallback(Boolean(data.usedMapFallback));
+        setQualityExcludedCount(data.qualityExcludedCount ?? 0);
+        setMapFallback(false);
+        if (rt > 0 && (mapData.pins?.length ?? 0) !== rt) {
+          console.warn("scan pins mismatch", { pins: mapData.pins?.length, resultTotal: rt });
+        }
         if (data.filters) {
           setScanFilters(data.filters);
           if (!viewFiltersReady && !hadUrlRefine.current) {
@@ -192,13 +232,14 @@ function ScanResultsPageContent() {
       }
     }
     load();
-    const terminal = status === "completed" || status === "failed";
+    const terminal =
+      status === "completed" || status === "completed_empty" || status === "failed";
     const t = setInterval(load, terminal ? 8000 : 2000);
     return () => {
       cancelled = true;
       clearInterval(t);
     };
-  }, [id, status]);
+  }, [id, status, includeQualityExcluded]);
 
   const priceBounds = useMemo(() => {
     if (rows.length === 0) return { min: 0, max: 500_000 };
@@ -257,7 +298,7 @@ function ScanResultsPageContent() {
     const profitable: ResultRow[] = [];
     const low: ResultRow[] = [];
     for (const r of sortedRows) {
-      if (r.roi_gross >= ROI_SECTION_THRESHOLD) profitable.push(r);
+      if ((r.roi_gross ?? 0) >= ROI_SECTION_THRESHOLD) profitable.push(r);
       else low.push(r);
     }
     return { profitableRows: profitable, lowProfitRows: low };
@@ -407,7 +448,7 @@ function ScanResultsPageContent() {
       const l = r.listing;
       return [
         r.rank,
-        r.roi_gross.toFixed(2),
+        r.roi_gross != null ? r.roi_gross.toFixed(2) : "",
         l.price,
         l.bedrooms ?? "",
         l.sqm ?? "",
@@ -464,6 +505,9 @@ function ScanResultsPageContent() {
             priceMax: Math.max(f.priceMin ?? 0, v),
           }))
         }
+        qualityExcludedCount={qualityExcludedCount}
+        includeQualityExcluded={includeQualityExcluded}
+        onIncludeQualityExcludedChange={setIncludeQualityExcluded}
       />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         <aside className="flex min-h-0 w-full shrink-0 flex-col border-r border-line bg-deep lg:w-[min(380px,34vw)]">
@@ -479,11 +523,36 @@ function ScanResultsPageContent() {
                 : "El scan falló. Repite con otra zona o filtros más amplios."}
             </p>
           )}
-          {status === "completed" && scanErrorMessage && (
+          {(status === "completed" || status === "completed_empty") && scanErrorMessage && (
             <p className="mx-3 mt-3 rounded-xl border border-line bg-raised p-3 text-xs text-lime">
               {scanErrorMessage}
             </p>
           )}
+          {(status === "completed" || status === "completed_empty") &&
+            zoneTotal === 0 &&
+            rows.length > 0 && (
+              <div className="mx-3 mt-3 rounded-xl border border-mint/35 bg-mint/10 p-3 text-xs text-ink">
+                <p>
+                  Este análisis es anterior al motor actual (sin <code className="text-[10px]">zone_total</code>
+                  ). Recalcula para alinear mapa, totales y ranking.
+                </p>
+                <button
+                  type="button"
+                  className="mt-2 rounded-lg bg-raised px-3 py-1.5 text-[11px] font-semibold text-white"
+                  onClick={() => {
+                    void (async () => {
+                      const res = await fetch(`/api/scans/${id}/run?rerun=1`, { method: "POST" });
+                      if (res.ok || res.status === 202) {
+                        setStatus("running");
+                        window.location.reload();
+                      }
+                    })();
+                  }}
+                >
+                  Recalcular con motor nuevo
+                </button>
+              </div>
+            )}
           <AppPanelHeader
             title="Resultados del scan"
             subtitle={
@@ -499,6 +568,18 @@ function ScanResultsPageContent() {
               {zoneTotal > zoneMatchingFilters ? (
                 <> · {zoneTotal} en polígono antes de filtros del ranking</>
               ) : null}
+            </p>
+          )}
+          {ingestProvenance && (
+            <p className="mx-3 rounded-lg border border-mint/30 bg-mint/5 px-3 py-2 text-[11px] text-ink">
+              Importación:{" "}
+              <strong>{ingestProvenance.listings_upserted ?? 0}</strong> anuncios actualizados
+              {ingestProvenance.in_polygon_after != null
+                ? ` · ${ingestProvenance.in_polygon_after} en zona`
+                : null}
+              {ingestProvenance.portals?.length
+                ? ` · ${ingestProvenance.portals.join(", ")}`
+                : null}
             </p>
           )}
           <div className="mx-3">
@@ -563,7 +644,19 @@ function ScanResultsPageContent() {
               </p>
             )}
             {(usesRoi ? profitableRows : sortedRows).map((row) => (
-              <ResultListingCard key={row.listing.id} {...scanCardProps(row)} />
+              <div key={row.listing.id} className="flex flex-col gap-1">
+                {usesRoi && (
+                  <p className="px-1 text-[10px] text-ink-muted">
+                    ROI trazable: {row.comparables_count ?? row.listing.listing_investment?.comparables_count ?? 0}{" "}
+                    comparables alquiler
+                    {row.rent_confidence || row.listing.listing_investment?.rent_confidence
+                      ? ` · conf. ${(row.rent_confidence ?? row.listing.listing_investment?.rent_confidence ?? "").toLowerCase()}`
+                      : ""}
+                    {row.ranking_relaxed ? " · ranking ampliado (filtros relajados)" : ""}
+                  </p>
+                )}
+                <ResultListingCard {...scanCardProps(row)} />
+              </div>
             ))}
             {usesRoi && lowProfitRows.length > 0 && (
               <>

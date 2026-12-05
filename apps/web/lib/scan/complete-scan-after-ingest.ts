@@ -19,7 +19,8 @@ export async function completeScanAfterIngest(
   ingest: Pick<
     ScanZoneIngestResult,
     "ok" | "error" | "inPolygonAfter" | "target" | "meetsTarget"
-  > = {}
+  > = {},
+  attempt = 0
 ) {
   const admin = createAdminClient();
   await admin.from("scans").update({ progress_pct: 75 }).eq("id", scanId);
@@ -48,34 +49,51 @@ export async function completeScanAfterIngest(
     }
   }
 
+  const maxAttempts = Number(process.env.SCAN_RANK_MAX_ATTEMPTS ?? "3");
   try {
     await runScanForPolygon(scanId, polygon, filters, operation);
   } catch (e) {
-    console.error("scan ranking failed", scanId, e);
+    const detail = e instanceof Error ? e.message : String(e);
+    console.error("scan ranking failed", scanId, { attempt, detail });
+    if (attempt + 1 < maxAttempts) {
+      await admin
+        .from("scans")
+        .update({
+          status: "running",
+          progress_pct: 60,
+          completion_reason: null,
+          error_message: "Reintentando clasificación…",
+        })
+        .eq("id", scanId);
+      await completeScanAfterIngest(scanId, polygon, filters, operation, ingest, attempt + 1);
+      return;
+    }
     await admin
       .from("scans")
       .update({
-        status: "completed",
+        status: "failed",
         progress_pct: 100,
-        error_message:
-          "No pudimos clasificar resultados con el inventario actual. Amplía el radio, relaja filtros o repite en unos minutos.",
+        error_message: null,
+        completion_reason: `ranking: ${detail.slice(0, 280)}`,
       })
       .eq("id", scanId);
     return;
   }
 
+  /** Tras ranking exitoso, solo aviso suave de stock bajo en ingest (completion_reason). */
   if (
     ingest.inPolygonAfter != null &&
     ingest.target != null &&
     !ingest.meetsTarget &&
     ingest.inPolygonAfter < SCAN_ZONE_SOFT_WARN_BELOW
   ) {
-    await admin
-      .from("scans")
-      .update({ error_message: lowStockNotice(ingest.inPolygonAfter) })
-      .eq("id", scanId);
-  } else {
-    await admin.from("scans").update({ error_message: null }).eq("id", scanId);
+    const { data: row } = await admin.from("scans").select("status, completion_reason").eq("id", scanId).single();
+    if (row?.status === "completed" && !row.completion_reason) {
+      await admin
+        .from("scans")
+        .update({ completion_reason: lowStockNotice(ingest.inPolygonAfter) })
+        .eq("id", scanId);
+    }
   }
 }
 

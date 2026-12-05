@@ -1,7 +1,8 @@
 # Roadmap vivo — Radar Inversión
 
 > Documento operativo. Se actualiza con cada bloque de trabajo.
-> Última revisión: 2026-12-02. Prioridades detalladas: `docs/SIGUIENTE-PRIORIDADES.md`.
+> Última revisión: 2026-12-03. Prioridades: `docs/SIGUIENTE-PRIORIDADES.md`.  
+> **Bloques A–E (escáner + veracidad + alertas):** `docs/ROADMAP-PROMPT-GENERAL.md`.
 
 ## Estado actual (resumen)
 

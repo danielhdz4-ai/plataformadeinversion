@@ -3,6 +3,8 @@
  * Criterios distintos del feed de Oportunidades (descuento/score frente al mercado).
  */
 
+import { isPriceSuspect } from "@/lib/listing/price-suspect";
+
 export type CholloStrategy = "any" | "rent" | "flip";
 
 export const CHOLLOS_PRICE_MIN_DEFAULT = 15_000;
@@ -30,6 +32,7 @@ export function qualifiesAsChollo(
   const maxEur = opts?.maxEurPerSqm ?? CHOLLOS_MAX_EUR_PER_SQM;
   const price = row.price;
   if (!Number.isFinite(price) || price < priceMin || price > priceMax) return false;
+  if (isPriceSuspect(price)) return false;
 
   const sqm = row.sqm;
   if (sqm != null && sqm > 0) {

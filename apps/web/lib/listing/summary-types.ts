@@ -26,6 +26,8 @@ export type RentComparable = {
   sqm: number | null;
   bedrooms: number | null;
   distanceM: number;
+  sourceUrl?: string | null;
+  sourcePortal?: string | null;
 };
 
 export type RoomRentSummary = {
@@ -85,6 +87,7 @@ export type ListingSummary = {
     rentChangePct: number;
     source?: "penotariado" | "estimated";
     sourceLabel?: string;
+    displayable?: boolean;
   };
   demographics: ListingCensusSection | { note: string };
   localDevelopments: readonly {

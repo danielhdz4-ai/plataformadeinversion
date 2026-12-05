@@ -81,8 +81,19 @@ export function CinematicMarquee({ initial = [] }: { initial?: HeroDeal[] }) {
     };
   }, [initial.length]);
 
-  const loop = useMemo(() => [...deals, ...deals], [deals]);
-  if (deals.length === 0) return null;
+  const uniqueDeals = useMemo(() => {
+    const seen = new Set<string>();
+    const out: HeroDeal[] = [];
+    for (const d of deals) {
+      if (seen.has(d.id)) continue;
+      seen.add(d.id);
+      out.push(d);
+    }
+    return out;
+  }, [deals]);
+
+  const loop = useMemo(() => [...uniqueDeals, ...uniqueDeals], [uniqueDeals]);
+  if (uniqueDeals.length === 0) return null;
 
   return (
     <div className="relative w-full overflow-hidden py-3">
