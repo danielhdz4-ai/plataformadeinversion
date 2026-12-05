@@ -144,7 +144,7 @@ export async function loadNationalChollosFeed(
   const strategy = opts.strategy ?? "any";
 
   let scanOffset = offset;
-  let ranked: { card: ReturnType<typeof rowToCholloCard> & { score: number; cholloScore: number }; sort: number }[] =
+  const ranked: { card: ReturnType<typeof rowToCholloCard> & { score: number; cholloScore: number }; sort: number }[] =
     [];
   const maxPages = 4;
   const pageSize = Math.min(800, Math.max(400, limit * 8));
