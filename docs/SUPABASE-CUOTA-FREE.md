@@ -1,5 +1,23 @@
 # Supabase Free — por qué se rompe la cuota y qué hicimos
 
+## Diagnóstico (dic 2025 — org `plataformadeinversion`)
+
+| Métrica | Uso observado | Límite | Causa principal |
+|---------|---------------|--------|-----------------|
+| **Log ingestion** | ~8,5 GB (**849 %**) | 1 GB | Miles de peticiones REST desde **GitHub Actions** (scrapers) + **`precompute-roi` encadenado** tras cada scrape |
+| **Egress** | ~10,5 GB (**211 %**) | 5 GB | Mismo tráfico + **`loadAllRentComps()`** leyendo **todo** el inventario de alquiler en cada precompute + feeds pesados |
+
+Con **5 MAU** el problema no es el tamaño de la BD (~0,2 GB) sino la **automatización** (decenas de workflows/día y un job que recorría el catálogo entero sin límite).
+
+### Arreglos prioritarios (rama `cursor/supabase-quota-fix-d52e`)
+
+1. **`precompute-roi`**: lote **1200** ventas/día, sin volcado global de alquileres; **sin** `workflow_run` tras cada scraper.
+2. **Health / keepalive**: ping **lite** (`limit 1` + `catalog_stats` opcional), no `COUNT(*)` ni RPC espacial en cada ping.
+3. **Crons**: scrapers **1×/día** (antes 2×); Kelify España **semanal** y menos listados; catastro **2×/semana**.
+4. **Vercel**: `node scripts/ops/vercel-env-supabase-quota.mjs` → `ZONE_FEED_LITE`, `HEALTH_LITE`, etc.
+
+Si sigues por encima hasta el **corte del ciclo** (~día 17): en GitHub **desactiva** temporalmente `Kelify discover Spain`, `scrape-tier2-rotate` y `geocode-batch` (solo `workflow_dispatch`).
+
 ## Qué mide Supabase (plan Free)
 
 | Métrica | Límite | Qué cuenta |

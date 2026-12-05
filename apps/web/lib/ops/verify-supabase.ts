@@ -19,7 +19,57 @@ export function supabaseHostFromEnv(): string | null {
   }
 }
 
-/** Ping ligero a Supabase (mantiene proyecto activo + valida conectividad). */
+/** Una fila — evita COUNT(*) sobre ~60k filas en cada health/keepalive (egress + logs Free). */
+export async function probeSupabaseLight(): Promise<SupabaseProbe> {
+  const host = supabaseHostFromEnv();
+  const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  if (!configured) {
+    return {
+      configured: false,
+      host,
+      reachable: false,
+      listingsOk: false,
+      listingsCount: null,
+      error: "missing_supabase_env",
+    };
+  }
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.from("listings").select("id").limit(1).maybeSingle();
+    if (error) {
+      const schemaMissing =
+        error.code === "PGRST205" ||
+        /Could not find the table|schema cache/i.test(error.message ?? "");
+      return {
+        configured: true,
+        host,
+        reachable: schemaMissing,
+        listingsOk: false,
+        listingsCount: null,
+        error: schemaMissing ? "schema_missing_listings" : error.message,
+      };
+    }
+    return {
+      configured: true,
+      host,
+      reachable: true,
+      listingsOk: Boolean(data?.id),
+      listingsCount: null,
+      error: data?.id ? null : "listings_empty",
+    };
+  } catch (e) {
+    return {
+      configured: true,
+      host,
+      reachable: false,
+      listingsOk: false,
+      listingsCount: null,
+      error: e instanceof Error ? e.message : String(e),
+    };
+  }
+}
+
+/** Ping con conteo exacto — solo auditorías / health profundo. */
 export async function probeSupabase(): Promise<SupabaseProbe> {
   const host = supabaseHostFromEnv();
   const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);

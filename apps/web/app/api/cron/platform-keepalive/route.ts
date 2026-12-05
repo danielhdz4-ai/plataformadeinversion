@@ -1,5 +1,5 @@
 import { isCronAuthorized } from "@/lib/ops/authorize-cron";
-import { probeSupabase, supabaseHostFromEnv } from "@/lib/ops/verify-supabase";
+import { probeSupabaseLight, supabaseHostFromEnv } from "@/lib/ops/verify-supabase";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const probe = await probeSupabase();
+  const probe = await probeSupabaseLight();
   const body = {
     ok: probe.reachable && probe.listingsOk,
     keepalive: true,

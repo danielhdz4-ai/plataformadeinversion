@@ -1,8 +1,8 @@
 name: Platform uptime check
 on:
   schedule:
-    # 2×/día — reduce llamadas a /api/health (egress + logs Supabase Free)
-    - cron: "15 9,21 * * *"
+    # 1×/día — health lite (sin COUNT ni RPC espacial)
+    - cron: "15 9 * * *"
   workflow_dispatch:
 
 jobs:

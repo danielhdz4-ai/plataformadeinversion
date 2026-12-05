@@ -13,20 +13,13 @@ function resolveSiteBase() {
   ];
   for (const raw of candidates) {
     const trimmed = raw?.trim();
-<<<<<<< HEAD
-    if (!trimmed) continue;
-=======
     if (!trimmed || trimmed.startsWith("/")) continue;
->>>>>>> d69ad14 (fix(ops): uptime check con URL canónica aunque el secreto sea inválido)
     try {
       const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
       const u = new URL(withProto);
       if (u.protocol !== "http:" && u.protocol !== "https:") continue;
-<<<<<<< HEAD
-=======
       const host = u.hostname.toLowerCase();
       if (!host || host === "api" || (!host.includes(".") && host !== "localhost")) continue;
->>>>>>> d69ad14 (fix(ops): uptime check con URL canónica aunque el secreto sea inválido)
       return `${u.origin}${u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "")}`;
     } catch {
       continue;
@@ -77,7 +70,7 @@ async function sendAlert(subject, detail) {
 }
 
 const ping = await fetchJson("/api/ping");
-const health = await fetchJson("/api/health");
+const health = await fetchJson("/api/health?lite=1");
 
 const webUp = ping.status === 200 && ping.body?.ok === true;
 const dbUp =

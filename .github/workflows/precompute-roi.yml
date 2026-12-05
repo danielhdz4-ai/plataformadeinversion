@@ -1,18 +1,9 @@
 name: Precompute ROI
 on:
   schedule:
-    - cron: "45 6,18 * * *"
+    # 1×/día — antes 2× + workflow_run tras cada scraper (egress/logs Supabase Free)
+    - cron: "45 6 * * *"
   workflow_dispatch:
-  workflow_run:
-    workflows:
-      - Scrape pisos sale Barcelona
-      - Scrape pisos rent Barcelona
-      - Scrape kelify sale Barcelona
-      - Scrape tier1 cities
-      - Scrape tier2 rotate
-      - Scrape Spain all cities
-      - Scrape kelify tier1
-    types: [completed]
 
 jobs:
   roi:
@@ -39,7 +30,10 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          ROI_CONCURRENCY: "8"
+          SUPABASE_FREE_TIER: "1"
+          ROI_PRECOMPUTE_BATCH: "1200"
+          ROI_SKIP_GLOBAL_RENT_SCAN: "1"
+          ROI_CONCURRENCY: "4"
       - name: Bootstrap notary from listings
         run: node scripts/jobs/bootstrap-notary-from-listings.mjs
         env:
@@ -50,5 +44,5 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          OPPORTUNITY_CONCURRENCY: "16"
-          OPPORTUNITY_PAGE_SIZE: "250"
+          OPPORTUNITY_CONCURRENCY: "8"
+          OPPORTUNITY_PAGE_SIZE: "200"

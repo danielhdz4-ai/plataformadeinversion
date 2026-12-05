@@ -1,19 +1,25 @@
-import { probeSupabase, supabaseHostFromEnv } from "@/lib/ops/verify-supabase";
+import { probeSupabase, probeSupabaseLight, supabaseHostFromEnv } from "@/lib/ops/verify-supabase";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 /** Estado plataforma — monitor externo debe esperar HTTP 200 y `ok: true`. */
-export async function GET() {
+export async function GET(req: NextRequest) {
   const host = supabaseHostFromEnv();
-  const probe = await probeSupabase();
+  const deep = req.nextUrl.searchParams.get("deep") === "1" || process.env.HEALTH_DEEP === "1";
+  const liteParam = req.nextUrl.searchParams.get("lite");
+  const lite =
+    liteParam === "1" || (liteParam !== "0" && process.env.HEALTH_LITE !== "0" && !deep);
+
+  const probe = lite ? await probeSupabaseLight() : await probeSupabase();
 
   let spatialRpcReady = false;
   let lastScrapeRun: { started_at: string; status: string } | null = null;
   let schemaError: string | null = probe.error;
+  let listingsCount = probe.listingsCount;
 
-  if (probe.reachable) {
+  if (probe.reachable && !lite) {
     try {
       const admin = createAdminClient();
       const { data: runs } = await admin
@@ -45,7 +51,20 @@ export async function GET() {
     }
   }
 
-  const schemaReady = probe.listingsOk && (probe.listingsCount ?? 0) > 0;
+  if (lite && probe.reachable && probe.listingsOk && listingsCount == null) {
+    try {
+      const admin = createAdminClient();
+      const { data: stats } = await admin.rpc("catalog_stats", { p_cp: null });
+      const row = (stats ?? {}) as { with_analysis?: number; sale_active_total?: number };
+      listingsCount = row.with_analysis ?? row.sale_active_total ?? null;
+    } catch {
+      /* opcional en lite */
+    }
+  }
+
+  const schemaReady = lite
+    ? probe.listingsOk
+    : probe.listingsOk && (probe.listingsCount ?? 0) > 0;
   const platformOk = probe.configured && probe.reachable && probe.listingsOk;
 
   const payload = {
@@ -59,7 +78,8 @@ export async function GET() {
     schemaError,
     error: probe.error,
     version: "0.1.0",
-    listingsCount: probe.listingsCount,
+    listingsCount,
+    lite,
     lastScrapeRun,
     openAccess: process.env.OPEN_ACCESS === "1" || process.env.NEXT_PUBLIC_OPEN_ACCESS === "1",
     at: new Date().toISOString(),

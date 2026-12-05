@@ -1,7 +1,7 @@
 name: Scrape kelify sale Barcelona
 on:
   schedule:
-    - cron: "30 6,18 * * *"
+    - cron: "30 6 * * *"
   workflow_dispatch:
 
 jobs:

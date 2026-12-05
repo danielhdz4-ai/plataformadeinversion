@@ -1,12 +1,13 @@
 name: Kelify discover Spain
 on:
   schedule:
-    - cron: "0 1 * * *"
+    # España completa 1×/semana (antes diario → millones de filas egress/logs)
+    - cron: "0 1 * * 0"
   workflow_dispatch:
     inputs:
       max_per_city:
         description: Max listings per city
-        default: "3000"
+        default: "600"
 
 jobs:
   discover:
@@ -22,8 +23,8 @@ jobs:
       - name: Discover all cities
         run: node scripts/jobs/kelify-discover-spain.mjs
         env:
-          KELIFY_MAX_LISTINGS: ${{ github.event.inputs.max_per_city || '3000' }}
-          KELIFY_SCROLL_ROUNDS: "45"
+          KELIFY_MAX_LISTINGS: ${{ github.event.inputs.max_per_city || '600' }}
+          KELIFY_SCROLL_ROUNDS: "22"
           PAUSE_MS: "3500"
           KELIFY_EMAIL: ${{ secrets.KELIFY_EMAIL }}
           KELIFY_PASSWORD: ${{ secrets.KELIFY_PASSWORD }}
@@ -33,10 +34,5 @@ jobs:
         run: node scripts/jobs/kelify-hydrate-batch.mjs
         env:
           KELIFY_HYDRATE_MAX: "200"
-          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      - name: Precompute ROI
-        run: node scripts/jobs/precompute-roi.mjs
-        env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

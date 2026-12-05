@@ -1,7 +1,7 @@
 name: Scrape tier1 cities
 on:
   schedule:
-    - cron: "15 5,17 * * *"
+    - cron: "15 5 * * *"
   workflow_dispatch:
 
 jobs:

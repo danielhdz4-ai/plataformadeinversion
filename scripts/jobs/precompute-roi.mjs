@@ -17,27 +17,41 @@ const cityCatalog = listCities();
 
 const CONCURRENCY = Math.min(12, Math.max(1, Number(process.env.ROI_CONCURRENCY ?? "6")));
 const maxSalesEnv = process.env.ROI_PRECOMPUTE_BATCH;
+const defaultBatch =
+  process.env.SUPABASE_FREE_TIER === "1" || process.env.ROI_PRECOMPUTE_BATCH_DEFAULT
+    ? Number(process.env.ROI_PRECOMPUTE_BATCH_DEFAULT ?? "1200")
+    : Number.POSITIVE_INFINITY;
 const maxSales =
-  maxSalesEnv != null && maxSalesEnv !== "" ? Number(maxSalesEnv) : Number.POSITIVE_INFINITY;
+  maxSalesEnv != null && maxSalesEnv !== ""
+    ? Number(maxSalesEnv)
+    : defaultBatch;
+const skipGlobalRentScan = process.env.ROI_SKIP_GLOBAL_RENT_SCAN !== "0";
+const rentCompsMaxRows = Math.max(
+  500,
+  Number(process.env.RENT_COMPS_MAX_ROWS ?? (skipGlobalRentScan ? "0" : "4000"))
+);
 
 async function loadAllRentComps() {
+  if (skipGlobalRentScan || rentCompsMaxRows <= 0) return [];
   const all = [];
   let offset = 0;
-  const page = 1000;
-  while (true) {
+  const page = 500;
+  while (all.length < rentCompsMaxRows) {
+    const take = Math.min(page, rentCompsMaxRows - all.length);
     const { data, error } = await supabase
       .from("listings")
       .select("price, sqm, bedrooms")
       .eq("operation", "rent")
       .eq("status", "active")
-      .range(offset, offset + page - 1);
+      .order("scraped_at", { ascending: false })
+      .range(offset, offset + take - 1);
     if (error) throw error;
     if (!data?.length) break;
     for (const row of data) {
       if (isPlausibleMonthlyRent(row.price)) all.push(row);
     }
     offset += data.length;
-    if (data.length < page) break;
+    if (data.length < take) break;
   }
   return all;
 }
