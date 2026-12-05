@@ -12,6 +12,7 @@ import {
 } from "@/lib/listing/opportunity-qualify";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { isListingRankable } from "@/lib/listing/listing-rankable";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import {
@@ -59,7 +60,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const LISTING_SELECT = `
-  id, title, price, sqm, city, postal_code, ccaa, source_portal, source_url,
+  id, title, price, sqm, city, postal_code, ccaa, geocode_quality, source_portal, source_url,
   thumbnail_url, bedrooms, bathrooms, scraped_at, property_kind,
   is_opportunity, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid,
   opportunity_computed_at, opportunity_engine_version, opportunity_discount_verified,
@@ -107,12 +108,15 @@ function rowToCard(r: Row) {
   const price = Number(r.price);
   const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
   const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-  const roi = grossRoiForDisplay(
-    resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null),
-    inv?.rent_confidence ?? null,
-    inv?.comparables_count ?? null,
-    { salePrice: price, rentEstMonthly: rent }
-  );
+  const roi =
+    sqm == null
+      ? null
+      : grossRoiForDisplay(
+          resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null),
+          inv?.rent_confidence ?? null,
+          inv?.comparables_count ?? null,
+          { salePrice: price, rentEstMonthly: rent }
+        );
   const discount =
     r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
   const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;
@@ -174,11 +178,18 @@ function freshSinceIso() {
 }
 
 function residential(rows: Row[]) {
-  return rows.filter(
-    (r) =>
-      isResidentialPropertyKind(r.property_kind as string | null) &&
-      listingWithinFreshWindow(r.scraped_at as string | null)
-  );
+  return rows.filter((r) => {
+    if (!isResidentialPropertyKind(r.property_kind as string | null)) return false;
+    if (!listingWithinFreshWindow(r.scraped_at as string | null)) return false;
+    const price = Number(r.price);
+    if (!Number.isFinite(price)) return false;
+    return isListingRankable({
+      price,
+      sqm: resolveListingSqm(r.sqm as number | null, r.title as string | null),
+      geocode_quality: r.geocode_quality as number | null,
+      city: r.city as string | null,
+    });
+  });
 }
 
 /** 1) Feed nacional marcado por el job (camino rápido). */

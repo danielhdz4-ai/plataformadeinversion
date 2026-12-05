@@ -30,6 +30,9 @@ importers:
       '@pi/db-types':
         specifier: workspace:*
         version: link:../../packages/db-types
+      '@pi/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@pi/roi-engine':
         specifier: workspace:*
         version: link:../../packages/roi-engine

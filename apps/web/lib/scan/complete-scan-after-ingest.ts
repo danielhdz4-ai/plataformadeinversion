@@ -19,7 +19,8 @@ export async function completeScanAfterIngest(
   ingest: Pick<
     ScanZoneIngestResult,
     "ok" | "error" | "inPolygonAfter" | "target" | "meetsTarget"
-  > = {}
+  > = {},
+  attempt = 0
 ) {
   const admin = createAdminClient();
   await admin.from("scans").update({ progress_pct: 75 }).eq("id", scanId);
@@ -48,19 +49,32 @@ export async function completeScanAfterIngest(
     }
   }
 
+  const maxAttempts = Number(process.env.SCAN_RANK_MAX_ATTEMPTS ?? "3");
   try {
     await runScanForPolygon(scanId, polygon, filters, operation);
   } catch (e) {
-    console.error("scan ranking failed", scanId, e);
-    const msg =
-      "No pudimos clasificar resultados con el inventario actual. Amplía el radio, relaja filtros o repite en unos minutos.";
+    const detail = e instanceof Error ? e.message : String(e);
+    console.error("scan ranking failed", scanId, { attempt, detail });
+    if (attempt + 1 < maxAttempts) {
+      await admin
+        .from("scans")
+        .update({
+          status: "running",
+          progress_pct: 60,
+          completion_reason: null,
+          error_message: "Reintentando clasificación…",
+        })
+        .eq("id", scanId);
+      await completeScanAfterIngest(scanId, polygon, filters, operation, ingest, attempt + 1);
+      return;
+    }
     await admin
       .from("scans")
       .update({
         status: "failed",
         progress_pct: 100,
         error_message: null,
-        completion_reason: msg,
+        completion_reason: `ranking: ${detail.slice(0, 280)}`,
       })
       .eq("id", scanId);
     return;

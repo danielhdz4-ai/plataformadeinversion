@@ -1,4 +1,9 @@
 import {
+  hasDefensibleGeocodeQuality,
+  isCapitalOrLargeCityLabel,
+  isRankable,
+} from "@pi/engine";
+import {
   hasSanePricePerSqm,
   hasSaneSalePrice,
   SALE_PRICE_FLOOR,
@@ -27,14 +32,12 @@ export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: numb
 }
 
 export function isCapitalArea(ctx: ScanGeoContext, city?: string | null): boolean {
-  if (CAPITAL_CITY_RE.test(ctx.placeLabel ?? "")) return true;
-  if (city && CAPITAL_CITY_RE.test(city)) return true;
-  return false;
+  return isCapitalOrLargeCityLabel(ctx.placeLabel, city);
 }
 
 /** geocode_quality ≥ 5 = centro de ciudad/CP, no dirección fiable (A6.3). */
 export function hasDefensibleGeocode(geocodeQuality: number | null | undefined): boolean {
-  return (geocodeQuality ?? 1) < 5;
+  return hasDefensibleGeocodeQuality(geocodeQuality);
 }
 
 export function passesScanDistanceGate(
@@ -79,12 +82,24 @@ export type ScanListingQualityInput = {
 export function isEligibleForScanRanking(
   listing: ScanListingQualityInput,
   pin: { lng: number; lat: number } | undefined,
-  ctx: ScanGeoContext
-): { ok: true } | { ok: false; reason: "geo" | "distance" | "price" } {
-  if (!hasDefensibleGeocode(listing.geocode_quality)) {
-    return { ok: false, reason: "geo" };
+  ctx: ScanGeoContext,
+  opts?: { skipDistanceCheck?: boolean }
+): { ok: true } | { ok: false; reason: "geo" | "distance" | "price" | "sqm" } {
+  const rank = isRankable(
+    {
+      price: listing.price,
+      sqm: listing.sqm,
+      geocode_quality: listing.geocode_quality,
+      city: listing.city,
+    },
+    { isCapitalOrLargeCity: isCapitalArea(ctx, listing.city) }
+  );
+  if (!rank.ok) {
+    if (rank.reason === "geo") return { ok: false, reason: "geo" };
+    if (rank.reason === "sqm") return { ok: false, reason: "sqm" };
+    return { ok: false, reason: "price" };
   }
-  if (!passesScanDistanceGate(pin, ctx)) {
+  if (!opts?.skipDistanceCheck && !passesScanDistanceGate(pin, ctx)) {
     return { ok: false, reason: "distance" };
   }
   if (isScanPriceImplausible(listing.price, listing.sqm, ctx, listing.city)) {

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --port 3000",
-    "build": "pnpm --filter @pi/roi-engine build && pnpm --filter @pi/catastro-client build && node scripts/copy-scraper-bundle.mjs && next build",
+    "build": "pnpm --filter @pi/roi-engine build && pnpm --filter @pi/engine build && pnpm --filter @pi/catastro-client build && node scripts/copy-scraper-bundle.mjs && next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
@@ -13,6 +13,7 @@
     "brand:generate": "node scripts/generate-brand-assets.mjs"
   },
   "dependencies": {
+    "@pi/engine": "workspace:*",
     "@pi/catastro-client": "workspace:*",
     "@pi/db-types": "workspace:*",
     "@pi/roi-engine": "workspace:*",
