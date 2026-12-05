@@ -348,7 +348,7 @@ export async function scrapeByPostalCode(postalCode, options = {}) {
   const rentDays = Number(process.env.SCRAPE_CP_RENT_MAX_AGE_DAYS ?? "7");
   try {
     const fresh = await countFreshRentForCity(supabase, resolved.anchorCity?.citySlug, rentDays);
-    const minFresh = Number(process.env.SCRAPE_CP_RENT_MIN_FRESH ?? "40");
+    const minFresh = Number(process.env.SCRAPE_CP_RENT_MIN_FRESH ?? "12");
     if (fresh < minFresh) {
       const r = await runPisosRent(resolved.anchorCity.citySlug);
       rent = { refreshed: true, inserted: r.inserted ?? 0, freshBefore: fresh };
