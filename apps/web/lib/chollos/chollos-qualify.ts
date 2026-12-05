@@ -3,7 +3,7 @@
  * Criterios distintos del feed de Oportunidades (descuento/score frente al mercado).
  */
 
-import { isNonStandardValuationTypology } from "@pi/engine";
+import { isNonStandardValuationTypology } from "@pi/engine/gate";
 import { isPriceSuspect } from "@/lib/listing/price-suspect";
 
 export type CholloStrategy = "any" | "rent" | "flip";

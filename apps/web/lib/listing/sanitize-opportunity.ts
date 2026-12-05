@@ -1,8 +1,5 @@
-import {
-  canVerifyDiscount,
-  shouldPublishCpValuation,
-  isNonStandardValuationTypology,
-} from "@pi/engine";
+import { canVerifyDiscount } from "@pi/engine/verify";
+import { shouldPublishCpValuation, isNonStandardValuationTypology } from "@pi/engine/gate";
 
 export type OpportunityFieldSanitizeInput = {
   price: number;

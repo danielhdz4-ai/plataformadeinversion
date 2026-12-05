@@ -15,6 +15,11 @@
       "types": "./dist/valuation-publish-gate.d.ts",
       "import": "./dist/valuation-publish-gate.js",
       "default": "./dist/valuation-publish-gate.js"
+    },
+    "./verify": {
+      "types": "./dist/discount-verify.d.ts",
+      "import": "./dist/discount-verify.js",
+      "default": "./dist/discount-verify.js"
     }
   },
   "scripts": {
