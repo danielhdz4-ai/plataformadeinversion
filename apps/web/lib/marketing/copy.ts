@@ -3,7 +3,7 @@ export const HERO_VARIANTS = {
   a: {
     title: "Encuentra pisos para invertir con datos, no con intuición.",
     subtitle:
-      "Score de 0 a 100 explicable, ROI neto real y descuento frente a la valoración notarial y del INE. Todo lo que necesitas para decidir, en un solo radar.",
+      "Score de 0 a 100 explicable, ROI neto estimado y descuento frente a la valoración notarial y del INE. Todo lo que necesitas para decidir, en un solo radar.",
   },
 } as const;
 

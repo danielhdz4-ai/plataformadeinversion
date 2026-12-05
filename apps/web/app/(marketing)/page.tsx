@@ -23,7 +23,7 @@ export const revalidate = 3600;
 export const metadata = pageMetadata({
   title: "Radar Inversión: pisos para invertir con datos",
   description:
-    "Encuentra pisos para invertir con score explicable, ROI neto real y descuento frente a valoración oficial. Escaparate nacional actualizado a diario.",
+    "Encuentra pisos para invertir con score explicable, ROI neto estimado y descuento frente a valoración oficial. Escaparate nacional actualizado a diario.",
   path: "/",
   absoluteTitle: true,
 });
