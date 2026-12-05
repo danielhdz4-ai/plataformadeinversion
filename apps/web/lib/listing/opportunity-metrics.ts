@@ -1,4 +1,4 @@
-import { shouldPublishCpValuation } from "@pi/engine";
+import { shouldPublishCpValuation } from "@pi/engine/gate";
 import { classifySellerKind, type SellerKind } from "@/lib/listing/seller-kind";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 

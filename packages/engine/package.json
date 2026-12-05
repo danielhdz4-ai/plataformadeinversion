@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./gate": {
+      "types": "./dist/valuation-publish-gate.d.ts",
+      "import": "./dist/valuation-publish-gate.js",
+      "default": "./dist/valuation-publish-gate.js"
     }
   },
   "scripts": {

@@ -1,6 +1,6 @@
 "use client";
 
-import { canUseValoradaEnHeadline } from "@pi/engine";
+import { canUseValoradaEnHeadline } from "@pi/engine/gate";
 import { formatScrapedAgeEs, type ValuationConfidence } from "@/lib/listing/opportunity-metrics";
 import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import type { ScoreBreakdown } from "@/lib/listing/opportunity-score-breakdown";
