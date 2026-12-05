@@ -1,5 +1,7 @@
 import { decodePortalText } from "@/lib/listing/decode-portal-text";
-import { RENT_COMPARABLE_MAX_AGE_DAYS } from "@/lib/listing/rent-comparable-freshness";
+import {
+  RENT_COMPARABLE_FALLBACK_FRESH_DAYS,
+} from "@/lib/listing/rent-comparable-freshness";
 import type { RentComparable } from "@/lib/listing/summary-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -29,29 +31,58 @@ function mapRpcRow(
   };
 }
 
+async function rpcComparables(
+  supabase: SupabaseClient,
+  listingId: string,
+  maxM: number,
+  lim: number,
+  freshDays: number
+) {
+  return supabase.rpc("rent_comparables_near", {
+    p_listing_id: listingId,
+    max_m: maxM,
+    lim,
+    fresh_days: freshDays,
+  });
+}
+
 export async function loadRentComparablesForListings(
   supabase: SupabaseClient,
   listingIds: string[],
   opts: LoadRentComparablesOpts = {}
 ): Promise<Map<string, RentComparable[]>> {
-  const maxM = opts.maxM ?? 500;
   const limit = opts.limit ?? 8;
   const preferPisosCom = opts.preferPisosCom !== false;
+  const radii = [opts.maxM ?? 500, 800, 1200];
   const out = new Map<string, RentComparable[]>();
 
   await Promise.all(
     listingIds.map(async (listingId) => {
-      const { data: comps, error } = await supabase.rpc("rent_comparables_near", {
-        p_listing_id: listingId,
-        max_m: maxM,
-        lim: Math.max(limit * 2, 12),
-        fresh_days: RENT_COMPARABLE_MAX_AGE_DAYS,
-      });
-      if (error || !comps?.length) {
+      let comps: Record<string, unknown>[] | null = null;
+
+      for (const maxM of radii) {
+        for (const freshDays of RENT_COMPARABLE_FALLBACK_FRESH_DAYS) {
+          const { data, error } = await rpcComparables(
+            supabase,
+            listingId,
+            maxM,
+            Math.max(limit * 2, 12),
+            freshDays
+          );
+          if (!error && data?.length) {
+            comps = data as Record<string, unknown>[];
+            break;
+          }
+        }
+        if (comps?.length) break;
+      }
+
+      if (!comps?.length) {
         out.set(listingId, []);
         return;
       }
-      const compIds = (comps as { id: string }[]).map((c) => c.id);
+
+      const compIds = comps.map((c) => c.id as string);
       const { data: metaRows } = await supabase
         .from("listings")
         .select("id, source_url, source_portal, title")
@@ -63,9 +94,7 @@ export async function loadRentComparablesForListings(
         ])
       );
 
-      let rows = (comps as Record<string, unknown>[]).map((c) =>
-        mapRpcRow(c, metaById.get(c.id as string))
-      );
+      let rows = comps.map((c) => mapRpcRow(c, metaById.get(c.id as string)));
 
       if (preferPisosCom) {
         const pisos = rows.filter((r) => r.sourcePortal === PISOS_PORTAL);

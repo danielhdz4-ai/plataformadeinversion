@@ -281,14 +281,45 @@ export function ListingResumenPanel({
           hint={
             comparables.length
               ? `${comparables.length} en zona · pisos.com cuando hay stock`
-              : "Buscamos alquileres en radio (pisos.com)"
+              : "Referencia de mercado en la zona"
           }
         >
           {comparables.length === 0 ? (
-            <p className="py-2 text-[12px] text-ink-muted">
-              Sin alquileres frescos en radio (últimos 7 días en pisos.com) — usamos la renta del
-              modelo. Al explorar la zona volvemos a importar alquiler.
-            </p>
+            <>
+              <MetricRow
+                label="Renta estimada"
+                value={
+                  roi.rentEstMonthly != null
+                    ? `${fmt(roi.rentEstMonthly)} €/mes`
+                    : roomRent?.totalEstimateMonthly != null
+                      ? `${fmt(roomRent.totalEstimateMonthly)} €/mes`
+                      : "—"
+                }
+                strong
+              />
+              {rentLast != null && (
+                <MetricRow
+                  label="Alquiler €/m² (CP)"
+                  value={`${rentLast.toFixed(2)} €/m²·mes`}
+                  hint={priceTrendLabel}
+                />
+              )}
+              {serpavi?.rentM2Month != null && (
+                <MetricRow
+                  label="Mediana municipal (SERPAVI)"
+                  value={`${fmt(serpavi.rentM2Month, 2)} €/m²·mes`}
+                  hint={serpavi.period ? `Contratos ${serpavi.period}` : undefined}
+                />
+              )}
+              {officialMarket.slice(0, 1).map((o) => (
+                <MetricRow
+                  key={`${o.source}-${o.period}-rent-ref`}
+                  label={officialSourceLabel(o.source)}
+                  value={formatOfficialMetricValue(o.source, o.metrics as Record<string, unknown>)}
+                  hint={`Periodo ${o.period}`}
+                />
+              ))}
+            </>
           ) : (
             <>
               {comparables.map((c) =>
