@@ -195,8 +195,15 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     })
     .filter(Boolean);
 
-  type ResultItem = NonNullable<(typeof displayResults)[number]> & {
+  type ResultItem = {
+    rank: number | null;
+    roi_gross: number | null;
+    rent_est: number | null;
+    rent_confidence: string | null;
+    comparables_count: number | null;
+    ranking_relaxed: boolean | null;
     qualityExcluded?: boolean;
+    listing: ListingPayload;
   };
   let extraExcluded: ResultItem[] = [];
   if (includeQualityExcluded && qualityExcludedIds.length > 0) {
@@ -235,7 +242,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       }));
     }
   }
-  const combinedResults = [...displayResults, ...extraExcluded] as ResultItem[];
+  const combinedResults: ResultItem[] = [
+    ...(displayResults as ResultItem[]),
+    ...extraExcluded,
+  ];
 
   const allResultIds: string[] = [];
   if (forMap && resultTotal > ranked.length) {

@@ -298,7 +298,7 @@ function ScanResultsPageContent() {
     const profitable: ResultRow[] = [];
     const low: ResultRow[] = [];
     for (const r of sortedRows) {
-      if (r.roi_gross >= ROI_SECTION_THRESHOLD) profitable.push(r);
+      if ((r.roi_gross ?? 0) >= ROI_SECTION_THRESHOLD) profitable.push(r);
       else low.push(r);
     }
     return { profitableRows: profitable, lowProfitRows: low };
@@ -448,7 +448,7 @@ function ScanResultsPageContent() {
       const l = r.listing;
       return [
         r.rank,
-        r.roi_gross.toFixed(2),
+        r.roi_gross != null ? r.roi_gross.toFixed(2) : "",
         l.price,
         l.bedrooms ?? "",
         l.sqm ?? "",
