@@ -7,7 +7,7 @@
 | Polígono geography + GiST | Usuario: **aplicado** |
 | `20251205201000` (índice chollos con precio, geo coalesce) | Sustituir índice vía manual |
 | `20251205210000` (`scan_results.rent_basis`, polígono `geocode_quality is not null and < 5`) | **Pegar si falta** |
-| `supabase/manual/chollos-index-concurrently.sql` | **CONCURRENTLY** sin predicado precio |
+| `supabase/manual/chollos-index-concurrently.sql` | Índice sin predicado precio; **Opción C** en SQL Editor si CONCURRENTLY da 25001 |
 
 ## Madrid 2 km — buy_to_rent (tras deploy + SQL + rerun)
 
