@@ -42,6 +42,9 @@ type CatalogStats = {
   saleActiveTotal?: number;
   new7d?: number;
   verifiedDiscount?: number;
+  opportunitiesQualified?: number;
+  municipalities?: number;
+  primaryCount?: number;
 };
 
 type FeedResponse = {
@@ -228,7 +231,16 @@ export default function InicioPage() {
       return d > bd ? it : best;
     }, null);
 
-  const catalogTotal = catalogStats?.withAnalysis ?? total ?? items.length;
+  const catalogTotal =
+    catalogStats?.primaryCount ??
+    catalogStats?.withAnalysis ??
+    total ??
+    items.length;
+  const activeOpportunities =
+    catalogStats?.opportunitiesQualified ??
+    catalogStats?.verifiedDiscount ??
+    catalogTotal;
+  const municipalityCount = catalogStats?.municipalities ?? provinces;
   const newWeekCount = catalogStats?.new7d ?? newThisWeek;
 
   const scoreTop = (n: number) =>
@@ -269,7 +281,7 @@ export default function InicioPage() {
           <div className="brasa-glow brasa-rise relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-deep via-deep to-void px-5 pb-7 pt-6 lg:px-7">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
               <span className="brasa-live-dot inline-block h-1.5 w-1.5 rounded-full bg-lime" />
-              Catálogo en vivo · {provinces || "—"} municipios
+              Catálogo en vivo · {municipalityCount || "—"} municipios
             </div>
             <h1 className="mt-3 max-w-3xl text-[32px] font-extrabold leading-[1.06] tracking-[-1.2px] text-ink sm:text-[42px]">
               {catalogTotal > 0 ? (
@@ -311,7 +323,7 @@ export default function InicioPage() {
           {/* KPIs */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
-              { label: "Oportunidades activas", value: catalogTotal, suffix: "" },
+              { label: "Oportunidades activas", value: activeOpportunities, suffix: "" },
               {
                 label: "Mejor descuento verificado",
                 value: maxDiscount ?? 0,
