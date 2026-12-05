@@ -2,10 +2,31 @@
  * Comprueba prod (web + Supabase). Email opcional vía Resend si falla.
  * GitHub Actions: cada hora.
  */
-const site =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-  process.env.PLATFORM_SITE_URL?.replace(/\/$/, "") ??
-  "https://plataformadeinversion-three.vercel.app";
+const DEFAULT_SITE = "https://radarinversion.com";
+
+function resolveSiteBase() {
+  const candidates = [
+    process.env.NEXT_PUBLIC_SITE_URL,
+    process.env.PLATFORM_SITE_URL,
+    DEFAULT_SITE,
+    "https://plataformadeinversion-three.vercel.app",
+  ];
+  for (const raw of candidates) {
+    const trimmed = raw?.trim();
+    if (!trimmed) continue;
+    try {
+      const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+      const u = new URL(withProto);
+      if (u.protocol !== "http:" && u.protocol !== "https:") continue;
+      return `${u.origin}${u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "")}`;
+    } catch {
+      continue;
+    }
+  }
+  return DEFAULT_SITE;
+}
+
+const site = resolveSiteBase();
 
 const resendKey = process.env.RESEND_API_KEY;
 const OPS_INBOX = "info@radarinversion.com";
