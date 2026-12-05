@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sanitizeOpportunityFields } from "@/lib/listing/sanitize-opportunity";
 import { ACTIVE_ENGINE_VERSION } from "./constants";
 
 export type ListingAnalysisRow = {
@@ -47,6 +48,7 @@ export async function loadAnalysisByListingIds(
 export function applyAnalysisToCard<
   T extends {
     id: string;
+    price: number;
     score: number | null;
     discountPct: number | null;
     valuationMid: number | null;
@@ -66,39 +68,72 @@ export function applyAnalysisToCard<
     row.discount_conservative_pct != null
       ? row.discount_conservative_pct
       : row.discount_mid_pct;
+  const clean = sanitizeOpportunityFields({
+    price: card.price,
+    valuationMid: row.valuation_mid ?? card.valuationMid,
+    discountConservativePct: discount ?? card.discountPct,
+    discountVerified: Boolean(row.discount_verified),
+    valuationConfidence: row.valuation_confidence,
+    dataConfidence: row.data_confidence,
+    needsReview: Boolean(row.needs_review),
+    opportunityScore: displayScore ?? card.score,
+    displayRoiPct: row.roi_net_pct ?? card.roi,
+  });
   return {
     ...card,
-    score: displayScore ?? card.score,
-    engineScore: displayScore,
-    discountPct: discount ?? card.discountPct,
-    valuationMid: row.valuation_mid ?? card.valuationMid,
+    score: clean.opportunityScore ?? displayScore ?? card.score,
+    engineScore: clean.opportunityScore ?? displayScore,
+    discountPct: clean.discountPct ?? discount ?? card.discountPct,
+    valuationMid: clean.valuationMid,
     roi: row.roi_net_pct ?? card.roi,
     rentConfidence: row.rent_confidence ?? card.rentConfidence,
     scoreVersion: row.engine_version,
-    discountVerified: Boolean(row.discount_verified),
+    discountVerified: clean.discountVerified,
     dataConfidence: row.data_confidence,
     needsReview: Boolean(row.needs_review),
   };
 }
 
 /** Aplica motor v2 al resumen de ficha (sin recalcular métricas legacy en cliente). */
-export function overlayAnalysisOnSummary<T extends { opportunity: import("@/lib/listing/opportunity-metrics").OpportunityMetrics }>(
-  summary: T,
-  row: ListingAnalysisRow | undefined
-): T {
+export function overlayAnalysisOnSummary<
+  T extends {
+    price?: number;
+    opportunity: import("@/lib/listing/opportunity-metrics").OpportunityMetrics;
+    roi?: { grossRoiPct: number | null };
+    notary?: { operationsCount: number | null; esEstimado?: boolean } | null;
+    comparables?: unknown[];
+  },
+>(summary: T, row: ListingAnalysisRow | undefined): T {
   if (!row) return summary;
   const displayScore = row.score_for_ranking ?? row.score_adjusted ?? row.score;
   const discount =
     row.discount_conservative_pct != null
       ? row.discount_conservative_pct
       : row.discount_mid_pct;
+  const clean = sanitizeOpportunityFields({
+    price: (summary.roi as { purchasePrice?: number } | undefined)?.purchasePrice ?? 0,
+    title: null,
+    valuationMid: row.valuation_mid ?? summary.opportunity.valuationMid,
+    discountConservativePct: discount ?? summary.opportunity.discountPct,
+    discountVerified: Boolean(row.discount_verified),
+    valuationConfidence: row.valuation_confidence,
+    dataConfidence: row.data_confidence,
+    needsReview: Boolean(row.needs_review),
+    operationsCount: summary.notary?.operationsCount ?? null,
+    esEstimado: summary.notary?.esEstimado ?? false,
+    comparablesCount: summary.comparables?.length ?? 0,
+    opportunityScore: displayScore ?? summary.opportunity.opportunityScore,
+    displayRoiPct: summary.roi?.grossRoiPct ?? row.roi_net_pct ?? null,
+  });
   return {
     ...summary,
     opportunity: {
       ...summary.opportunity,
-      opportunityScore: displayScore ?? summary.opportunity.opportunityScore,
-      discountPct: discount ?? summary.opportunity.discountPct,
-      valuationMid: row.valuation_mid ?? summary.opportunity.valuationMid,
+      opportunityScore: clean.opportunityScore ?? displayScore ?? summary.opportunity.opportunityScore,
+      discountPct: clean.discountPct ?? discount ?? summary.opportunity.discountPct,
+      valuationMid: clean.valuationMid,
+      valuationLow: clean.valuationLow ?? summary.opportunity.valuationLow,
+      valuationHigh: clean.valuationHigh ?? summary.opportunity.valuationHigh,
       valuationConfidence:
         row.valuation_confidence === "A"
           ? "high"
@@ -106,7 +141,7 @@ export function overlayAnalysisOnSummary<T extends { opportunity: import("@/lib/
             ? "medium"
             : "low",
       engineV2: true,
-      discountVerified: Boolean(row.discount_verified),
+      discountVerified: clean.discountVerified,
       needsReview: Boolean(row.needs_review),
       dataConfidence: row.data_confidence,
     },

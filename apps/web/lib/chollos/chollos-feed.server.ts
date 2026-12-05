@@ -155,6 +155,8 @@ export async function loadNationalChollosFeed(
         roiGross: card.roi,
         discountPct: card.discountPct,
         scrapedAt: card.scrapedAt,
+        title: card.title,
+        propertyKind: r.property_kind as string | null,
       };
       if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) return null;
       const cholloScore = scoreCholloRow(candidate, strategy);
@@ -243,6 +245,8 @@ export async function loadChollosZoneFeed(
       roiGross: card.roi,
       discountPct: card.discountPct,
       scrapedAt: card.scrapedAt,
+      title: card.title,
+      propertyKind: r.property_kind as string | null,
     };
     if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) continue;
     const pin = pinById.get(r.id as string);

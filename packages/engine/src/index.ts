@@ -29,4 +29,9 @@ export {
   shouldPublishCpValuation,
   canUseValoradaEnHeadline,
 } from "./valuation-publish-gate.js";
+export {
+  canVerifyDiscount,
+  MAX_VERIFIED_DISCOUNT_PCT,
+  MAX_VALUATION_TO_PRICE_RATIO,
+} from "./discount-verify.js";
 export type { PublishCpValuationInput, PublishCpValuationResult } from "./valuation-publish-gate.js";

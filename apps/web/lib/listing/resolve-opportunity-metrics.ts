@@ -59,7 +59,12 @@ export function resolveOpportunityMetricsForUi(
   const displayRoi =
     opts?.displayRoi ?? summary?.roi.grossRoiPct ?? listing.roi ?? null;
 
-  if (summary?.opportunity && hasPersistedOpportunityMetrics(listing)) {
+  const feedPrecomputed = listing.opportunity_computed_at === "feed";
+  if (
+    summary?.opportunity &&
+    hasPersistedOpportunityMetrics(listing) &&
+    !feedPrecomputed
+  ) {
     const score = capOpportunityScoreForDisplay(
       summary.opportunity.opportunityScore,
       displayRoi
@@ -67,7 +72,7 @@ export function resolveOpportunityMetricsForUi(
     return { ...summary.opportunity, opportunityScore: score };
   }
 
-  if (hasPersistedOpportunityMetrics(listing)) {
+  if (hasPersistedOpportunityMetrics(listing) && !feedPrecomputed) {
     const base = opportunityMetricsFromStored(listing as StoredOpportunityListing);
     const score = capOpportunityScoreForDisplay(base.opportunityScore, displayRoi);
     const engineV2 =

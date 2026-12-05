@@ -56,11 +56,11 @@ export function shouldPublishCpValuation(input: PublishCpValuationInput): Publis
     return { publish: false, reason: "sqm" };
   }
   const comps = input.comparablesCount ?? 0;
-  if (input.sqm > 400 && comps < MIN_COMPS_WITHOUT_OPS) {
-    return { publish: false, reason: "sqm_large" };
-  }
   if (isNonStandardValuationTypology(input.title, input.propertyKind)) {
     return { publish: false, reason: "typology" };
+  }
+  if (input.sqm > 400 && comps < MIN_COMPS_WITHOUT_OPS) {
+    return { publish: false, reason: "sqm_large" };
   }
   const ops = input.operationsCount ?? 0;
   if (comps < MIN_COMPS_WITHOUT_OPS && ops < MIN_NOTARY_OPS_FOR_PUBLISH) {

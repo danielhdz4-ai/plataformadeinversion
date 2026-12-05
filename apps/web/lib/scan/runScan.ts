@@ -129,7 +129,7 @@ export async function runScanForPolygon(
 
   const geojson = JSON.stringify(poly);
 
-  const zoneStep = await runScanStep(scanId, "zone_ids", 20_000, () =>
+  const zoneStep = await runScanStep(scanId, "zone_ids", 50_000, () =>
     fetchAllPolygonListingIds(admin, geojson)
   );
   if (!zoneStep.ok || zoneStep.value == null) {

@@ -8,23 +8,23 @@ export async function fetchAllPolygonListingIds(
   geojson: string,
   pageSize = POLYGON_ID_PAGE_SIZE
 ): Promise<string[]> {
-  const countRes = await admin.rpc("listings_in_polygon_count", { geojson });
-  if (countRes.error) throw new Error(countRes.error.message);
-  const total = Number(countRes.data ?? 0);
-  if (!Number.isFinite(total) || total <= 0) return [];
-
+  // Sin COUNT previo: en ciudades grandes `listings_in_polygon_count` materializa
+  // todo el polígono y dispara statement timeout (regresión escáner dic-2025).
   const ids: string[] = [];
-  for (let offset = 0; offset < total; offset += pageSize) {
+  let offset = 0;
+  const maxPages = 40;
+  for (let page = 0; page < maxPages; page++) {
     const { data, error } = await admin.rpc("listings_in_polygon_page", {
       geojson,
       page_limit: pageSize,
       page_offset: offset,
     });
     if (error) throw new Error(error.message);
-    const page = ((data ?? []) as { id: string }[]).map((r) => r.id);
-    if (!page.length) break;
-    ids.push(...page);
-    if (page.length < pageSize) break;
+    const slice = ((data ?? []) as { id: string }[]).map((r) => r.id);
+    if (!slice.length) break;
+    ids.push(...slice);
+    if (slice.length < pageSize) break;
+    offset += pageSize;
   }
   return ids;
 }

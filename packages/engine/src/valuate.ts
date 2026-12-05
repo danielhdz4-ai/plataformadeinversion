@@ -2,6 +2,7 @@ import type { AnalysisContext, ListingInput, ValuationResult } from "./types.js"
 import { resolveSqm } from "./resolve-sqm.js";
 import { selectSaleComps } from "./sale-comps.js";
 import { bandFromMedianPerM2, valueFromMedianPerM2, SIZE_ELASTICITY_BETA } from "./size-elasticity.js";
+import { canVerifyDiscount } from "./discount-verify.js";
 import { shouldPublishCpValuation } from "./valuation-publish-gate.js";
 
 /** Calibración asking→cierre (escritura). Documentado: hipótesis MIVAU ~5–10 %; afinar con medición B. */
@@ -88,12 +89,7 @@ export function valuate(listing: ListingInput, ctx: AnalysisContext): ValuationR
             : "C";
     const discountMidPct = mid > 0 ? ((mid - price) / mid) * 100 : null;
     const discountConservativePct = low > 0 ? ((low - price) / low) * 100 : null;
-    const verified =
-      discountConservativePct != null &&
-      discountConservativePct > 0 &&
-      (conf === "A" || conf === "B") &&
-      !flags.includes("sqm_mismatch");
-    return gateValuation(listing, sqm, comps.length, ctx.notary ?? null, {
+    const gated = gateValuation(listing, sqm, comps.length, ctx.notary ?? null, {
       valuationLow: low,
       valuationMid: mid,
       valuationHigh: high,
@@ -103,9 +99,23 @@ export function valuate(listing: ListingInput, ctx: AnalysisContext): ValuationR
       valuationConfidence: conf,
       discountMidPct: round1(discountMidPct),
       discountConservativePct: round1(discountConservativePct),
-      discountVerified: verified,
+      discountVerified: false,
       reason: null,
     });
+    const verified = canVerifyDiscount({
+      sqm,
+      title: listing.title,
+      propertyKind: listing.propertyKind,
+      operationsCount: ctx.notary?.operationsCount ?? null,
+      esEstimado: ctx.notary?.esEstimado ?? false,
+      comparablesCount: comps.length,
+      price,
+      valuationMid: gated.valuationMid,
+      valuationConfidence: gated.valuationConfidence,
+      discountConservativePct: gated.discountConservativePct,
+      needsReview: flags.includes("sqm_mismatch"),
+    });
+    return { ...gated, discountVerified: verified };
   }
 
   const notary = ctx.notary;
