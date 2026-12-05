@@ -3,6 +3,7 @@ import { VENDER_BARCELONA, ASSET_TYPES } from "@/content/vender";
 import { GUIDES, GUIDE_CATEGORIES, blogHref } from "@/lib/marketing/guides";
 import { SERVICES } from "@/lib/marketing/copy";
 import { BAND_CONFIG } from "@/lib/marketing/snapshot";
+import { indexableSeoPaths } from "@/lib/seo/sitemap-seo";
 import { SITE_URL } from "@/lib/site";
 
 type Entry = { path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" | "yearly" };
@@ -34,8 +35,14 @@ const STATIC: Entry[] = [
   { path: "/legal/terminos", priority: 0.2, changeFrequency: "yearly" },
 ];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
+  const seoPaths = await indexableSeoPaths();
+  const seoEntries: Entry[] = seoPaths.map((path) => ({
+    path,
+    priority: path.includes("pisos-de-banco") ? 0.85 : 0.8,
+    changeFrequency: "weekly" as const,
+  }));
   const dynamic: Entry[] = [
     ...SERVICES.map((s) => ({ path: `/servicios/${s.slug}`, priority: 0.7, changeFrequency: "monthly" as const })),
     ...Object.keys(BAND_CONFIG).map((slug) => ({ path: `/oportunidades/${slug}`, priority: 0.8, changeFrequency: "daily" as const })),
@@ -44,7 +51,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       .map((c) => ({ path: `/guias/${c}`, priority: 0.6, changeFrequency: "weekly" as const })),
     ...GUIDES.map((g) => ({ path: blogHref(g), priority: 0.75, changeFrequency: "monthly" as const })),
   ];
-  return [...STATIC, ...dynamic].map((e) => ({
+  return [...STATIC, ...dynamic, ...seoEntries].map((e) => ({
     url: `${SITE_URL}${e.path}`,
     lastModified: now,
     changeFrequency: e.changeFrequency,

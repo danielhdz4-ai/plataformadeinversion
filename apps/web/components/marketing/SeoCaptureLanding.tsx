@@ -1,0 +1,93 @@
+import { AboutSection } from "@/components/marketing/AboutSection";
+import { Disclaimer } from "@/components/marketing/Disclaimer";
+import { FaqSection } from "@/components/marketing/FaqSection";
+import { FinalCta } from "@/components/marketing/FinalCta";
+import { HeroFloatingCards } from "@/components/marketing/HeroFloatingCards";
+import { HowItWorks } from "@/components/marketing/HowItWorks";
+import { JsonLd } from "@/components/marketing/JsonLd";
+import { LandingCtaLink } from "@/components/marketing/LandingCtaLink";
+import { OpportunityCarousel } from "@/components/marketing/OpportunityCarousel";
+import { PricingSection } from "@/components/marketing/PricingSection";
+import { ProductShot } from "@/components/marketing/ProductShot";
+import { Prose } from "@/components/marketing/Prose";
+import { ScoreExplained } from "@/components/marketing/ScoreExplained";
+import { Button } from "@/components/ui/Button";
+import type { OpportunityCardData } from "@/components/ui/OpportunityCard";
+import { absoluteUrl, breadcrumbLd, softwareApplicationLd } from "@/lib/seo";
+import type { ReactNode } from "react";
+
+export type SeoLandingProps = {
+  path: string;
+  heroTitle: string;
+  heroIntro: string;
+  eyebrow?: string;
+  crumbs: { name: string; path: string }[];
+  listingsCount: number | null;
+  statsAsOf?: string | null;
+  heroCards: OpportunityCardData[];
+  carouselDiscount: OpportunityCardData[];
+  carouselRoi: OpportunityCardData[];
+  featured?: OpportunityCardData;
+  body: ReactNode;
+  faq: { q: string; a: string }[];
+  productShots?: { src: string; alt: string; caption: string }[];
+};
+
+export function SeoCaptureLanding(props: SeoLandingProps) {
+  const featured = props.featured ?? props.heroCards[0];
+  return (
+    <>
+      <JsonLd
+        data={[
+          breadcrumbLd(props.crumbs),
+          softwareApplicationLd(),
+          {
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            name: props.heroTitle,
+            url: absoluteUrl(props.path),
+          },
+        ]}
+      />
+      <section className="ds ds-dark relative overflow-hidden pb-16 pt-28 sm:pt-36">
+        <div className="mx-auto grid max-w-[1280px] items-center gap-12 px-5 sm:px-8 lg:grid-cols-2">
+          <div>
+            {props.eyebrow ? (
+              <p className="mb-4 text-xs tracking-[0.14em] text-white/60 uppercase">{props.eyebrow}</p>
+            ) : null}
+            <h1 className="font-heading text-display font-light text-white [text-wrap:balance]">{props.heroTitle}</h1>
+            <p className="mt-6 text-base leading-relaxed text-white/75 sm:text-lg">{props.heroIntro}</p>
+            {props.listingsCount != null ? (
+              <p className="mt-4 text-sm text-lime-300/90">
+                {props.listingsCount.toLocaleString("es-ES")} anuncios analizados
+                {props.statsAsOf ? ` · datos al ${props.statsAsOf}` : ""}
+              </p>
+            ) : null}
+            <div className="mt-8 flex flex-wrap gap-3">
+              <LandingCtaLink href="/registro" label="Empieza gratis" event="landing_cta_click" placement="hero" />
+              <Button href="/metodologia" size="lg" variant="secondary">
+                Metodología
+              </Button>
+            </div>
+            <Disclaimer className="mt-6" />
+          </div>
+          <HeroFloatingCards cards={props.heroCards} listingsCount={props.listingsCount} />
+        </div>
+      </section>
+      <OpportunityCarousel title="Más descuento verificado" cards={props.carouselDiscount} />
+      <OpportunityCarousel title="Mejor ROI neto estimado" cards={props.carouselRoi} />
+      <Prose variant="dark">{props.body}</Prose>
+      {props.productShots?.map((shot) => (
+        <div key={shot.src} className="py-10">
+          <ProductShot src={shot.src} alt={shot.alt} caption={shot.caption} />
+        </div>
+      ))}
+      <HowItWorks />
+      {featured ? <ScoreExplained example={featured} /> : null}
+      <PricingSection />
+      <FaqSection items={props.faq} variant="dark" />
+      <AboutSection />
+      <FinalCta />
+    </>
+  );
+}

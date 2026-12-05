@@ -4,14 +4,24 @@ import { LiveCalculator } from "@/components/marketing/LiveCalculator";
 import { PageHero } from "@/components/marketing/PageHero";
 import { Prose } from "@/components/marketing/Prose";
 import { RelatedLinks } from "@/components/marketing/RelatedLinks";
+import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
+import { seoLandingRobots } from "@/lib/seo/launch";
 import { absoluteUrl, pageMetadata } from "@/lib/seo";
 
-export const metadata = pageMetadata({
-  title: "Calculadora de rentabilidad de alquiler (con hipoteca)",
-  description:
-    "Calcula la rentabilidad neta de un piso para alquilar con y sin hipoteca: ITP, gastos de cierre, cuota y cash flow anual. Gratis.",
-  path: "/herramientas/calculadora-rentabilidad-alquiler",
-});
+export const revalidate = 3600;
+
+export async function generateMetadata() {
+  const verified = await countShowcaseVerified({});
+  const robots = seoLandingRobots(verified);
+  return pageMetadata({
+    title: "Calculadora rentabilidad alquiler neta",
+    description:
+      "Calcula la rentabilidad neta de un piso para alquilar con y sin hipoteca: ITP, gastos de cierre, cuota y cash flow. Misma lógica que la app.",
+    path: "/herramientas/calculadora-rentabilidad-alquiler",
+    noindex: robots.noindex,
+    follow: robots.follow,
+  });
+}
 
 export default function Page() {
   return (
