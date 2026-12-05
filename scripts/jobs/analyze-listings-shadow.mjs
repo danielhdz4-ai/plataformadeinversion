@@ -11,6 +11,8 @@ import { dirname, join } from "node:path";
 import { attachSaleCompPools } from "./lib/load-sale-comps-context.mjs";
 import { attachRentContext } from "./lib/load-rent-context.mjs";
 import { attachCpSaleM2 } from "./lib/load-cp-sale-m2.mjs";
+import { attachNotaryContext } from "./lib/load-notary-context.mjs";
+import { persistListingValuations } from "./lib/persist-listing-valuation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const limit = Number(process.env.ENGINE_SHADOW_LIMIT ?? "200");
@@ -65,6 +67,7 @@ let payload = (rows ?? []).map((r) => {
 
 payload = await attachSaleCompPools(supabase, payload);
 payload = await attachCpSaleM2(supabase, payload);
+payload = await attachNotaryContext(supabase, payload);
 payload = await attachRentContext(supabase, payload);
 
 const runner = join(root, "scripts/jobs/lib/run-engine-shadow.mjs");
@@ -93,6 +96,11 @@ for (const row of analyses) {
   upserted++;
 }
 console.log("listing_analysis sombra:", upserted, "/", analyses.length);
+
+if (upserted > 0) {
+  const valN = await persistListingValuations(supabase, analyses);
+  console.log("listing_valuation sombra:", valN, "/", analyses.length);
+}
 
 if (upserted > 0 && process.env.ENGINE_V2_SYNC_LISTINGS !== "0") {
   const sync = spawnSync(

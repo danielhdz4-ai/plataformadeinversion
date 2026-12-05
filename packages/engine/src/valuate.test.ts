@@ -18,9 +18,19 @@ const listingBase: ListingInput = {
 
 describe("valuate F2", () => {
   it("aplica elasticidad: chalet 411 m² no es CP×m² lineal", () => {
-    const chalet: ListingInput = { ...listingBase, id: "c", sqmListing: 411, propertyKind: "chalet", price: 475_000 };
-    const linear = 1200 * 411;
-    const v = valuate(chalet, { itpPct: 10, cpSaleM2: 1200 });
+    const chalet: ListingInput = { ...listingBase, id: "c", sqmListing: 350, propertyKind: "chalet", price: 475_000 };
+    const linear = 1200 * 350;
+    const v = valuate(chalet, {
+      itpPct: 10,
+      cpSaleM2: 1200,
+      notary: {
+        priceM2: 1200,
+        avgPrice: null,
+        avgSurface: null,
+        operationsCount: 20,
+        esEstimado: false,
+      },
+    });
     expect(v.valuationMid).not.toBe(linear);
     expect(v.valuationMid!).toBeLessThan(linear);
   });
@@ -40,5 +50,27 @@ describe("valuate F2", () => {
     if (fromComps.discountMidPct != null && fromCp.discountMidPct != null) {
       expect(Math.abs(fromComps.discountMidPct)).toBeLessThan(Math.abs(fromCp.discountMidPct) + 20);
     }
+  });
+
+  it("AS-363 rural: gate anula valoración CP", () => {
+    const rural: ListingInput = {
+      ...listingBase,
+      title: "AS-363, Rural",
+      sqmListing: 200,
+      price: 175_000,
+      propertyKind: null,
+    };
+    const v = valuate(rural, {
+      itpPct: 10,
+      cpSaleM2: 1393,
+      notary: {
+        priceM2: 1393,
+        avgPrice: 338_000,
+        avgSurface: 243,
+        operationsCount: 2,
+        esEstimado: true,
+      },
+    });
+    expect(v.valuationMid).toBeNull();
   });
 });
