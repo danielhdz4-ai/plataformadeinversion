@@ -9,7 +9,7 @@ import { OpportunityFeedToolbar } from "@/components/oportunidades/OpportunityFe
 import { RadarOpportunityCard } from "@/components/oportunidades/RadarOpportunityCard";
 import { RadarOpportunityListRow } from "@/components/oportunidades/RadarOpportunityListRow";
 import { RoiScanMap } from "@/components/map/RoiScanMapLazy";
-import { applyListingViewPipeline } from "@/lib/listing/apply-opportunity-view";
+import { applyChollosViewPipeline } from "@/lib/chollos/apply-chollos-view";
 import {
   CHOLLOS_PRICE_MAX_DEFAULT,
   CHOLLOS_PRICE_MIN_DEFAULT,
@@ -257,7 +257,7 @@ function ChollosPageContent() {
   );
 
   const filtered = useMemo(() => {
-    const piped = applyListingViewPipeline(
+    const piped = applyChollosViewPipeline(
       items.map((it) => ({
         id: it.id,
         price: it.price,
@@ -265,13 +265,8 @@ function ChollosPageContent() {
         bedrooms: it.bedrooms,
         bathrooms: it.bathrooms,
         source_portal: it.sourcePortal,
-        title: it.title,
-        sourceUrl: it.sourceUrl ?? undefined,
-        scrapedAt: it.scrapedAt,
         roi: it.roi,
         rentConfidence: it.rentConfidence,
-        opportunityScore: it.cholloScore ?? it.score,
-        discountPct: it.discountPct,
       })),
       filters,
       sort,
@@ -283,7 +278,7 @@ function ChollosPageContent() {
 
   const filteredRelaxed = useMemo(() => {
     if (filtered.length > 0) return filtered;
-    const piped = applyListingViewPipeline(
+    const piped = applyChollosViewPipeline(
       items.map((it) => ({
         id: it.id,
         price: it.price,
@@ -292,7 +287,7 @@ function ChollosPageContent() {
         bathrooms: it.bathrooms,
         source_portal: it.sourcePortal,
         roi: it.roi,
-        opportunityScore: it.cholloScore,
+        rentConfidence: it.rentConfidence,
       })),
       relaxedFilters,
       sort,
