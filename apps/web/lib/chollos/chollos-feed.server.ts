@@ -156,7 +156,7 @@ export async function loadNationalChollosFeed(
   const strategy = opts.strategy ?? "any";
 
   let scanOffset = offset;
-  let ranked: {
+  const ranked: {
     card: ReturnType<typeof rowToCholloCard> & { score: number; cholloScore: number };
     sort: number;
   }[] = [];

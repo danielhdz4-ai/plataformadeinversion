@@ -29,7 +29,7 @@ export const metadata = pageMetadata({
 });
 
 export default async function HomePage() {
-  const { cards, listingsCount } = await getHomeSnapshot();
+  const { cards, listingsCount } = await getHomePublicSnapshot();
   const featured = cards.find((c) => c.scoreParts && c.scoreParts.length > 1) ?? cards[0];
   const heroCards = cards.slice(0, 3);
   const marqueeCards = cards.slice(3).length >= 4 ? cards.slice(3) : cards;
