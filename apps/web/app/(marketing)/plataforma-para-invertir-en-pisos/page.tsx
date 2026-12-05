@@ -1,5 +1,6 @@
 import { SeoCaptureLanding } from "@/components/marketing/SeoCaptureLanding";
 import { loadSeoLandingShowcase } from "@/lib/marketing/seo-landing-data";
+import { PLATFORM_STORY } from "@/lib/marketing/seo-landing-visuals";
 import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
 import { seoLandingRobots } from "@/lib/seo/launch";
 import { pageMetadata } from "@/lib/seo";
@@ -32,9 +33,11 @@ export default async function PlataformaInvertirPage() {
       crumbs={[{ name: "Plataforma", path: PATH }]}
       listingsCount={data.listingsCount}
       heroCards={data.heroCards}
+      marqueeCards={data.marqueeCards}
       carouselDiscount={data.carouselDiscount}
       carouselRoi={data.carouselRoi}
       featured={data.featured}
+      imageStory={PLATFORM_STORY}
       body={
         <>
           <h2>Problema</h2>

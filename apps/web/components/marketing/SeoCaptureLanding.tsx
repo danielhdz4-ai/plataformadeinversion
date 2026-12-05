@@ -1,16 +1,23 @@
 import { AboutSection } from "@/components/marketing/AboutSection";
 import { Disclaimer } from "@/components/marketing/Disclaimer";
 import { FaqSection } from "@/components/marketing/FaqSection";
+import { FeaturedOpportunity } from "@/components/marketing/FeaturedOpportunity";
 import { FinalCta } from "@/components/marketing/FinalCta";
 import { HeroFloatingCards } from "@/components/marketing/HeroFloatingCards";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { LandingCtaLink } from "@/components/marketing/LandingCtaLink";
+import { LandingImageStory } from "@/components/marketing/LandingImageStory";
 import { OpportunityCarousel } from "@/components/marketing/OpportunityCarousel";
+import { OpportunityMarquee } from "@/components/marketing/OpportunityMarquee";
+import { OfficialData } from "@/components/marketing/OfficialData";
 import { PricingSection } from "@/components/marketing/PricingSection";
 import { ProductShot } from "@/components/marketing/ProductShot";
 import { Prose } from "@/components/marketing/Prose";
 import { ScoreExplained } from "@/components/marketing/ScoreExplained";
+import { ServicesSection } from "@/components/marketing/ServicesSection";
+import type { ImageId } from "@/lib/images";
+import { SEO_DEFAULT_PRODUCT_SHOTS } from "@/lib/marketing/seo-landing-visuals";
 import { Button } from "@/components/ui/Button";
 import type { OpportunityCardData } from "@/components/ui/OpportunityCard";
 import { absoluteUrl, breadcrumbLd, softwareApplicationLd } from "@/lib/seo";
@@ -27,8 +34,12 @@ export type SeoLandingProps = {
   heroCards: OpportunityCardData[];
   carouselDiscount: OpportunityCardData[];
   carouselRoi: OpportunityCardData[];
+  carouselLocal?: OpportunityCardData[];
+  carouselLocalTitle?: string;
+  marqueeCards?: OpportunityCardData[];
   featured?: OpportunityCardData;
   body: ReactNode;
+  imageStory?: { title: string; paragraphs: string[]; imageId: ImageId }[];
   faq: { q: string; a: string }[];
   productShots?: { src: string; alt: string; caption: string }[];
 };
@@ -74,15 +85,26 @@ export function SeoCaptureLanding(props: SeoLandingProps) {
           <HeroFloatingCards cards={props.heroCards} listingsCount={props.listingsCount} />
         </div>
       </section>
-      <OpportunityCarousel title="Más descuento verificado" cards={props.carouselDiscount} />
+      <OpportunityMarquee cards={props.marqueeCards ?? [...props.carouselDiscount, ...props.carouselRoi]} />
+      <OpportunityCarousel title="Más descuento frente a valoración" cards={props.carouselDiscount} />
       <OpportunityCarousel title="Mejor ROI neto estimado" cards={props.carouselRoi} />
+      {props.carouselLocal && props.carouselLocal.length >= 4 ? (
+        <OpportunityCarousel
+          title={props.carouselLocalTitle ?? "En tu zona de búsqueda"}
+          cards={props.carouselLocal}
+        />
+      ) : null}
+      {featured ? <FeaturedOpportunity data={featured} /> : null}
       <Prose variant="dark">{props.body}</Prose>
-      {props.productShots?.map((shot) => (
+      {props.imageStory?.length ? <LandingImageStory blocks={props.imageStory} /> : null}
+      {(props.productShots ?? SEO_DEFAULT_PRODUCT_SHOTS).map((shot) => (
         <div key={shot.src} className="py-10">
           <ProductShot src={shot.src} alt={shot.alt} caption={shot.caption} />
         </div>
       ))}
+      <ServicesSection cards={props.carouselRoi.length ? props.carouselRoi : props.carouselDiscount} />
       <HowItWorks />
+      <OfficialData />
       {featured ? <ScoreExplained example={featured} /> : null}
       <PricingSection />
       <FaqSection items={props.faq} variant="dark" />

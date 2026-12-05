@@ -1,6 +1,7 @@
 import { SeoCaptureLanding } from "@/components/marketing/SeoCaptureLanding";
 import { BANK_PROVINCE_LANDINGS } from "@/lib/marketing/pisos-banco-seo";
 import { loadSeoLandingShowcase } from "@/lib/marketing/seo-landing-data";
+import { BANK_LANDING_STORY } from "@/lib/marketing/seo-landing-visuals";
 import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
 import { seoLandingRobots } from "@/lib/seo/launch";
 import { pageMetadata } from "@/lib/seo";
@@ -33,9 +34,11 @@ export default async function PisosDeBancoHubPage() {
       crumbs={[{ name: "Pisos de banco", path: PATH }]}
       listingsCount={data.listingsCount}
       heroCards={data.heroCards}
+      marqueeCards={data.marqueeCards}
       carouselDiscount={data.carouselDiscount}
       carouselRoi={data.carouselRoi}
       featured={data.featured}
+      imageStory={BANK_LANDING_STORY}
       body={
         <>
           <h2>Qué son los pisos de banco hoy</h2>
@@ -43,6 +46,11 @@ export default async function PisosDeBancoHubPage() {
             La mayoría de activos bancarios se comercializan a través de sociedades de gestión (servicers). No son
             subastas ni precios regalados por defecto: hace falta contrastar precio, renta y valoración con el mismo
             método en todo el inventario.
+          </p>
+          <p>
+            Los carruseles de esta página replican el escaparate de la home: doble fila en movimiento, tarjetas con foto
+            real, ciudad, score y descuento. Si el inventario de servicers es escaso en una provincia, completamos con
+            oportunidades verificadas del radar nacional para que siempre veas ejemplos concretos.
           </p>
           <h2>Provincias con inventario</h2>
           <ul>
