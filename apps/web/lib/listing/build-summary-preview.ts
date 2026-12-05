@@ -7,10 +7,11 @@ import {
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { DEFAULT_ITP_PCT } from "@/lib/listing/tax-itp";
-import type { ListingSummary } from "@/lib/listing/summary-types";
+import type { ListingSummary, RentComparable } from "@/lib/listing/summary-types";
 
-/** Métricas básicas para plan Gratis (sin comparables, INE ni notariado). */
-export function buildListingSummaryPreview(row: {
+/** Métricas básicas para plan Gratis (sin INE ni notariado; comparables de alquiler sí). */
+export function buildListingSummaryPreview(
+  row: {
   id: string;
   price: number;
   sqm: number | null;
@@ -29,7 +30,9 @@ export function buildListingSummaryPreview(row: {
     rent_confidence: string | null;
     comparables_count: number;
   } | null;
-}): ListingSummary {
+  },
+  comparables: RentComparable[] = []
+): ListingSummary {
   const price = Number(row.price);
   const sqm = resolveListingSqm(row.sqm, row.title ?? null);
   const inv = row.listing_investment;
@@ -54,9 +57,9 @@ export function buildListingSummaryPreview(row: {
       totalCashInvested,
       grossRoiPct,
       rentConfidence: inv?.rent_confidence ?? null,
-      comparablesCount: inv?.comparables_count ?? 0,
+      comparablesCount: inv?.comparables_count ?? comparables.length,
     },
-    comparables: [],
+    comparables,
     notary: null,
     neighborhood: {
       listingPriceM2,

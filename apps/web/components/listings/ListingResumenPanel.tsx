@@ -278,21 +278,75 @@ export function ListingResumenPanel({
         {/* ── Comparables ── */}
         <MetricSection
           title={roomRent ? "Alquiler piso entero (referencia)" : "Comparables de alquiler (500 m)"}
-          hint={`${comparables.length} anuncios activos`}
+          hint={
+            comparables.length
+              ? `${comparables.length} en zona · pisos.com cuando hay stock`
+              : "Buscamos alquileres en radio (pisos.com)"
+          }
         >
           {comparables.length === 0 ? (
             <p className="py-2 text-[12px] text-ink-muted">
-              Sin alquileres activos en radio — usamos la renta del modelo.
+              Sin alquileres activos en radio — usamos la renta del modelo. Importamos alquiler al
+              explorar la zona.
             </p>
           ) : (
-            comparables.map((c) => (
-              <MetricRow
-                key={c.id}
-                label={c.title ?? "Alquiler"}
-                value={`${fmt(c.price)} €/mes`}
-                hint={`${Math.round(c.distanceM)} m · ${c.sqm != null ? `${Math.round(c.sqm)} m²` : "s/d"}`}
-              />
-            ))
+            <>
+              {comparables.map((c) =>
+                c.sourceUrl ? (
+                  <a
+                    key={c.id}
+                    href={c.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex w-full items-start justify-between gap-3 border-b border-line/60 py-2 text-left last:border-0 hover:border-lime/40"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-[12px] font-semibold text-ink group-hover:text-lime">
+                        {c.title ?? "Alquiler"}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] leading-snug text-ink-muted/70">
+                        {Math.round(c.distanceM)} m ·{" "}
+                        {c.sqm != null ? `${Math.round(c.sqm)} m²` : "s/d"}
+                        {c.sourcePortal === "pisos_com" ? " · pisos.com" : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[13px] font-semibold tabular-nums text-ink group-hover:text-lime">
+                      {fmt(c.price)} €/mes
+                    </span>
+                  </a>
+                ) : (
+                  <MetricRow
+                    key={c.id}
+                    label={c.title ?? "Alquiler"}
+                    value={`${fmt(c.price)} €/mes`}
+                    hint={`${Math.round(c.distanceM)} m · ${c.sqm != null ? `${Math.round(c.sqm)} m²` : "s/d"}`}
+                  />
+                )
+              )}
+              {comparables.some((c) => c.sourceUrl) && (
+                <ul className="mt-2 space-y-1.5 border-t border-line/50 pt-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+                    Enlaces alquiler
+                  </p>
+                  {comparables
+                    .filter((c) => c.sourceUrl)
+                    .map((c) => (
+                      <li key={`link-${c.id}`}>
+                        <a
+                          href={c.sourceUrl!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] text-lime underline-offset-2 hover:underline"
+                        >
+                          {c.sourcePortal === "pisos_com" ? "pisos.com" : "Anuncio"} · {fmt(c.price)}{" "}
+                          €/mes
+                          {c.title ? ` — ${c.title.length > 48 ? `${c.title.slice(0, 48)}…` : c.title}` : ""}
+                        </a>
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </>
           )}
         </MetricSection>
 

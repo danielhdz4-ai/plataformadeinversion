@@ -7,6 +7,7 @@ import { notaryRowForListingValuation } from "@/lib/listing/notary-valuation-sco
 import { fetchOfficialMarketForPostals } from "@/lib/listing/official-market-query";
 import { fetchSerpaviForListings } from "@/lib/listing/serpavi-query";
 import { fetchItpPctForCcaa } from "@/lib/listing/tax-itp";
+import { loadRentComparablesForListings } from "@/lib/listing/load-rent-comparables.server";
 import type { RentComparable } from "@/lib/listing/summary-types";
 import { entitlementsFor } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
@@ -35,16 +36,6 @@ export async function POST(req: NextRequest) {
   const light = parsed.data.light === true;
 
   const previewOnly = !ent.canViewMarketAnalysis;
-  if (previewOnly && !light) {
-    return NextResponse.json(
-      {
-        premiumRequired: true,
-        error: "Los análisis de mercado (valoración, comparables, notariado) están en planes Starter y Plus.",
-        summaries: {},
-      },
-      { status: 402 }
-    );
-  }
 
   const { data: listings, error } = await supabase
     .from("listings")
@@ -99,7 +90,11 @@ export async function POST(req: NextRequest) {
     }))
   );
 
-  const comparablesById = new Map<string, RentComparable[]>();
+  const comparablesById = await loadRentComparablesForListings(supabase, ids, {
+    maxM: roomMode ? 2500 : 500,
+    limit: roomMode ? 12 : 8,
+    preferPisosCom: true,
+  });
   const censusById = new Map<string, ReturnType<typeof parseCensusRpcRow>>();
 
   if (previewOnly) {
@@ -108,24 +103,27 @@ export async function POST(req: NextRequest) {
       const inv = Array.isArray(row.listing_investment)
         ? row.listing_investment[0]
         : row.listing_investment;
-      summaries[row.id] = buildListingSummaryPreview({
-        id: row.id,
-        price: Number(row.price),
-        sqm: resolveListingSqm(row.sqm != null ? Number(row.sqm) : null, row.title as string | null),
-        title: row.title as string | null,
-        postal_code: row.postal_code as string | null,
-        source_portal: row.source_portal as string | null,
-        source_url: row.source_url as string | null,
-        scraped_at: row.scraped_at as string | null,
-        listing_investment: inv
-          ? {
-              rent_est: inv.rent_est != null ? Number(inv.rent_est) : null,
-              roi_gross: inv.roi_gross != null ? Number(inv.roi_gross) : null,
-              rent_confidence: inv.rent_confidence as string | null,
-              comparables_count: Number(inv.comparables_count ?? 0),
-            }
-          : null,
-      });
+      summaries[row.id] = buildListingSummaryPreview(
+        {
+          id: row.id,
+          price: Number(row.price),
+          sqm: resolveListingSqm(row.sqm != null ? Number(row.sqm) : null, row.title as string | null),
+          title: row.title as string | null,
+          postal_code: row.postal_code as string | null,
+          source_portal: row.source_portal as string | null,
+          source_url: row.source_url as string | null,
+          scraped_at: row.scraped_at as string | null,
+          listing_investment: inv
+            ? {
+                rent_est: inv.rent_est != null ? Number(inv.rent_est) : null,
+                roi_gross: inv.roi_gross != null ? Number(inv.roi_gross) : null,
+                rent_confidence: inv.rent_confidence as string | null,
+                comparables_count: Number(inv.comparables_count ?? 0),
+              }
+            : null,
+        },
+        comparablesById.get(row.id as string) ?? []
+      );
     }
     return NextResponse.json({ summaries, preview: true });
   }
@@ -141,31 +139,6 @@ export async function POST(req: NextRequest) {
         if (censusRow) {
           censusById.set(id, parseCensusRpcRow(censusRow as Record<string, unknown>));
         }
-      })
-    );
-
-    await Promise.all(
-      ids.map(async (id) => {
-        const { data: comps, error: compErr } = await supabase.rpc("rent_comparables_near", {
-          p_listing_id: id,
-          max_m: roomMode ? 2500 : 1200,
-          lim: roomMode ? 24 : 10,
-        });
-        if (compErr || !comps) {
-          comparablesById.set(id, []);
-          return;
-        }
-        comparablesById.set(
-          id,
-          (comps as Record<string, unknown>[]).map((c) => ({
-            id: c.id as string,
-            title: (c.title as string) ?? null,
-            price: Number(c.price),
-            sqm: c.sqm != null ? Number(c.sqm) : null,
-            bedrooms: c.bedrooms != null ? Number(c.bedrooms) : null,
-            distanceM: Number(c.distance_m),
-          }))
-        );
       })
     );
   }
@@ -200,7 +173,9 @@ export async function POST(req: NextRequest) {
             }
           : null,
       },
-      roomMode ? allComps.filter((c) => !isRoomRentComparable(c)).slice(0, 5) : allComps.slice(0, 5),
+      roomMode
+        ? allComps.filter((c) => !isRoomRentComparable(c)).slice(0, 8)
+        : allComps.slice(0, 8),
       notaryForListing(row.postal_code as string | null),
       row.postal_code ? officialByPostal.get(row.postal_code) ?? [] : [],
       itpPct,

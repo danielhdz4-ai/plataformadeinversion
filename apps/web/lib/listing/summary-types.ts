@@ -26,6 +26,8 @@ export type RentComparable = {
   sqm: number | null;
   bedrooms: number | null;
   distanceM: number;
+  sourceUrl?: string | null;
+  sourcePortal?: string | null;
 };
 
 export type RoomRentSummary = {
