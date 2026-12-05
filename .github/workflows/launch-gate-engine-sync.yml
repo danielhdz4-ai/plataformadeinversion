@@ -33,6 +33,26 @@ jobs:
           pnpm --filter @pi/engine test
         # ~3–5 min
 
+      - name: Resolver LISTING_IDS (top 100 feed + input)
+        id: ids
+        run: |
+          TOP=$(node scripts/ops/collect-priority-listing-ids.mjs 2>/dev/null | head -1)
+          EXTRA="${{ github.event.inputs.listing_ids }}"
+          MERGED=$(echo "${TOP},${EXTRA}" | tr ',' '\n' | sed '/^$/d' | sort -u | paste -sd, -)
+          echo "merged=${MERGED}" >> "$GITHUB_OUTPUT"
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Shadow IDs prioritarios (AS-363 + top feed)
+        run: |
+          ENGINE_V2=1 ENGINE_VERSION=v2-shadow-0.4.2 LISTING_IDS="${{ steps.ids.outputs.merged }}" \
+            node scripts/jobs/analyze-listing-ids-shadow.mjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        # ~2–8 min según N IDs
+
       - name: Shadow listing_analysis (páginas)
         run: node scripts/jobs/analyze-listings-shadow-pages.mjs
         env:
@@ -45,15 +65,12 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         # ~1–2 min × páginas (12 páginas ≈ 15–25 min)
 
-      - name: Shadow IDs concretos + sync listings
-        run: |
-          ENGINE_V2=1 ENGINE_VERSION=v2-shadow-0.4.2 LISTING_IDS="${{ github.event.inputs.listing_ids }}" \
-            node scripts/jobs/analyze-listing-ids-shadow.mjs
-          node scripts/jobs/sync-engine-v2-to-listings.mjs
+      - name: Sync engine v2 → listings
+        run: node scripts/jobs/sync-engine-v2-to-listings.mjs
         env:
+          ENGINE_VERSION: v2-shadow-0.4.2
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        # ~2–5 min
 
       - name: Verify AS-363 (resumen job)
         id: verify

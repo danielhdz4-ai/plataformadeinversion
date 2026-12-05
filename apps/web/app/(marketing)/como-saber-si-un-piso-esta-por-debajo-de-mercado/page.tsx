@@ -1,5 +1,6 @@
 import { SeoCaptureLanding } from "@/components/marketing/SeoCaptureLanding";
 import { loadSeoLandingShowcase } from "@/lib/marketing/seo-landing-data";
+import { MarketGuideLandingProse } from "@/lib/marketing/seo-landing-prose";
 import { MARKET_GUIDE_STORY } from "@/lib/marketing/seo-landing-visuals";
 import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
 import { seoLandingRobots } from "@/lib/seo/launch";
@@ -40,7 +41,8 @@ export default async function DebajoDeMercadoPage() {
       imageStory={MARKET_GUIDE_STORY}
       body={
         <>
-          <h2>Tres comprobaciones que hacemos en cada ficha</h2>
+          <MarketGuideLandingProse />
+          <h2>Tres comprobaciones en cada ficha</h2>
           <ol>
             <li>
               <strong>Valoración de referencia</strong> con operaciones notariales del CP y comparables de venta cuando
@@ -54,11 +56,6 @@ export default async function DebajoDeMercadoPage() {
               techo artificial del 7,8 % bruto.
             </li>
           </ol>
-          <h2>Señales de alerta</h2>
-          <p>
-            Precios redondos repetidos, metros sin fotos interiores, valoración con confianza C o descuentos &gt; 35 %
-            sin muestra: en la plataforma no se publican como verificados ni en estas landings.
-          </p>
         </>
       }
       faq={[

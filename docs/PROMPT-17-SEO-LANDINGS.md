@@ -2,8 +2,11 @@
 
 ## Flag
 
-- `SEO_LAUNCH=on` (**default**): landings L1–L5 con `index,follow`.
-- `SEO_LAUNCH=off`: fuerza `noindex,follow` (rollback temporal).
+- `SEO_LAUNCH=off` (**default** pre-lanzamiento): landings L1–L5 con `noindex,follow`.
+- `SEO_LAUNCH=on`: `index,follow` cuando G1–G10 PASS.
+
+- `HOME_VERIFIED=off` (**default**): home con preview por score sin escaparate verificado estricto.
+- `HOME_VERIFIED=on`: solo tarjetas verificadas conf A/B en home.
 
 ## URLs construidas (L1–L5)
 

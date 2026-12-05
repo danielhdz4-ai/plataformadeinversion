@@ -17,7 +17,7 @@ import { Prose } from "@/components/marketing/Prose";
 import { ScoreExplained } from "@/components/marketing/ScoreExplained";
 import { ServicesSection } from "@/components/marketing/ServicesSection";
 import type { ImageId } from "@/lib/images";
-import { SEO_DEFAULT_PRODUCT_SHOTS } from "@/lib/marketing/seo-landing-visuals";
+import { SEO_EXTENDED_PRODUCT_SHOTS } from "@/lib/marketing/seo-landing-visuals";
 import { Button } from "@/components/ui/Button";
 import type { OpportunityCardData } from "@/components/ui/OpportunityCard";
 import { absoluteUrl, breadcrumbLd, softwareApplicationLd } from "@/lib/seo";
@@ -97,7 +97,7 @@ export function SeoCaptureLanding(props: SeoLandingProps) {
       {featured ? <FeaturedOpportunity data={featured} /> : null}
       <Prose variant="dark">{props.body}</Prose>
       {props.imageStory?.length ? <LandingImageStory blocks={props.imageStory} /> : null}
-      {(props.productShots ?? SEO_DEFAULT_PRODUCT_SHOTS).map((shot) => (
+      {(props.productShots ?? SEO_EXTENDED_PRODUCT_SHOTS).map((shot) => (
         <div key={shot.src} className="py-10">
           <ProductShot src={shot.src} alt={shot.alt} caption={shot.caption} />
         </div>

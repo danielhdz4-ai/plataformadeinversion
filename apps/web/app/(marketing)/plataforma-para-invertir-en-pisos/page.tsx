@@ -1,5 +1,6 @@
 import { SeoCaptureLanding } from "@/components/marketing/SeoCaptureLanding";
 import { loadSeoLandingShowcase } from "@/lib/marketing/seo-landing-data";
+import { PlatformLandingProse } from "@/lib/marketing/seo-landing-prose";
 import { PLATFORM_STORY } from "@/lib/marketing/seo-landing-visuals";
 import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
 import { seoLandingRobots } from "@/lib/seo/launch";
@@ -38,26 +39,7 @@ export default async function PlataformaInvertirPage() {
       carouselRoi={data.carouselRoi}
       featured={data.featured}
       imageStory={PLATFORM_STORY}
-      body={
-        <>
-          <h2>Problema</h2>
-          <p>
-            Portales mezclan todo tipo de activos y destacan anuncios patrocinados. Idealista y otros ofrecen filtros de
-            rentabilidad, pero el inversor necesita saber <em>por qué</em> un piso puntúa alto y si el descuento es
-            defendible.
-          </p>
-          <h2>Método</h2>
-          <p>
-            Escaneamos territorio, calculamos valoración y renta con fuentes oficiales donde es posible, y publicamos score
-            con desglose. Sin «garantías» ni rentabilidades sin rango.
-          </p>
-          <h2>Planes</h2>
-          <p>
-            Gratis: vista previa del escaparate, calculadora y un escáner al mes. Plus: escáner ilimitado, alertas y ficha
-            completa. Detalle en <a href="/precios">precios</a>.
-          </p>
-        </>
-      }
+      body={<PlatformLandingProse />}
       faq={[
         {
           q: "¿En qué se diferencia de un portal?",

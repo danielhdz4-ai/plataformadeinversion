@@ -5,7 +5,9 @@ import { cleanListingTitle } from "@/lib/listing/display-title";
 import { computeDealNumbers } from "@/lib/listing/deal-numbers";
 import { explainOpportunityScore } from "@/lib/listing/opportunity-score-breakdown";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
+import { isHomeVerifiedShowcaseEnabled } from "@/lib/seo/launch";
 import { createPublicClient } from "@/lib/supabase/public";
+import { loadShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
 
 /**
  * Snapshot de oportunidades para la web pública. Se genera en servidor con ISR
@@ -119,6 +121,41 @@ export async function getListingsCount(): Promise<number | null> {
   }
 }
 
+/** Pre-lanzamiento (`HOME_VERIFIED=off`): ranking sin exigir badge verificado en columna. */
+export async function loadOpportunitiesPreview(opts: {
+  priceMax?: number;
+  limit?: number;
+  perCity?: number;
+}): Promise<OpportunityCardData[]> {
+  const supabase = createPublicClient();
+  if (!supabase) return [];
+  const { priceMax = 600_000, limit = 12, perCity = 2 } = opts;
+  const since = new Date(Date.now() - FRESH_DAYS * 86_400_000).toISOString();
+  try {
+    const { data, error } = await supabase
+      .from("listings")
+      .select(SELECT)
+      .eq("status", "active")
+      .eq("operation", "sale")
+      .not("thumbnail_url", "is", null)
+      .gte("scraped_at", since)
+      .gte("price", PRICE_MIN)
+      .lte("price", priceMax)
+      .gte("sqm", SQM_MIN)
+      .neq("source_portal", "demo")
+      .order("opportunity_score", { ascending: false, nullsFirst: false })
+      .limit(200);
+    if (error || !data) return [];
+    const cards = (data as Row[])
+      .filter((r) => isResidentialPropertyKind((r.property_kind as string | null) ?? null))
+      .map(rowToCard)
+      .filter((c): c is OpportunityCardData => c !== null);
+    return diversify(cards, perCity, limit);
+  } catch {
+    return [];
+  }
+}
+
 export async function loadOpportunities(opts: {
   priceMax?: number;
   limit?: number;
@@ -163,11 +200,21 @@ export async function loadOpportunities(opts: {
   }
 }
 
+async function loadHomeCards(): Promise<OpportunityCardData[]> {
+  if (isHomeVerifiedShowcaseEnabled()) {
+    const { cards } = await loadShowcaseVerified({
+      limit: 12,
+      orderBy: "score",
+      bankOnly: false,
+    });
+    if (cards.length >= 3) return cards;
+    return loadOpportunities({ priceMax: 350_000, limit: 12, perCity: 2 });
+  }
+  return loadOpportunitiesPreview({ priceMax: 350_000, limit: 12, perCity: 2 });
+}
+
 export async function getHomeSnapshot(): Promise<Snapshot> {
-  const [cards, listingsCount] = await Promise.all([
-    loadOpportunities({ priceMax: 350_000, limit: 12, perCity: 2 }),
-    getListingsCount(),
-  ]);
+  const [cards, listingsCount] = await Promise.all([loadHomeCards(), getListingsCount()]);
   return { cards, listingsCount, generatedAt: new Date().toISOString() };
 }
 

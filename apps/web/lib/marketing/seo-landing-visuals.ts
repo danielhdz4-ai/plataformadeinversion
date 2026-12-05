@@ -19,6 +19,87 @@ export const SEO_DEFAULT_PRODUCT_SHOTS = [
   },
 ] as const;
 
+/** PR-B: ≥12 imágenes editoriales por landing (productShots + imageStory). */
+export const SEO_EXTENDED_PRODUCT_SHOTS = [
+  ...SEO_DEFAULT_PRODUCT_SHOTS,
+  {
+    src: "/img/fachada-beige.webp",
+    alt: "Fachada alta de bloque de viviendas en tonos beige con balcones",
+    caption: "Valoración por código postal y comparables antes de mostrar un descuento en hero.",
+  },
+  {
+    src: "/img/interior-claro.webp",
+    alt: "Piso vacío y luminoso con suelo de madera",
+    caption: "La renta se contrasta con alquileres recientes, no con reglas fijas de rentabilidad.",
+  },
+  {
+    src: "/img/interior-calido.webp",
+    alt: "Salón cálido con ventanal y luz natural",
+    caption: "ROI neto con ITP, cierre y vacíos: misma fórmula en web y app.",
+  },
+  {
+    src: "/img/bloques-arbolado.webp",
+    alt: "Bloques residenciales con arbolado",
+    caption: "Cobertura nacional: diversificamos tarjetas por ciudad para evitar sesgo capitalino.",
+  },
+  {
+    src: "/img/edificio-ladrillo-balcones.webp",
+    alt: "Fachada de ladrillo con balcones",
+    caption: "Stock de servicers y particulares en un solo ranking comparable.",
+  },
+  {
+    src: "/img/piso-a-reformar-salon.webp",
+    alt: "Salón sin acabados, piso a reformar",
+    caption: "Reforma y flipping: usa la calculadora con coste de obra conservador.",
+  },
+  {
+    src: "/img/torre-oscura.webp",
+    alt: "Torre residencial bajo cielo oscuro",
+    caption: "Score explicable: cada componente tiene peso publicado en metodología.",
+  },
+  {
+    src: "/img/reunion-1.webp",
+    alt: "Apretón de manos en reunión profesional",
+    caption: "Datos para priorizar visitas; la decisión final con tus asesores.",
+  },
+  {
+    src: "/img/suelo-urbanizacion-atardecer.webp",
+    alt: "Suelo en urbanización al atardecer",
+    caption: "Contexto urbanístico: contrasta siempre en visita y con gestoría.",
+  },
+  {
+    src: "/img/calle-comercial-peatonal.webp",
+    alt: "Calle comercial peatonal",
+    caption: "Demanda de alquiler: INE y comparables cuando hay muestra.",
+  },
+] as const;
+
+export const CALCULATOR_STORY: StoryBlock[] = [
+  {
+    title: "ITP y coste real de compra",
+    paragraphs: [
+      "Selecciona comunidad autónoma y tramo de precio: la calculadora aplica el ITP vigente y suma notaría, registro y gestoría orientativos.",
+      "Así evitas comparar una rentabilidad bruta de folleto con una entrada de caja distinta en cada provincia.",
+    ],
+    imageId: "interior-claro",
+  },
+  {
+    title: "Hipoteca y cash flow",
+    paragraphs: [
+      "Introduce LTV, plazo e interés. Verás cuota mensual, cash flow después de gastos y ROI sobre capital propio.",
+      "Si el cash flow es negativo con el tipo actual, el apalancamiento no «arregla» la operación: solo cambia el riesgo.",
+    ],
+    imageId: "reunion-2",
+  },
+  {
+    title: "Misma lógica que el escaparate",
+    paragraphs: [
+      "Los ROI de las tarjetas usan estos supuestos. Cuando el launch gate está activo, ocultamos rentas sin comparables fiables del top público.",
+    ],
+    imageId: "edificio-moderno",
+  },
+];
+
 export const MARKET_GUIDE_STORY: StoryBlock[] = [
   {
     title: "Valoración antes que titular",
