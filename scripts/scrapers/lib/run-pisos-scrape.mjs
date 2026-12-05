@@ -6,6 +6,7 @@ import {
 } from "./parse-pisos-ld.mjs";
 import { isPlausibleMonthlyRent } from "./rent-plausible.mjs";
 import { nearAnchor, normalizeCp as normalizeCpShared } from "./cp-utils.mjs";
+import { listingScrapeTimestamps } from "./listing-timestamps.mjs";
 import { getCityConfig } from "./spain-city.mjs";
 
 const PORTAL = "pisos_com";
@@ -223,6 +224,7 @@ export async function runPisosSale(citySlug, options = {}) {
 
 export async function runPisosRent(citySlug) {
   const city = getCityConfig(citySlug);
+  const ingestStartedAt = new Date().toISOString();
   const supabase = getSupabase();
   const { data: run } = await supabase
     .from("scrape_runs")
@@ -279,6 +281,7 @@ export async function runPisosRent(citySlug) {
         if (detail?.bedrooms && bedrooms == null) bedrooms = detail.bedrooms;
       }
       if (rent == null || !isPlausibleMonthlyRent(rent)) continue;
+      const stamps = listingScrapeTimestamps();
       const payload = {
         source_portal: PORTAL,
         source_external_id: `rent-${row.externalId}`,
@@ -294,7 +297,8 @@ export async function runPisosRent(citySlug) {
         thumbnail_url: row.thumbnail ?? null,
         status: "active",
         geocode_quality: 4,
-        last_seen_at: new Date().toISOString(),
+        scraped_at: stamps.scraped_at,
+        last_seen_at: stamps.last_seen_at,
       };
       if (dryRun()) {
         inserted++;
@@ -314,6 +318,19 @@ export async function runPisosRent(citySlug) {
         inserted++;
       }
     }
+    let archivedStale = 0;
+    if (!dryRun() && city.bbox?.length === 4) {
+      const [minLng, minLat, maxLng, maxLat] = city.bbox;
+      const { data: archN, error: archErr } = await supabase.rpc("archive_stale_rent_in_bbox", {
+        p_min_lng: minLng,
+        p_min_lat: minLat,
+        p_max_lng: maxLng,
+        p_max_lat: maxLat,
+        p_ingest_started_at: ingestStartedAt,
+        p_portal: PORTAL,
+      });
+      if (!archErr && typeof archN === "number") archivedStale = archN;
+    }
     await supabase
       .from("scrape_runs")
       .update({
@@ -322,7 +339,7 @@ export async function runPisosRent(citySlug) {
         listings_inserted: inserted,
       })
       .eq("id", run.id);
-    return { ok: true, city: city.slug, inserted, dryRun: dryRun() };
+    return { ok: true, city: city.slug, inserted, archivedStale, dryRun: dryRun() };
   } catch (e) {
     await supabase
       .from("scrape_runs")
