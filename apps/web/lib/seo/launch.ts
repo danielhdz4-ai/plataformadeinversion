@@ -13,12 +13,12 @@ function envOn(key: string, nextKey: string, productionDefault: boolean): boolea
 }
 
 export function isSeoLaunchEnabled(): boolean {
-  return envOn("SEO_LAUNCH", "NEXT_PUBLIC_SEO_LAUNCH", true);
+  return envOn("SEO_LAUNCH", "NEXT_PUBLIC_SEO_LAUNCH", false);
 }
 
 /** Home pública: escaparate solo verificado (conf A/B). */
 export function isHomeVerifiedShowcaseEnabled(): boolean {
-  return envOn("HOME_VERIFIED", "NEXT_PUBLIC_HOME_VERIFIED", true);
+  return envOn("HOME_VERIFIED", "NEXT_PUBLIC_HOME_VERIFIED", false);
 }
 
 /** Referencia histórica PROMPT 17: umbral de contenido local (sitemap/quality), no bloquea robots. */

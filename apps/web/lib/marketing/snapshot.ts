@@ -5,6 +5,8 @@ import { cleanListingTitle } from "@/lib/listing/display-title";
 import { computeDealNumbers } from "@/lib/listing/deal-numbers";
 import { explainOpportunityScore } from "@/lib/listing/opportunity-score-breakdown";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
+import { isEngineV2Active } from "@/lib/engine-v2/constants";
+import { legacyCardWithoutV2Analysis } from "@/lib/engine-v2/feed-ranking";
 import { isHomeVerifiedShowcaseEnabled } from "@/lib/seo/launch";
 import { createPublicClient } from "@/lib/supabase/public";
 import { loadShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
@@ -200,17 +202,41 @@ export async function loadOpportunities(opts: {
   }
 }
 
+function gateHomeCard(c: OpportunityCardData): OpportunityCardData {
+  if (!isEngineV2Active()) return c;
+  const gated = legacyCardWithoutV2Analysis({
+    id: c.id,
+    price: c.price,
+    score: c.score,
+    discountPct: c.discountPct,
+    valuationMid: c.valuation,
+    roi: c.roiNet,
+    rentConfidence: null,
+  });
+  return {
+    ...c,
+    discountPct: gated.discountPct,
+    valuation: gated.valuationMid,
+    score: gated.score,
+  };
+}
+
 async function loadHomeCards(): Promise<OpportunityCardData[]> {
-  if (isHomeVerifiedShowcaseEnabled()) {
+  const useVerified =
+    isHomeVerifiedShowcaseEnabled() || isEngineV2Active();
+  if (useVerified) {
     const { cards } = await loadShowcaseVerified({
       limit: 12,
       orderBy: "score",
       bankOnly: false,
     });
     if (cards.length >= 3) return cards;
-    return loadOpportunities({ priceMax: 350_000, limit: 12, perCity: 2 });
+    if (isHomeVerifiedShowcaseEnabled()) {
+      return loadOpportunities({ priceMax: 350_000, limit: 12, perCity: 2 });
+    }
   }
-  return loadOpportunitiesPreview({ priceMax: 350_000, limit: 12, perCity: 2 });
+  const preview = await loadOpportunitiesPreview({ priceMax: 350_000, limit: 12, perCity: 2 });
+  return preview.map(gateHomeCard);
 }
 
 export async function getHomeSnapshot(): Promise<Snapshot> {

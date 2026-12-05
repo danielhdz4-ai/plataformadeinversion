@@ -33,11 +33,9 @@ import {
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
-import {
-  applyAnalysisToCard,
-  loadAnalysisByListingIds,
-} from "@/lib/engine-v2/load-analysis-map";
-import { isEngineV2Active, isEngineV2Preview } from "@/lib/engine-v2/constants";
+import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
+import { ACTIVE_ENGINE_VERSION, isEngineV2Active, isEngineV2Preview } from "@/lib/engine-v2/constants";
+import { applyV2FeedPolicy, rankEscaparateCards } from "@/lib/engine-v2/feed-ranking";
 
 /**
  * Escaparate de Oportunidades.
@@ -220,6 +218,36 @@ async function loadStoredFlags(
   return residential((data ?? []) as Row[]);
 }
 
+/** Escaparate v2 verificado (prioridad G2). */
+async function loadV2VerifiedEscaparate(
+  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  cp: string | undefined,
+  max: number
+) {
+  let q = supabase
+    .from("listings")
+    .select(LISTING_SELECT)
+    .eq("status", "active")
+    .eq("operation", "sale")
+    .eq("opportunity_engine_version", ACTIVE_ENGINE_VERSION)
+    .eq("opportunity_discount_verified", true)
+    .in("opportunity_data_confidence", ["A", "B"])
+    .eq("opportunity_needs_review", false)
+    .gte("scraped_at", freshSinceIso())
+    .gte("price", FEED_PRICE_MIN)
+    .lte("price", FEED_PRICE_MAX)
+    .gte("sqm", FEED_SQM_MIN)
+    .neq("source_portal", "demo")
+    .order("opportunity_score", { ascending: false, nullsFirst: false })
+    .limit(Math.min(160, max * 2));
+
+  if (cp?.length === 5) q = q.eq("postal_code", cp);
+
+  const { data, error } = await q;
+  if (error) throw error;
+  return residential((data ?? []) as Row[]);
+}
+
 /**
  * 2) Escaparate nacional: vivienda accesible y reciente de toda España.
  *    Ordena por economías reales (€/m² frente a la referencia provincial y ROI)
@@ -289,13 +317,33 @@ async function loadFallback(
 
 /** Recap precalculado para un piso concreto (al abrir la ficha). */
 /** Oportunidades marcadas (rápido); el GET siempre mezcla catálogo nacional después. */
+async function mergeEscaparateRows(
+  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  cp: string | undefined,
+  lim: number
+) {
+  const [v2rows, stored] = await Promise.all([
+    loadV2VerifiedEscaparate(supabase, cp, lim),
+    loadStoredFlags(supabase, cp, lim),
+  ]);
+  const seen = new Set<string>();
+  const merged: Row[] = [];
+  for (const r of [...v2rows, ...stored]) {
+    const id = String(r.id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    merged.push(r);
+  }
+  return merged;
+}
+
 const cachedNationalStoredCards = unstable_cache(
   async (rowLimit: number) => {
     const admin = createAdminClient();
-    const rows = await loadStoredFlags(admin, undefined, rowLimit);
+    const rows = await mergeEscaparateRows(admin, undefined, rowLimit);
     return rows.map(rowToCard);
   },
-  ["api-opportunities-stored-national-v2"],
+  ["api-opportunities-stored-national-v3-v2-gate"],
   { revalidate: 30 }
 );
 
@@ -365,12 +413,11 @@ export async function GET(req: NextRequest) {
 
     const storedCards = !cp
       ? await cachedNationalStoredCards(Math.min(160, max + offset))
-      : (await loadStoredFlags(supabase, cp, max + offset)).map(rowToCard);
-
+      : (await mergeEscaparateRows(supabase, cp, max + offset)).map(rowToCard);
     items = storedCards.slice(offset, offset + max);
     if (items.length === 0 && offset === 0) {
-      const rows = await loadStoredFlags(supabase, cp, max);
-      items = rows.map(rowToCard);
+      const fallbackRows = await mergeEscaparateRows(supabase, cp, max);
+      items = fallbackRows.map(rowToCard);
     }
     const scanned = storedCards.length;
 
@@ -426,9 +473,9 @@ export async function GET(req: NextRequest) {
     const ent = await entPromise;
     if (isEngineV2Active()) {
       const analysisMap = await loadAnalysisByListingIds(items.map((i) => i.id));
-      items = items
-        .map((c) => applyAnalysisToCard(c, analysisMap.get(c.id)))
-        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+      items = rankEscaparateCards(
+        items.map((c) => applyV2FeedPolicy(c, analysisMap.get(c.id)))
+      );
     }
     const packaged = packageItems(items.slice(0, max), ent);
     if (withPins) await attachPins(supabase, packaged.items);

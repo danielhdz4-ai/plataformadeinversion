@@ -93,6 +93,10 @@ export function sanitizeOpportunityFields<T extends OpportunityFieldSanitizeInpu
     verified = false;
   }
 
+  if (!verified) {
+    outDisc = null;
+  }
+
   let score = row.opportunityScore ?? null;
   if (score != null && score >= 85 && (row.displayRoiPct == null || row.displayRoiPct <= 0)) {
     score = null;
