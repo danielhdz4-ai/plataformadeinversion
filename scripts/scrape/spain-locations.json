@@ -88,6 +88,20 @@
     { "slug": "jerez-de-la-frontera", "name": "Jerez de la Frontera", "ccaa": "Andalucía", "pisosSlug": "jerez-de-la-frontera", "center": [-6.13, 36.69], "bboxDelta": 0.09 },
     { "slug": "marbella", "name": "Marbella", "ccaa": "Andalucía", "pisosSlug": "marbella", "center": [-4.89, 36.51], "bboxDelta": 0.1 },
     { "slug": "girona", "name": "Girona", "ccaa": "Cataluña", "pisosSlug": "girona", "center": [2.82, 41.98], "bboxDelta": 0.07 },
+    {
+      "slug": "hospitalet",
+      "name": "l'Hospitalet de Llobregat",
+      "ccaa": "Cataluña",
+      "pisosSlug": "hospitalet-de-llobregat",
+      "bbox": [2.0864298, 41.3351454, 2.1389866, 41.3802909]
+    },
+    {
+      "slug": "badalona",
+      "name": "Badalona",
+      "ccaa": "Cataluña",
+      "pisosSlug": "badalona",
+      "bbox": [2.2110511, 41.4261624, 2.2699776, 41.4929167]
+    },
     { "slug": "granada", "name": "Granada", "ccaa": "Andalucía", "pisosSlug": "granada", "center": [-3.6, 37.18], "bboxDelta": 0.08 },
     { "slug": "guadalajara", "name": "Guadalajara", "ccaa": "Castilla-La Mancha", "pisosSlug": "guadalajara", "center": [-3.16, 40.63], "bboxDelta": 0.07 },
     { "slug": "huelva", "name": "Huelva", "ccaa": "Andalucía", "pisosSlug": "huelva", "center": [-6.95, 37.26], "bboxDelta": 0.07 },
