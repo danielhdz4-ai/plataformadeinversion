@@ -1,4 +1,5 @@
 import { decodePortalText } from "@/lib/listing/decode-portal-text";
+import { RENT_COMPARABLE_MAX_AGE_DAYS } from "@/lib/listing/rent-comparable-freshness";
 import type { RentComparable } from "@/lib/listing/summary-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -44,6 +45,7 @@ export async function loadRentComparablesForListings(
         p_listing_id: listingId,
         max_m: maxM,
         lim: Math.max(limit * 2, 12),
+        fresh_days: RENT_COMPARABLE_MAX_AGE_DAYS,
       });
       if (error || !comps?.length) {
         out.set(listingId, []);

@@ -286,8 +286,8 @@ export function ListingResumenPanel({
         >
           {comparables.length === 0 ? (
             <p className="py-2 text-[12px] text-ink-muted">
-              Sin alquileres activos en radio — usamos la renta del modelo. Importamos alquiler al
-              explorar la zona.
+              Sin alquileres frescos en radio (últimos 7 días en pisos.com) — usamos la renta del
+              modelo. Al explorar la zona volvemos a importar alquiler.
             </p>
           ) : (
             <>
