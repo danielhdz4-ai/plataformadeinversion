@@ -20,6 +20,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @pi/roi-engine build && pnpm --filter @pi/engine build
       - run: pnpm --filter @pi/engine test
+      - name: Baseline legacy (stdout)
+        run: node scripts/jobs/valuation-baseline-measure.mjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       - name: Analyze shadow batch
         run: node scripts/jobs/analyze-listings-shadow-pages.mjs
         env:
@@ -27,5 +32,10 @@ jobs:
           ENGINE_SHADOW_LIMIT: "500"
           ENGINE_SHADOW_PAGES: "30"
           ENGINE_V2_PUBLISH: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Compare legacy vs v2 valuation
+        run: node scripts/jobs/valuation-shadow-compare.mjs
+        env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

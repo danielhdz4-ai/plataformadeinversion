@@ -1,13 +1,47 @@
 import type { AnalysisContext, ListingInput, ValuationResult } from "./types.js";
 import { resolveSqm } from "./resolve-sqm.js";
 import { selectSaleComps } from "./sale-comps.js";
-import { bandFromMedianPerM2, valueFromMedianPerM2 } from "./size-elasticity.js";
+import { bandFromMedianPerM2, valueFromMedianPerM2, SIZE_ELASTICITY_BETA } from "./size-elasticity.js";
+import { shouldPublishCpValuation } from "./valuation-publish-gate.js";
+
+/** Calibración asking→cierre (escritura). Documentado: hipótesis MIVAU ~5–10 %; afinar con medición B. */
+export const DEFAULT_ASKING_TO_CLOSE_FACTOR = 0.93;
 
 const NOTARY_PLACEHOLDER_SURFACES = new Set([0, 100]);
 
 /**
  * Valoración v2: comps venta filtrados + elasticidad por m²; sin clamp 1,6×.
  */
+function gateValuation(
+  listing: ListingInput,
+  sqm: number | null,
+  nComps: number,
+  notary: AnalysisContext["notary"],
+  result: ValuationResult
+): ValuationResult {
+  const publish = shouldPublishCpValuation({
+    sqm,
+    title: listing.title,
+    propertyKind: listing.propertyKind,
+    operationsCount: notary?.operationsCount ?? (nComps > 0 ? nComps : null),
+    esEstimado: notary?.esEstimado ?? false,
+    comparablesCount: nComps,
+  });
+  if (!publish.publish && result.valuationMid != null) {
+    return {
+      ...result,
+      valuationLow: null,
+      valuationMid: null,
+      valuationHigh: null,
+      discountMidPct: null,
+      discountConservativePct: null,
+      discountVerified: false,
+      reason: publish.reason ?? "Muestra insuficiente para publicar valoración",
+    };
+  }
+  return result;
+}
+
 export function valuate(listing: ListingInput, ctx: AnalysisContext): ValuationResult {
   const { sqm, flags, confidencePenalty } = resolveSqm(listing);
   const price = listing.price;
@@ -59,7 +93,7 @@ export function valuate(listing: ListingInput, ctx: AnalysisContext): ValuationR
       discountConservativePct > 0 &&
       (conf === "A" || conf === "B") &&
       !flags.includes("sqm_mismatch");
-    return {
+    return gateValuation(listing, sqm, comps.length, ctx.notary ?? null, {
       valuationLow: low,
       valuationMid: mid,
       valuationHigh: high,
@@ -71,7 +105,7 @@ export function valuate(listing: ListingInput, ctx: AnalysisContext): ValuationR
       discountConservativePct: round1(discountConservativePct),
       discountVerified: verified,
       reason: null,
-    };
+    });
   }
 
   const notary = ctx.notary;
@@ -94,7 +128,7 @@ export function valuate(listing: ListingInput, ctx: AnalysisContext): ValuationR
         reason: "Descuento > 30 % con confianza C (por revisar)",
       };
     }
-    return {
+    return gateValuation(listing, sqm, 0, notary, {
       valuationLow: low,
       valuationMid: mid,
       valuationHigh: high,
@@ -106,16 +140,17 @@ export function valuate(listing: ListingInput, ctx: AnalysisContext): ValuationR
       discountConservativePct: round1(discountConservativePct),
       discountVerified: false,
       reason: ops < 4 ? "Notariado: pocas operaciones en CP" : null,
-    };
+    });
   }
 
   if (ctx.cpSaleM2 != null && ctx.cpSaleM2 > 0) {
-    const mid = Math.round(valueFromMedianPerM2(ctx.cpSaleM2, sqm));
-    const low = Math.round(mid * 0.88);
-    const high = Math.round(mid * 1.12);
+    const adjustedM2 = ctx.cpSaleM2 * DEFAULT_ASKING_TO_CLOSE_FACTOR;
+    const mid = Math.round(valueFromMedianPerM2(adjustedM2, sqm));
+    const low = Math.round(valueFromMedianPerM2(adjustedM2 * 0.88, sqm));
+    const high = Math.round(valueFromMedianPerM2(adjustedM2 * 1.12, sqm));
     const discountMidPct = mid > 0 ? ((mid - price) / mid) * 100 : null;
     const discountConservativePct = low > 0 ? ((low - price) / low) * 100 : null;
-    return {
+    return gateValuation(listing, sqm, 0, ctx.notary ?? null, {
       valuationLow: low,
       valuationMid: mid,
       valuationHigh: high,
@@ -127,11 +162,14 @@ export function valuate(listing: ListingInput, ctx: AnalysisContext): ValuationR
       discountConservativePct: round1(discountConservativePct),
       discountVerified: false,
       reason: "Ancla €/m² CP con elasticidad de tamaño (confianza C)",
-    };
+    });
   }
 
   return { ...empty, reason: "Sin comparables ni ancla notarial" };
 }
+
+/** Alias público (PROMPT 15): una sola entrada de valoración. */
+export const computeValuation = valuate;
 
 function percentile(sortedAsc: number[], p: number): number {
   if (!sortedAsc.length) return 0;

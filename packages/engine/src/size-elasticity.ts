@@ -1,5 +1,7 @@
 const REF_SQM = 90;
-const BETA = 0.14;
+/** Elasticidad log-log por defecto (shrinkage provincial pendiente). */
+export const SIZE_ELASTICITY_BETA = 0.14;
+const BETA = SIZE_ELASTICITY_BETA;
 
 /**
  * Valor implícito desde €/m² mediano de comps más pequeños → amortigua en superficies grandes.
