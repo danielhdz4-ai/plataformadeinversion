@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const version = process.env.ENGINE_VERSION ?? "v2-shadow-0.4.0";
+const version = process.env.ENGINE_VERSION ?? "v2-shadow-0.4.2";
 const limit = Number(process.env.ENGINE_SYNC_LIMIT ?? "2000");
 
 if (!url || !key) {
@@ -31,14 +31,18 @@ const batchStart = new Date().toISOString();
 for (const a of rows ?? []) {
   const score = a.score_for_ranking ?? null;
   const disc = a.discount_conservative_pct ?? null;
-  const isOpp =
+  const verified =
     Boolean(a.discount_verified) &&
+    (a.data_confidence === "A" || a.data_confidence === "B") &&
+    disc != null &&
+    disc > 0 &&
+    disc <= 30;
+  const isOpp =
+    verified &&
     !a.needs_review &&
     score != null &&
     score >= 45 &&
-    disc != null &&
-    disc >= 10 &&
-    (a.data_confidence === "A" || a.data_confidence === "B");
+    disc >= 10;
   const { error: up } = await supabase
     .from("listings")
     .update({
@@ -48,7 +52,7 @@ for (const a of rows ?? []) {
       opportunity_valuation_mid: a.valuation_mid,
       opportunity_computed_at: batchStart,
       opportunity_engine_version: version,
-      opportunity_discount_verified: Boolean(a.discount_verified),
+      opportunity_discount_verified: verified,
       opportunity_needs_review: Boolean(a.needs_review),
       opportunity_data_confidence: a.data_confidence ?? null,
     })

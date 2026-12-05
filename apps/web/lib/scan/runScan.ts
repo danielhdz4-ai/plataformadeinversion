@@ -19,11 +19,13 @@ import {
 } from "@/lib/supabase/fetch-in-chunks";
 import { loadListingPinsByIds } from "@/lib/scan/load-listing-pins.server";
 import { runScanStep } from "@/lib/scan/scan-step-budget";
+import { loadCpCentroidsByPostalCode } from "@/lib/scan/load-cp-centroids.server";
 import {
   dedupeScanListingsByPriceRent,
   isEligibleForScanRanking,
   scanGeoContextFromFilters,
 } from "@/lib/scan/scan-listing-quality";
+import { fetchSerpaviForListings } from "@/lib/listing/serpavi-query";
 import { isSqmPlausible } from "@pi/engine";
 import { SCAN_ZONE_SOFT_WARN_BELOW } from "@/lib/scan/zone-target";
 
@@ -129,7 +131,7 @@ export async function runScanForPolygon(
 
   const geojson = JSON.stringify(poly);
 
-  const zoneStep = await runScanStep(scanId, "zone_ids", 20_000, () =>
+  const zoneStep = await runScanStep(scanId, "zone_ids", 50_000, () =>
     fetchAllPolygonListingIds(admin, geojson)
   );
   if (!zoneStep.ok || zoneStep.value == null) {
@@ -162,6 +164,10 @@ export async function runScanForPolygon(
   const residential = allRows.filter((l) => isResidentialPropertyKind(l.property_kind));
   const listingIds = residential.map((l) => l.id);
   const geoCtx = scanGeoContextFromFilters(filters as Record<string, unknown>);
+  const cpCentroidByCode = await loadCpCentroidsByPostalCode(
+    admin,
+    residential.map((l) => l.postal_code ?? "")
+  );
   const pinStep = await runScanStep(scanId, "listing_pins", 8_000, () =>
     loadListingPinsByIds(admin, listingIds)
   );
@@ -173,6 +179,7 @@ export async function runScanForPolygon(
   const qualityExcludedIds: string[] = [];
   const qualityResidential = residential.filter((l) => {
     const pin = pinById.get(l.id);
+    const cpKey = l.postal_code?.replace(/\D/g, "").slice(0, 5);
     const gate = isEligibleForScanRanking(
       {
         id: l.id,
@@ -185,7 +192,10 @@ export async function runScanForPolygon(
       },
       pin,
       geoCtx,
-      { skipDistanceCheck: qualityDegraded }
+      {
+        skipDistanceCheck: qualityDegraded,
+        cpCentroid: cpKey ? cpCentroidByCode.get(cpKey) : undefined,
+      }
     );
     if (!gate.ok) {
       excludedQuality += 1;
@@ -228,6 +238,17 @@ export async function runScanForPolygon(
       ? await loadRoomRentComparablesForScan(admin, listingIds)
       : new Map<string, import("@/lib/listing/summary-types").RentComparable[]>();
 
+  const serpaviById = useRoi
+    ? await fetchSerpaviForListings(
+        admin,
+        qualityResidential.map((l) => ({
+          id: l.id,
+          city: l.city,
+          postal_code: l.postal_code,
+        }))
+      )
+    : new Map();
+
   const passesWizard = (l: ListingRow) =>
     listingMatchesScanFilters(listingFilterCtx(l), norm);
 
@@ -263,13 +284,12 @@ export async function runScanForPolygon(
       .map((l) => {
         const price = Number(l.price);
         const inv = invMap.get(l.id);
-        const rentEst = inv?.rent_est != null ? Number(inv.rent_est) : null;
-        const rentConf = inv?.rent_confidence ?? null;
-        const compN = inv?.comparables_count != null ? Number(inv.comparables_count) : null;
         const discount =
           l.opportunity_discount_pct != null ? Number(l.opportunity_discount_pct) : null;
         const score = l.opportunity_score != null ? Number(l.opportunity_score) : null;
         if (!useRoi) {
+          const rentEst = inv?.rent_est != null ? Number(inv.rent_est) : null;
+          const compN = inv?.comparables_count != null ? Number(inv.comparables_count) : null;
           return {
             listing_id: l.id,
             roi_gross: null as number | null,
@@ -277,28 +297,34 @@ export async function runScanForPolygon(
             discount_pct: discount,
             opportunity_score: score,
             rent_est: rentEst,
-            rent_confidence: rentConf,
+            rent_confidence: inv?.rent_confidence ?? null,
+            rent_basis: null as string | null,
             comparables_count: compN,
             ranking_relaxed: relaxed,
           };
         }
-        const { roiGross: roi } = scanRankRoiForListing(
+        const ranked = scanRankRoiForListing(
           operation,
           price,
           l.bedrooms,
           inv,
           roomCompsById.get(l.id),
-          { preferStoredRoi: opts?.useRawRoi }
+          {
+            preferStoredRoi: opts?.useRawRoi,
+            serpavi: serpaviById.get(l.id) ?? null,
+            sqm: l.sqm,
+          }
         );
         return {
           listing_id: l.id,
-          roi_gross: roi,
+          roi_gross: ranked.roiGross,
           price,
           discount_pct: discount,
           opportunity_score: score,
-          rent_est: rentEst,
-          rent_confidence: rentConf,
-          comparables_count: compN,
+          rent_est: ranked.rentMonthly,
+          rent_confidence: ranked.rentConfidence,
+          rent_basis: ranked.rentBasis,
+          comparables_count: ranked.comparablesCount,
           ranking_relaxed: relaxed,
         };
       })
@@ -346,6 +372,7 @@ export async function runScanForPolygon(
           roi_gross: r.roi_gross,
           rent_est: r.rent_est,
           rent_confidence: r.rent_confidence,
+          rent_basis: (r as { rent_basis?: string | null }).rent_basis ?? null,
           comparables_count: r.comparables_count,
           ranking_relaxed: r.ranking_relaxed || relaxedRanking,
         }))

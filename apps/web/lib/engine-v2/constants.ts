@@ -1,5 +1,5 @@
 /** Versión activa del motor en sombra / preview. */
-export const ACTIVE_ENGINE_VERSION = "v2-shadow-0.4.0";
+export const ACTIVE_ENGINE_VERSION = "v2-shadow-0.4.2";
 
 export function isEngineV2Preview(): boolean {
   return (

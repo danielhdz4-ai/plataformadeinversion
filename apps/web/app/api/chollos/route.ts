@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
     }
     const { items: slice, totalHidden } = applyShowcaseLimit(redacted, ent);
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       items: slice,
       totalQualified,
       offset,
@@ -98,6 +98,8 @@ export async function GET(req: NextRequest) {
       preview: ent.previewMode,
       hiddenByPlan: totalHidden,
     });
+    res.headers.set("Cache-Control", "private, s-maxage=90, stale-while-revalidate=180");
+    return res;
   } catch (e) {
     const message = dbErrorFromUnknown(e);
     if (isLikelyUnreachable(message)) {

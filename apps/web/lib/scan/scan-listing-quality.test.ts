@@ -7,6 +7,15 @@ import {
 } from "./scan-listing-quality";
 
 describe("scan listing quality", () => {
+  it("rechaza geocode_quality null", () => {
+    const r = isEligibleForScanRanking(
+      { id: "z", price: 150_000, sqm: 80, geocode_quality: null, postal_code: "28013" },
+      { lng: -3.7, lat: 40.4 },
+      { centerLng: -3.7, centerLat: 40.4, radiusKm: 2, placeLabel: "Madrid" }
+    );
+    expect(r.ok).toBe(false);
+  });
+
   it("rechaza geocode_quality 5", () => {
     const r = isEligibleForScanRanking(
       {
@@ -21,6 +30,23 @@ describe("scan listing quality", () => {
     );
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("geo");
+  });
+
+  it("rechaza CP cuyo centroide está fuera del radio (pin engañoso)", () => {
+    const r = isEligibleForScanRanking(
+      {
+        id: "c",
+        price: 150_000,
+        sqm: 80,
+        geocode_quality: 4,
+        postal_code: "28033",
+      },
+      { lng: -3.7038, lat: 40.4168 },
+      { centerLng: -3.7038, centerLat: 40.4168, radiusKm: 2, placeLabel: "Madrid centro" },
+      { cpCentroid: { lat: 40.48, lng: -3.65 } }
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toBe("distance");
   });
 
   it("rechaza listing fuera del radio", () => {

@@ -15,7 +15,7 @@ import { VenderHomeSection } from "@/components/vender/VenderHomeSection";
 import { Testimonials, type Testimonial } from "@/components/marketing/Testimonials";
 import testimonials from "@/content/testimonials.json";
 import { FAQS } from "@/lib/marketing/copy";
-import { getHomeSnapshot } from "@/lib/marketing/snapshot";
+import { getHomePublicSnapshot } from "@/lib/marketing/home-public.server";
 import { organizationLd, pageMetadata, softwareApplicationLd, websiteLd } from "@/lib/seo";
 
 export const revalidate = 3600;
