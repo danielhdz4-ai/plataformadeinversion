@@ -2,8 +2,8 @@
 
 ## Flag
 
-- `SEO_LAUNCH=off` (default): landings L1–L5 con `noindex,follow`.
-- `SEO_LAUNCH=on`: solo indexan URLs que superan **≥ 15 inmuebles verificados** (confianza A/B, descuento verificado).
+- `SEO_LAUNCH=on` (**default**): landings L1–L5 con `index,follow`.
+- `SEO_LAUNCH=off`: fuerza `noindex,follow` (rollback temporal).
 
 ## URLs construidas (L1–L5)
 
@@ -26,7 +26,7 @@
 
 ## Sitemap
 
-- `indexableSeoPaths()` solo añade rutas si `SEO_LAUNCH=on` y umbral verificado.
+- `indexableSeoPaths()` lista L1–L5 si `SEO_LAUNCH` activo (umbral ≥15 solo calidad de tarjetas, no robots).
 
 ## Páginas para indexar (cuando gate + flag)
 

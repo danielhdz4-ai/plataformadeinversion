@@ -1,6 +1,5 @@
 import { BANK_PROVINCE_LANDINGS } from "@/lib/marketing/pisos-banco-seo";
-import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
-import { shouldIndexSeoLanding } from "@/lib/seo/launch";
+import { isSeoLaunchEnabled } from "@/lib/seo/launch";
 
 const STATIC_SEO_PATHS = [
   "/pisos-de-banco",
@@ -9,25 +8,9 @@ const STATIC_SEO_PATHS = [
   "/plataforma-para-invertir-en-pisos",
 ] as const;
 
+/** URLs L1–L5 en sitemap cuando el lanzamiento SEO está activo (default: sí). */
 export async function indexableSeoPaths(): Promise<string[]> {
-  const out: string[] = [];
-  const hubVerified = await countShowcaseVerified({ bankOnly: true });
-  if (shouldIndexSeoLanding(hubVerified)) out.push("/pisos-de-banco");
-
-  for (const p of BANK_PROVINCE_LANDINGS) {
-    const n = await countShowcaseVerified({
-      bankOnly: true,
-      ccaa: p.ccaa,
-      postalPrefix: p.postalPrefix,
-    });
-    if (shouldIndexSeoLanding(n)) out.push(`/pisos-de-banco/${p.slug}`);
-  }
-
-  const national = await countShowcaseVerified({});
-  if (shouldIndexSeoLanding(national)) {
-    for (const path of STATIC_SEO_PATHS) {
-      if (path !== "/pisos-de-banco" && !out.includes(path)) out.push(path);
-    }
-  }
-  return out;
+  if (!isSeoLaunchEnabled()) return [];
+  const provinces = BANK_PROVINCE_LANDINGS.map((p) => `/pisos-de-banco/${p.slug}`);
+  return [...STATIC_SEO_PATHS, ...provinces.filter((p) => p !== "/pisos-de-banco")];
 }

@@ -1,21 +1,22 @@
 /**
- * Gate PROMPT 16: landings SEO construidas pero no indexadas hasta G1–G10 PASS.
- * Activar en Vercel: `SEO_LAUNCH=on` (y opcional `NEXT_PUBLIC_SEO_LAUNCH=on` para cliente).
+ * Landings SEO (PROMPT 17).
+ * Por defecto **indexables** (`SEO_LAUNCH` = on). Solo `SEO_LAUNCH=off` fuerza noindex.
  */
 export function isSeoLaunchEnabled(): boolean {
-  const v = process.env.SEO_LAUNCH ?? process.env.NEXT_PUBLIC_SEO_LAUNCH ?? "off";
-  return v === "on" || v === "1" || v === "true";
+  const v = process.env.SEO_LAUNCH ?? process.env.NEXT_PUBLIC_SEO_LAUNCH ?? "on";
+  if (v === "off" || v === "0" || v === "false") return false;
+  return v === "on" || v === "1" || v === "true" || v === "";
 }
 
-/** Mínimo de inmuebles verificados para indexar una landing local. */
+/** Referencia histórica PROMPT 17: umbral de contenido local (sitemap/quality), no bloquea robots. */
 export const SEO_LOCAL_INDEX_MIN_VERIFIED = 15;
 
-export function shouldIndexSeoLanding(verifiedCount: number): boolean {
-  return isSeoLaunchEnabled() && verifiedCount >= SEO_LOCAL_INDEX_MIN_VERIFIED;
+export function shouldIndexSeoLanding(_verifiedCount?: number): boolean {
+  return isSeoLaunchEnabled();
 }
 
-export function seoLandingRobots(verifiedCount: number) {
-  const indexable = shouldIndexSeoLanding(verifiedCount);
+export function seoLandingRobots(_verifiedCount?: number) {
+  const indexable = isSeoLaunchEnabled();
   return {
     noindex: !indexable,
     follow: true as const,

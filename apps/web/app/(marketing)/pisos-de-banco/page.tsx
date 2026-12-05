@@ -53,8 +53,8 @@ export default async function PisosDeBancoHubPage() {
             ))}
           </ul>
           <p>
-            Solo indexamos una provincia cuando hay al menos 15 inmuebles verificados activos. Mientras tanto, la página
-            permanece en noindex hasta el lanzamiento SEO.
+            Ampliamos provincias cuando hay suficiente inventario verificado; las fichas mostradas siempre cumplen
+            confianza ≥ B y descuento verificado.
           </p>
         </>
       }
