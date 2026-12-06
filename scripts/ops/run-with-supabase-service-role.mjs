@@ -26,18 +26,33 @@ function loadEnv(path) {
   return out;
 }
 
+const cmd = process.argv.slice(2);
+if (cmd.length === 0) {
+  console.error("Uso: run-with-supabase-service-role.mjs <comando...>");
+  process.exit(1);
+}
+
+const passthroughKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+const passthroughUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? process.env.SUPABASE_URL?.trim();
+if (passthroughKey && passthroughUrl) {
+  const r = spawnSync(cmd[0], cmd.slice(1), {
+    stdio: "inherit",
+    env: process.env,
+    cwd: root,
+    shell: false,
+  });
+  process.exit(r.status ?? 1);
+}
+
 const env = { ...loadEnv(join(root, ".env.local")), ...loadEnv(join(root, "apps/web/.env.local")) };
 const token = env.SUPABASE_ACCESS_TOKEN?.trim();
 const ref = (env.SUPABASE_PROJECT_REF ?? "bwxyskymbgyaidhubhnt").trim();
 
 if (!token) {
-  console.error("Falta SUPABASE_ACCESS_TOKEN en .env.local");
-  process.exit(1);
-}
-
-const cmd = process.argv.slice(2);
-if (cmd.length === 0) {
-  console.error("Uso: run-with-supabase-service-role.mjs <comando...>");
+  console.error(
+    "Falta SUPABASE_ACCESS_TOKEN en .env.local (o SUPABASE_SERVICE_ROLE_KEY en el entorno)"
+  );
   process.exit(1);
 }
 
