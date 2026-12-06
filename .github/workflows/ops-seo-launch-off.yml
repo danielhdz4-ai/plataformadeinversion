@@ -1,0 +1,31 @@
+name: Ops — SEO_LAUNCH off + deploy prod
+
+on:
+  repository_dispatch:
+    types: [seo-launch-off]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seo-off:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: SEO_LAUNCH y NEXT_PUBLIC_SEO_LAUNCH en off (Vercel)
+        run: node scripts/ops/vercel-seo-launch-off.mjs
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Deploy producción (build con noindex)
+        id: deploy
+        run: echo "id=$(node scripts/ops/deploy-main.mjs)" >> "$GITHUB_OUTPUT"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Esperar READY
+        run: node scripts/ops/vercel-wait.mjs "${{ steps.deploy.outputs.id }}"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

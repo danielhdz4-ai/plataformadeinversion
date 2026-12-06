@@ -1,6 +1,8 @@
 name: Launch gate — ENGINE v2 sync 0.4.2
 
 on:
+  repository_dispatch:
+    types: [engine-v2-full-sync]
   workflow_dispatch:
     inputs:
       shadow_pages:
@@ -15,6 +17,10 @@ on:
         description: "IDs extra (coma), p. ej. AS-363"
         required: false
         default: "ee6192ee-c8d8-4e7e-aac6-d61791295de9"
+
+permissions:
+  contents: read
+  actions: write
 
 jobs:
   engine-sync:
@@ -40,8 +46,8 @@ jobs:
       - name: Resolver páginas shadow
         id: pages
         run: |
-          FULL="${{ github.event.inputs.full_catalog }}"
-          RAW="${{ github.event.inputs.shadow_pages }}"
+          FULL="${{ github.event.inputs.full_catalog || github.event.client_payload.full_catalog || 'true' }}"
+          RAW="${{ github.event.inputs.shadow_pages || github.event.client_payload.shadow_pages || 'auto' }}"
           if [ "$FULL" = "true" ] || [ "$RAW" = "auto" ]; then
             PAGES=$(node scripts/ops/compute-engine-shadow-pages.mjs | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>console.log(JSON.parse(s).pages))")
           else
@@ -56,7 +62,7 @@ jobs:
         id: ids
         run: |
           TOP=$(node scripts/ops/collect-priority-listing-ids.mjs 2>/dev/null | head -1)
-          EXTRA="${{ github.event.inputs.listing_ids }}"
+          EXTRA="${{ github.event.inputs.listing_ids || github.event.client_payload.listing_ids || 'ee6192ee-c8d8-4e7e-aac6-d61791295de9' }}"
           MERGED=$(echo "${TOP},${EXTRA}" | tr ',' '\n' | sed '/^$/d' | sort -u | paste -sd, -)
           echo "merged=${MERGED}" >> "$GITHUB_OUTPUT"
         env:
@@ -109,6 +115,12 @@ jobs:
           ENGINE_VERSION: v2-shadow-0.4.2
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Disparar precompute ROI
+        if: success()
+        run: gh workflow run precompute-roi.yml --repo danielhdz4-ai/plataformadeinversion
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Resumen workflow
         run: |

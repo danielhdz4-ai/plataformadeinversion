@@ -1,0 +1,37 @@
+name: Ops — P0 pipeline (SEO off → sync ENGINE → ROI)
+
+on:
+  repository_dispatch:
+    types: [p0-pipeline]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  seo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/ops/vercel-seo-launch-off.mjs
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - id: deploy
+        run: echo "id=$(node scripts/ops/deploy-main.mjs)" >> "$GITHUB_OUTPUT"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - run: node scripts/ops/vercel-wait.mjs "${{ steps.deploy.outputs.id }}"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+  engine-sync:
+    needs: seo
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run launch-gate-engine-sync.yml -R danielhdz4-ai/plataformadeinversion -f full_catalog=true -f shadow_pages=auto
+        env:
+          GH_TOKEN: ${{ github.token }}
