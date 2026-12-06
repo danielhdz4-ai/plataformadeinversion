@@ -35,7 +35,11 @@ import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
 import { ACTIVE_ENGINE_VERSION, isEngineV2Active, isEngineV2Preview } from "@/lib/engine-v2/constants";
-import { applyV2FeedPolicy, rankEscaparateCards } from "@/lib/engine-v2/feed-ranking";
+import {
+  applyV2FeedPolicy,
+  cardHasSyncedEngineV2,
+  rankEscaparateCards,
+} from "@/lib/engine-v2/feed-ranking";
 
 /**
  * Escaparate de Oportunidades.
@@ -343,8 +347,8 @@ const cachedNationalStoredCards = unstable_cache(
     const rows = await mergeEscaparateRows(admin, undefined, rowLimit);
     return rows.map(rowToCard);
   },
-  ["api-opportunities-stored-national-v3-v2-gate"],
-  { revalidate: 30 }
+  ["api-opportunities-stored-national-v4-synced-v2"],
+  { revalidate: 45 }
 );
 
 async function summarizeOne(
@@ -362,9 +366,22 @@ async function summarizeOne(
       postal_code: row.postal_code as string | null,
       city: row.city as string | null,
       ccaa: row.ccaa as string | null,
+      property_kind: row.property_kind as string | null,
       source_portal: row.source_portal as string | null,
       source_url: row.source_url as string | null,
       scraped_at: row.scraped_at as string | null,
+      opportunity_score:
+        row.opportunity_score != null ? Number(row.opportunity_score) : null,
+      opportunity_discount_pct:
+        row.opportunity_discount_pct != null ? Number(row.opportunity_discount_pct) : null,
+      opportunity_valuation_mid:
+        row.opportunity_valuation_mid != null ? Number(row.opportunity_valuation_mid) : null,
+      opportunity_computed_at: row.opportunity_computed_at as string | null,
+      is_opportunity: row.is_opportunity as boolean | null,
+      opportunity_engine_version: row.opportunity_engine_version as string | null,
+      opportunity_discount_verified: row.opportunity_discount_verified as boolean | null,
+      opportunity_needs_review: row.opportunity_needs_review as boolean | null,
+      opportunity_data_confidence: row.opportunity_data_confidence as string | null,
       listing_investment: inv,
     },
   ]);
@@ -472,7 +489,13 @@ export async function GET(req: NextRequest) {
 
     const ent = await entPromise;
     if (isEngineV2Active()) {
-      const analysisMap = await loadAnalysisByListingIds(items.map((i) => i.id));
+      const needAnalysisIds = items
+        .filter((c) => !cardHasSyncedEngineV2(c))
+        .map((c) => c.id);
+      const analysisMap =
+        needAnalysisIds.length > 0
+          ? await loadAnalysisByListingIds(needAnalysisIds)
+          : new Map();
       items = rankEscaparateCards(
         items.map((c) => applyV2FeedPolicy(c, analysisMap.get(c.id)))
       );

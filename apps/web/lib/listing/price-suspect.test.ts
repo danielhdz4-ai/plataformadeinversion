@@ -9,6 +9,8 @@ describe("isPriceSuspect", () => {
 
   it("marca 15.000 € y 1 € por lista mínima", () => {
     expect(isPriceSuspect(15_000)).toBe(true);
+    expect(isPriceSuspect(19_000)).toBe(true);
+    expect(isPriceSuspect(20_000)).toBe(true);
     expect(isPriceSuspect(1)).toBe(true);
     expect(isPriceSuspect(15_001)).toBe(false);
   });

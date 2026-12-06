@@ -17,6 +17,11 @@ export type FeedCard = {
   engineScore?: number | null;
 };
 
+/** Campos v2 ya publicados en `listings` (tras sync-engine-v2-to-listings). */
+export function cardHasSyncedEngineV2(card: FeedCard): boolean {
+  return card.scoreVersion === ACTIVE_ENGINE_VERSION && card.dataConfidence != null;
+}
+
 /** Sin fila v2: no mostrar descuento ni score alto (legacy engañoso). */
 export function legacyCardWithoutV2Analysis<T extends FeedCard>(card: T): T {
   const clean = sanitizeOpportunityFields({
@@ -40,6 +45,50 @@ export function legacyCardWithoutV2Analysis<T extends FeedCard>(card: T): T {
   };
 }
 
+function applyG2EscaparateDisplay<T extends FeedCard>(applied: T): T | null {
+  if (applied.needsReview) return null;
+  const verified = Boolean(applied.discountVerified);
+  const conf = String(applied.dataConfidence ?? "").toUpperCase();
+  if (!verified) {
+    applied.discountPct = null;
+    if ((applied.score ?? 0) >= 85) {
+      applied.score = applied.score != null ? Math.min(84, applied.score) : null;
+    }
+  }
+  if (verified && conf !== "A" && conf !== "B") {
+    applied.discountVerified = false;
+    applied.discountPct = null;
+  }
+  return applied;
+}
+
+/** Usa columnas oportunidad en listings cuando listing_analysis no viene en el lote. */
+export function applySyncedV2FeedPolicy<T extends FeedCard>(card: T): (T & FeedCard) | null {
+  if (card.scoreVersion !== ACTIVE_ENGINE_VERSION) return legacyCardWithoutV2Analysis(card);
+  if (card.needsReview) return null;
+
+  const conf = String(card.dataConfidence ?? "").toUpperCase();
+  const trustedVerified =
+    Boolean(card.discountVerified) && (conf === "A" || conf === "B");
+
+  let score = card.score;
+  if (score != null && score >= 85 && (card.roi == null || card.roi <= 0)) score = null;
+  if (score != null && score >= 85 && !trustedVerified) score = Math.min(score, 84);
+
+  const applied = {
+    ...card,
+    score,
+    engineScore: score,
+    discountPct: trustedVerified ? card.discountPct : null,
+    valuationMid: card.valuationMid,
+    discountVerified: trustedVerified,
+    dataConfidence: card.dataConfidence ?? null,
+    needsReview: Boolean(card.needsReview),
+    scoreVersion: ACTIVE_ENGINE_VERSION,
+  };
+  return applyG2EscaparateDisplay(applied);
+}
+
 export function applyV2FeedPolicy<T extends FeedCard>(
   card: T,
   analysis: ListingAnalysisRow | undefined
@@ -48,19 +97,10 @@ export function applyV2FeedPolicy<T extends FeedCard>(
     if (analysis.needs_review) return null;
     if (analysis.engine_version !== ACTIVE_ENGINE_VERSION) return null;
     const applied = applyAnalysisToCard(card, analysis);
-    const verified = Boolean(applied.discountVerified);
-    const conf = String(applied.dataConfidence ?? "").toUpperCase();
-    if (!verified) {
-      applied.discountPct = null;
-      if ((applied.score ?? 0) >= 85) {
-        applied.score = applied.score != null ? Math.min(84, applied.score) : null;
-      }
-    }
-    if (verified && conf !== "A" && conf !== "B") {
-      applied.discountVerified = false;
-      applied.discountPct = null;
-    }
-    return applied;
+    return applyG2EscaparateDisplay(applied);
+  }
+  if (cardHasSyncedEngineV2(card)) {
+    return applySyncedV2FeedPolicy(card);
   }
   return legacyCardWithoutV2Analysis(card);
 }
@@ -74,6 +114,10 @@ export function rankEscaparateCards<T extends FeedCard>(cards: (T | null)[]): T[
     const ah = a.scoreVersion === ACTIVE_ENGINE_VERSION ? 1 : 0;
     const bh = b.scoreVersion === ACTIVE_ENGINE_VERSION ? 1 : 0;
     if (bh !== ah) return bh - ah;
+    const confRank = (c: string | null | undefined) =>
+      c === "A" ? 2 : c === "B" ? 1 : 0;
+    const dc = confRank(b.dataConfidence) - confRank(a.dataConfidence);
+    if (dc !== 0) return dc;
     return (b.score ?? 0) - (a.score ?? 0);
   });
 }

@@ -18,9 +18,19 @@ export type ListingRowForSummary = {
   postal_code: string | null;
   city: string | null;
   ccaa: string | null;
+  property_kind?: string | null;
   source_portal?: string | null;
   source_url?: string | null;
   scraped_at?: string | null;
+  opportunity_score?: number | null;
+  opportunity_discount_pct?: number | null;
+  opportunity_valuation_mid?: number | null;
+  opportunity_computed_at?: string | null;
+  is_opportunity?: boolean | null;
+  opportunity_engine_version?: string | null;
+  opportunity_discount_verified?: boolean | null;
+  opportunity_needs_review?: boolean | null;
+  opportunity_data_confidence?: string | null;
   listing_investment?: {
     rent_est: number | null;
     roi_gross: number | null;
@@ -80,10 +90,20 @@ export async function buildSummariesBatch(
         sqm: resolveListingSqm(row.sqm, row.title),
         postal_code: row.postal_code,
         ccaa: row.ccaa,
+        property_kind: row.property_kind,
         source_portal: row.source_portal,
         title: row.title,
         source_url: row.source_url,
         scraped_at: row.scraped_at,
+        opportunity_score: row.opportunity_score,
+        opportunity_discount_pct: row.opportunity_discount_pct,
+        opportunity_valuation_mid: row.opportunity_valuation_mid,
+        opportunity_computed_at: row.opportunity_computed_at,
+        is_opportunity: row.is_opportunity,
+        opportunity_engine_version: row.opportunity_engine_version,
+        opportunity_discount_verified: row.opportunity_discount_verified,
+        opportunity_needs_review: row.opportunity_needs_review,
+        opportunity_data_confidence: row.opportunity_data_confidence,
         listing_investment: inv
           ? {
               rent_est: inv.rent_est,
