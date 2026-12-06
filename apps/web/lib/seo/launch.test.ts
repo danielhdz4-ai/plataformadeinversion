@@ -20,8 +20,8 @@ describe("launch flags", () => {
     expect(isHomeVerifiedShowcaseEnabled()).toBe(false);
   });
 
-  it("landings SEO indexables aunque SEO_LAUNCH off", () => {
+  it("landings noindex con SEO_LAUNCH off", () => {
     process.env.SEO_LAUNCH = "off";
-    expect(seoLandingRobots()).toEqual({ noindex: false, follow: true });
+    expect(seoLandingRobots()).toEqual({ noindex: true, follow: true });
   });
 });
