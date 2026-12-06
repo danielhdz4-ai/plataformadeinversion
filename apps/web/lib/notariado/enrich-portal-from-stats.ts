@@ -23,6 +23,9 @@ export function enrichNotaryPortal(
     operationsCount: number | null;
     period: string | null;
     postalCode?: string | null;
+    avgPrice?: number | null;
+    avgSurface?: number | null;
+    esEstimado?: boolean;
   }
 ): NotaryPortalStats | null {
   const labels =
@@ -38,13 +41,17 @@ export function enrichNotaryPortal(
     if ((!sales || sales.length < 2) && agg.operationsCount != null && agg.operationsCount > 0) {
       return {
         ...portal,
+        esEstimado: agg.esEstimado ?? portal.esEstimado,
         monthly: {
           ...portal.monthly,
           salesCount: synthesizeMonthlySales(labels, agg.operationsCount),
         },
       };
     }
-    return portal;
+    return {
+      ...portal,
+      esEstimado: agg.esEstimado ?? portal.esEstimado,
+    };
   }
 
   if (agg.priceM2 == null || !Number.isFinite(agg.priceM2) || agg.priceM2 <= 0) {
@@ -58,6 +65,37 @@ export function enrichNotaryPortal(
       : [];
 
   const ops = agg.operationsCount ?? salesCount.reduce((a, b) => a + b, 0);
+  const avgSurface =
+    agg.avgSurface != null && agg.avgSurface > 0
+      ? Math.round(agg.avgSurface)
+      : portal?.summary?.avgSurface && portal.summary.avgSurface > 0
+        ? Math.round(portal.summary.avgSurface)
+        : null;
+  const avgAmount =
+    agg.avgPrice != null && agg.avgPrice > 0
+      ? Math.round(agg.avgPrice)
+      : avgSurface != null && avgSurface > 0
+        ? Math.round(agg.priceM2! * avgSurface)
+        : portal?.summary?.avgAmount && portal.summary.avgAmount > 0
+          ? Math.round(portal.summary.avgAmount)
+          : null;
+
+  const summary = portal?.summary ?? {
+    priceM2: Math.round(agg.priceM2!),
+    salesCount: ops,
+    avgAmount: avgAmount ?? 0,
+    avgSurface: avgSurface ?? 0,
+  };
+  if (avgAmount != null && avgAmount > 0) summary.avgAmount = avgAmount;
+  if (avgSurface != null && avgSurface > 0) summary.avgSurface = avgSurface;
+
+  const monthlyAmount =
+    avgSurface != null && avgSurface > 0
+      ? priceM2.map((m2) => Math.round(m2 * avgSurface))
+      : summary.avgAmount > 0
+        ? priceM2.map(() => summary.avgAmount)
+        : [];
+
   return {
     source: "penotariado",
     postalCode: portal?.postalCode ?? agg.postalCode ?? "",
@@ -69,19 +107,16 @@ export function enrichNotaryPortal(
       propertyType: "Vivienda",
       constructionType: "Todas",
     },
-    summary: portal?.summary ?? {
-      priceM2: Math.round(agg.priceM2!),
-      salesCount: ops,
-      avgAmount: 0,
-      avgSurface: 0,
-    },
+    summary,
     monthly: {
       labels,
       priceM2,
       salesCount,
-      avgAmount: priceM2.map((m2) => Math.round(m2 * 90)),
+      avgAmount: monthlyAmount,
     },
     additional: portal?.additional,
     sourceUrl: portal?.sourceUrl ?? "https://penotariado.com/",
+    esEstimado: agg.esEstimado ?? portal?.esEstimado,
+    seriesIsSynthesized: true,
   };
 }

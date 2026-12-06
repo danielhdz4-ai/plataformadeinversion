@@ -12,8 +12,17 @@ export function NotariadoPortalPanel({ portal }: { portal: NotaryPortalStats }) 
 
   return (
     <div className="space-y-3">
+      {portal.esEstimado ? (
+        <p className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-ink">
+          <strong className="text-amber-200">Referencia de mercado (estimada).</strong> Estos KPIs salen de
+          la mediana de anuncios activos en el CP, no del informe oficial del notariado. Las series mensuales
+          pueden ser orientativas hasta importar datos de penotariado.com.
+        </p>
+      ) : null}
       <MetricSection
-        title="Portal estadístico del Notariado"
+        title={
+          portal.esEstimado ? "Mercado del CP (estimado)" : "Portal estadístico del Notariado"
+        }
         hint={`${periodLabel(portal)} · informe ${portal.reportDate}`}
         action={
           <a
@@ -47,6 +56,11 @@ export function NotariadoPortalPanel({ portal }: { portal: NotaryPortalStats }) 
         </div>
       </MetricSection>
 
+      {portal.seriesIsSynthesized ? (
+        <p className="text-[10px] text-ink-muted">
+          Sin histórico mensual notarial para este CP — gráficos con el €/m² actual como referencia plana.
+        </p>
+      ) : null}
       <MetricSection title="Evolución precio €/m² · 12 meses">
         <div className="pb-2">
           <MonthlyBarChart
