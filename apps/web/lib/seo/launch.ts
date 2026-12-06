@@ -24,14 +24,14 @@ export function isHomeVerifiedShowcaseEnabled(): boolean {
 /** Referencia histórica PROMPT 17: umbral de contenido local (sitemap/quality), no bloquea robots. */
 export const SEO_LOCAL_INDEX_MIN_VERIFIED = 15;
 
+/** Landings L1–L5: siempre indexables (ya en índice de Google; no atar a SEO_LAUNCH). */
 export function shouldIndexSeoLanding(_verifiedCount?: number): boolean {
-  return isSeoLaunchEnabled();
+  return true;
 }
 
 export function seoLandingRobots(_verifiedCount?: number) {
-  const indexable = isSeoLaunchEnabled();
   return {
-    noindex: !indexable,
+    noindex: false,
     follow: true as const,
   };
 }

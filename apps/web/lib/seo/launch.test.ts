@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { isHomeVerifiedShowcaseEnabled, isSeoLaunchEnabled } from "./launch";
+import { isHomeVerifiedShowcaseEnabled, isSeoLaunchEnabled, seoLandingRobots } from "./launch";
 
 describe("launch flags", () => {
   const saved = { ...process.env };
@@ -18,5 +18,10 @@ describe("launch flags", () => {
     process.env.HOME_VERIFIED = "off";
     process.env.VERCEL_ENV = "production";
     expect(isHomeVerifiedShowcaseEnabled()).toBe(false);
+  });
+
+  it("landings SEO indexables aunque SEO_LAUNCH off", () => {
+    process.env.SEO_LAUNCH = "off";
+    expect(seoLandingRobots()).toEqual({ noindex: false, follow: true });
   });
 });
