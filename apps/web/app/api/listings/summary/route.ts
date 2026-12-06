@@ -156,7 +156,7 @@ export async function POST(req: NextRequest) {
       : row.listing_investment;
     const itpPct = await fetchItpPctForCcaa(supabase, row.ccaa as string | null);
     const allComps = comparablesById.get(row.id) ?? [];
-    let summary = buildListingSummary(
+    const summary = buildListingSummary(
       {
         id: row.id,
         price: Number(row.price),
