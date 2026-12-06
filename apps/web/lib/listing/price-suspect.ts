@@ -7,8 +7,8 @@ export const PRICE_SUSPECT_MIN_PORTAL_REPEATS = 5;
 export const PRICE_SUSPECT_LARGE_SQM = 350;
 export const PRICE_SUSPECT_LOW_EUR_M2 = 80;
 
-/** Legacy: exclusiones mínimas en queries SQL (1 €, 15.000 € redondo). */
-export const PLACEHOLDER_ROUND_PRICES = [1, 15_000] as const;
+/** Legacy: exclusiones mínimas en queries SQL (importes placeholder recurrentes). */
+export const PLACEHOLDER_ROUND_PRICES = [1, 15_000, 19_000, 20_000] as const;
 
 export function isRoundListingPrice(price: number): boolean {
   if (!Number.isFinite(price) || price < 1_000) return false;

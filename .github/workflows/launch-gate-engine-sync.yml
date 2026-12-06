@@ -4,9 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       shadow_pages:
-        description: "Páginas shadow (×500 listings)"
+        description: "Páginas shadow (×500 listings) o 'auto'"
         required: false
         default: "12"
+      full_catalog:
+        description: "Calcular páginas para cubrir ventas activas"
+        required: false
+        default: "false"
       listing_ids:
         description: "IDs extra (coma), p. ej. AS-363"
         required: false
@@ -15,7 +19,7 @@ on:
 jobs:
   engine-sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -32,6 +36,21 @@ jobs:
           pnpm --filter @pi/engine build
           pnpm --filter @pi/engine test
         # ~3–5 min
+
+      - name: Resolver páginas shadow
+        id: pages
+        run: |
+          FULL="${{ github.event.inputs.full_catalog }}"
+          RAW="${{ github.event.inputs.shadow_pages }}"
+          if [ "$FULL" = "true" ] || [ "$RAW" = "auto" ]; then
+            PAGES=$(node scripts/ops/compute-engine-shadow-pages.mjs | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>console.log(JSON.parse(s).pages))")
+          else
+            PAGES="${RAW:-12}"
+          fi
+          echo "pages=${PAGES}" >> "$GITHUB_OUTPUT"
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
       - name: Resolver LISTING_IDS (top 100 feed + input)
         id: ids
@@ -59,7 +78,7 @@ jobs:
           ENGINE_V2: "1"
           ENGINE_VERSION: v2-shadow-0.4.2
           ENGINE_SHADOW_LIMIT: "500"
-          ENGINE_SHADOW_PAGES: ${{ github.event.inputs.shadow_pages }}
+          ENGINE_SHADOW_PAGES: ${{ steps.pages.outputs.pages }}
           ENGINE_V2_SYNC_LISTINGS: "0"
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -84,9 +103,16 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
+      - name: Cobertura v2 post-sync
+        run: node scripts/ops/report-engine-v2-coverage.mjs || true
+        env:
+          ENGINE_VERSION: v2-shadow-0.4.2
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
       - name: Resumen workflow
         run: |
-          echo "## Launch gate ENGINE sync (est. 20–45 min según shadow_pages)" >> "$GITHUB_STEP_SUMMARY"
+          echo "## Launch gate ENGINE sync (páginas: ${{ steps.pages.outputs.pages }})" >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
           echo "${{ steps.verify.outputs.summary }}" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
