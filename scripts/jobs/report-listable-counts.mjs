@@ -38,7 +38,10 @@ console.log(
   })
 );
 
-if ((listable ?? 0) < 100) {
-  console.warn("WARN: pocos listables; revisar listing_investment / opportunity_*");
+if ((listable ?? 0) === 0) {
+  console.error("FAIL: ningún listing is_listable=true");
   process.exit(1);
+}
+if ((listable ?? 0) < 100) {
+  console.warn("WARN: pocos listables; criterio estricto o datos incompletos");
 }

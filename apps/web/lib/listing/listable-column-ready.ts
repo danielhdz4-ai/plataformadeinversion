@@ -1,6 +1,8 @@
+import { countListableTrue } from "@/lib/listing/backfill-listable.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 let cache: { ready: boolean; checkedAt: number } | null = null;
+let listableCountCache: { count: number; checkedAt: number } | null = null;
 const CACHE_MS = 60_000;
 
 /** PostgREST / Postgres cuando la migración aún no está aplicada. */
@@ -40,12 +42,34 @@ export async function isListableColumnReady(): Promise<boolean> {
 /** Solo filtra por listable cuando la columna existe (evita 500 en prod pre-migración). */
 export function withListableFilter<Q extends { eq: (column: string, value: boolean) => Q }>(
   query: Q,
-  columnReady: boolean
+  applyFilter: boolean
 ): Q {
-  return columnReady ? query.eq("is_listable", true) : query;
+  return applyFilter ? query.eq("is_listable", true) : query;
+}
+
+/**
+ * Filtra por `is_listable` solo si la columna existe y hay al menos un listable
+ * (evita escaparate vacío tras migración antes del backfill).
+ */
+export async function shouldFilterFeedByListable(): Promise<boolean> {
+  const ready = await isListableColumnReady();
+  if (!ready) return false;
+  const now = Date.now();
+  if (listableCountCache && now - listableCountCache.checkedAt < CACHE_MS) {
+    return listableCountCache.count > 0;
+  }
+  try {
+    const admin = createAdminClient();
+    const count = (await countListableTrue(admin)) ?? 0;
+    listableCountCache = { count, checkedAt: now };
+    return count > 0;
+  } catch {
+    return false;
+  }
 }
 
 /** Invalida caché (tests). */
 export function resetListableColumnReadyCache(): void {
   cache = null;
+  listableCountCache = null;
 }

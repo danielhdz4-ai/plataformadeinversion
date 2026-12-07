@@ -8,7 +8,7 @@ import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient } from "@/lib/supabase/request-client";
 import { NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
-import { isListableColumnReady } from "@/lib/listing/listable-column-ready";
+import { shouldFilterFeedByListable } from "@/lib/listing/listable-column-ready";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -34,9 +34,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     );
   }
 
-  const listableColumnReady = await isListableColumnReady();
+  const listableFilterActive = await shouldFilterFeedByListable();
   const listable = (data as { is_listable?: boolean }).is_listable;
-  if (listableColumnReady && listable === false && !isAdmin) {
+  if (listableFilterActive && listable === false && !isAdmin) {
     return NextResponse.json(
       { error: "Inmueble no disponible en el catálogo público.", code: "NOT_LISTABLE" },
       { status: 404 }

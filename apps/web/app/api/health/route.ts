@@ -1,3 +1,4 @@
+import { countListableTrue } from "@/lib/listing/backfill-listable.server";
 import { isListableColumnReady } from "@/lib/listing/listable-column-ready";
 import { probeSupabase, probeSupabaseLight, supabaseHostFromEnv } from "@/lib/ops/verify-supabase";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
   let spatialRpcReady = false;
   let spatialRpcError: string | null = null;
   let listableColumnReady: boolean | null = null;
+  let listableTrueCount: number | null = null;
   let lastScrapeRun: { started_at: string; status: string } | null = null;
   let schemaError: string | null = probe.error;
   let listingsCount = probe.listingsCount;
@@ -67,6 +69,9 @@ export async function GET(req: NextRequest) {
         }
       }
       listableColumnReady = await isListableColumnReady();
+      if (listableColumnReady) {
+        listableTrueCount = await countListableTrue(admin);
+      }
     } catch (e) {
       schemaError = e instanceof Error ? e.message : String(e);
     }
@@ -87,6 +92,7 @@ export async function GET(req: NextRequest) {
     spatialRpcReady,
     spatialRpcError,
     listableColumnReady,
+    listableTrueCount,
     /** Si false, comparables espaciales no fiables → renta/ROI apoyados en SERPAVI/heurística. */
     rentComparablesSpatial: spatialRpcReady ? "rpc_ok" : spatialRpcError ? "fallback_serpavi" : "unknown",
     schemaError,

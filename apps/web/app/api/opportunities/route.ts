@@ -55,6 +55,7 @@ import {
 } from "@/lib/opportunities/feed-cursor";
 import {
   isListableColumnReady,
+  shouldFilterFeedByListable,
   withListableFilter,
 } from "@/lib/listing/listable-column-ready";
 
@@ -371,7 +372,7 @@ async function mergeEscaparateRows(
 const cachedNationalStoredCards = unstable_cache(
   async (rowLimit: number) => {
     const admin = createAdminClient();
-    const listableReady = await isListableColumnReady();
+    const listableReady = await shouldFilterFeedByListable();
     const rows = await mergeEscaparateRows(admin, undefined, rowLimit, listableReady);
     return rows.map(rowToCard);
   },
@@ -522,7 +523,8 @@ export async function GET(req: NextRequest) {
     }
 
     const entPromise = loadEntitlements();
-    const listableReady = await isListableColumnReady();
+    const listableColumnReady = await isListableColumnReady();
+    const listableReady = await shouldFilterFeedByListable();
 
     let items: ReturnType<typeof rowToCard>[];
     let source: "stored" | "fallback" | "escaparate" | "national" = "national";
@@ -641,7 +643,8 @@ export async function GET(req: NextRequest) {
       showcaseLimit: ent.showcaseLimit,
       hiddenByPlan: packaged.hiddenByPlan,
       engineV2Preview: isEngineV2Preview(),
-      listableColumnReady: listableReady,
+      listableColumnReady,
+      listableFilterActive: listableReady,
     });
   } catch (e) {
     const message = dbErrorFromUnknown(e);

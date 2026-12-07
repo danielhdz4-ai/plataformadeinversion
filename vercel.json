@@ -9,12 +9,14 @@
     { "path": "/api/cron/scrape-cp-rotate", "schedule": "15 4 * * *" },
     { "path": "/api/cron/scrape-rent-rotate", "schedule": "45 4 * * *" },
     { "path": "/api/cron/platform-keepalive", "schedule": "0 5 * * *" },
+    { "path": "/api/cron/backfill-listable", "schedule": "5,20,35,50 * * * *" },
     { "path": "/api/cron/alerts?freq=instant", "schedule": "0 6 * * *" },
     { "path": "/api/cron/alerts?freq=daily", "schedule": "0 7 * * *" },
     { "path": "/api/cron/alerts?freq=weekly", "schedule": "0 8 * * 1" }
   ],
   "functions": {
     "app/api/cron/alerts/route.ts": { "maxDuration": 300 },
+    "app/api/cron/backfill-listable/route.ts": { "maxDuration": 300 },
     "app/api/cron/scrape-cp-rotate/route.ts": {
       "maxDuration": 300,
       "includeFiles": "lib/scraper-runtime/**"

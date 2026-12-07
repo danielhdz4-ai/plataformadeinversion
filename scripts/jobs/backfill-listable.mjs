@@ -25,6 +25,7 @@ for (;;) {
     )
     .eq("status", "active")
     .eq("operation", "sale")
+    .is("listable_reason", null)
     .order("id")
     .range(offset, offset + pageSize - 1);
 

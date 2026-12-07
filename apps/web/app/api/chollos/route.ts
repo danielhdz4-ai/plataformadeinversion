@@ -1,5 +1,8 @@
 import { loadNationalChollosFeed } from "@/lib/chollos/chollos-feed.server";
-import { isListableColumnReady } from "@/lib/listing/listable-column-ready";
+import {
+  isListableColumnReady,
+  shouldFilterFeedByListable,
+} from "@/lib/listing/listable-column-ready";
 import {
   CHOLLOS_PRICE_MAX_DEFAULT,
   CHOLLOS_PRICE_MIN_DEFAULT,
@@ -58,6 +61,7 @@ export async function GET(req: NextRequest) {
 
     const withPins = p.get("pins") !== "0";
     const listableColumnReady = await isListableColumnReady();
+    const listableFilterActive = await shouldFilterFeedByListable();
 
     const { items, totalQualified, hasMore } = await loadNationalChollosFeed(supabase, {
       limit,
@@ -68,7 +72,7 @@ export async function GET(req: NextRequest) {
       priceMin,
       priceMax,
       strategy,
-      listableColumnReady,
+      listableColumnReady: listableFilterActive,
     });
 
     const redacted = items.map((i) => redactSourceUrl(i, ent));

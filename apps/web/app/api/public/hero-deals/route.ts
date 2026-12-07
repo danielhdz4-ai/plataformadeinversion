@@ -1,6 +1,6 @@
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { listingWithinFreshWindow } from "@/lib/listing/opportunity-qualify";
-import { isListableColumnReady, withListableFilter } from "@/lib/listing/listable-column-ready";
+import { shouldFilterFeedByListable, withListableFilter } from "@/lib/listing/listable-column-ready";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -21,7 +21,7 @@ const HERO_SQM_MIN = 45;
 
 export async function GET() {
   const supabase = await createClient();
-  const listableReady = await isListableColumnReady();
+  const listableReady = await shouldFilterFeedByListable();
 
   let q = supabase
     .from("listings")
