@@ -19,17 +19,20 @@ export async function GET(req: NextRequest) {
   let schemaError: string | null = probe.error;
   let listingsCount = probe.listingsCount;
 
-  if (probe.reachable && !lite) {
+  if (probe.reachable) {
     try {
       const admin = createAdminClient();
-      const { data: runs } = await admin
-        .from("scrape_runs")
-        .select("started_at, status")
-        .order("started_at", { ascending: false })
-        .limit(1);
-      lastScrapeRun = runs?.[0] ?? null;
+      if (!lite) {
+        const { data: runs } = await admin
+          .from("scrape_runs")
+          .select("started_at, status")
+          .order("started_at", { ascending: false })
+          .limit(1);
+        lastScrapeRun = runs?.[0] ?? null;
+      }
 
-      if ((probe.listingsCount ?? 0) > 0) {
+      const countForSpatial = probe.listingsCount ?? listingsCount ?? 0;
+      if (countForSpatial > 0) {
         const { data: sample } = await admin
           .from("listings")
           .select("id")
@@ -44,6 +47,7 @@ export async function GET(req: NextRequest) {
             lim: 1,
           });
           spatialRpcReady = !rpcErr;
+          if (rpcErr) schemaError = rpcErr.message;
         }
       }
     } catch (e) {

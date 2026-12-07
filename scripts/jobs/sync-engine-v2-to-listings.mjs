@@ -3,6 +3,7 @@
  * Pagina todo `listing_analysis` de la versión activa.
  */
 import { createClient } from "@supabase/supabase-js";
+import { computeListable } from "./lib/compute-listable.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -50,6 +51,26 @@ for (;;) {
       score != null &&
       score >= 45 &&
       disc >= 10;
+    const { data: listingRow } = await supabase
+      .from("listings")
+      .select(
+        "price, sqm, title, property_kind, listing_investment(rent_est, roi_gross)"
+      )
+      .eq("id", a.listing_id)
+      .maybeSingle();
+    const inv = Array.isArray(listingRow?.listing_investment)
+      ? listingRow.listing_investment[0]
+      : listingRow?.listing_investment;
+    const listable = computeListable({
+      price: Number(listingRow?.price ?? 0),
+      sqm: listingRow?.sqm != null ? Number(listingRow.sqm) : null,
+      rentEst: inv?.rent_est != null ? Number(inv.rent_est) : null,
+      roiGross: inv?.roi_gross != null ? Number(inv.roi_gross) : null,
+      opportunityScore: score,
+      opportunityValuationMid: a.valuation_mid,
+      opportunityDiscountPct: disc,
+    });
+
     const { error: up } = await supabase
       .from("listings")
       .update({
@@ -62,6 +83,8 @@ for (;;) {
         opportunity_discount_verified: verified,
         opportunity_needs_review: Boolean(a.needs_review),
         opportunity_data_confidence: a.data_confidence ?? null,
+        is_listable: listable.isListable,
+        listable_reason: listable.reason,
       })
       .eq("id", a.listing_id);
     if (!up) n++;

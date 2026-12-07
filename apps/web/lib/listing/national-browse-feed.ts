@@ -78,6 +78,7 @@ export async function loadNationalBrowseRows(
       .select(LISTING_SELECT_MIN)
       .eq("status", "active")
       .eq("operation", "sale")
+      .eq("is_listable", true)
       .gte("scraped_at", freshSinceIso(maxAge))
       .gte("price", NATIONAL_BROWSE_PRICE_MIN)
       .lte("price", NATIONAL_BROWSE_PRICE_MAX)

@@ -1,5 +1,6 @@
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveUnifiedRentAndGrossRoi } from "@/lib/listing/unified-rent-roi";
 import { effectiveRentConfidence } from "@/lib/listing/rent-confidence";
 import { resolveRentEstMonthly, isRentAtYieldCeiling } from "@/lib/listing/rent-est";
 import { monthlyRentFromSerpavi } from "@/lib/listing/serpavi-rent";
@@ -44,8 +45,22 @@ export function scanRentAndRoiForListing(
     }
   }
 
-  const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
   const comparablesCount = inv?.comparables_count ?? 0;
+  const unified = resolveUnifiedRentAndGrossRoi({
+    price,
+    sqm: null,
+    storedRent: inv?.rent_est ?? null,
+    storedRoiGross: inv?.roi_gross ?? null,
+    serpavi: undefined,
+  });
+  if (unified) {
+    return {
+      rentMonthly: unified.rentMonthly,
+      roiGross: unified.grossRoiPct,
+      comparablesCount,
+    };
+  }
+  const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
   const roi = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null) ?? 0;
   return { rentMonthly: rent, roiGross: roi, comparablesCount };
 }

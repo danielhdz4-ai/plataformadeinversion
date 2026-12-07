@@ -432,10 +432,8 @@ export function ListingResumenPanel({
         )}
 
         {/* ── Demografía ── */}
+        {!("note" in summary.demographics) && (
         <MetricSection title="Entorno (INE)">
-          {"note" in summary.demographics ? (
-            <p className="py-2 text-[12px] text-ink-muted">{summary.demographics.note}</p>
-          ) : (
             <>
               <div className="grid grid-cols-2 gap-2 pb-1">
                 <MetricCard
@@ -483,8 +481,8 @@ export function ListingResumenPanel({
                 )}
               </p>
             </>
-          )}
         </MetricSection>
+        )}
 
         {/* ── Desarrollos / lugares ── */}
         {summary.localDevelopments.length > 0 && (
@@ -500,11 +498,6 @@ export function ListingResumenPanel({
           </MetricSection>
         )}
 
-        {summary.nearbyPlaces.note && (
-          <MetricSection title="Lugares cercanos">
-            <p className="py-2 text-[12px] leading-relaxed text-ink-muted">{summary.nearbyPlaces.note}</p>
-          </MetricSection>
-        )}
       </div>
 
       <MetricDetailModal

@@ -28,6 +28,7 @@ export async function GET() {
     )
     .eq("status", "active")
     .eq("operation", "sale")
+    .eq("is_listable", true)
     .eq("is_opportunity", true)
     .eq("opportunity_discount_verified", true)
     .not("opportunity_valuation_mid", "is", null)

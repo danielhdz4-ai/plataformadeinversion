@@ -2,9 +2,7 @@ import {
   cleanListingTitle,
   resolveListingPropertyKind,
 } from "@/lib/listing/display-title";
-import { grossRoiForDisplay } from "@/lib/listing/display-roi";
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
-import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { resolveUnifiedRentAndGrossRoi } from "@/lib/listing/unified-rent-roi";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import type { FeedCard } from "@/lib/engine-v2/feed-ranking";
 
@@ -110,16 +108,14 @@ export function listingRowToFeedCard(r: ListingRowForFeedCard): OpportunityFeedL
   const inv = invRow(r.listing_investment);
   const price = Number(r.price);
   const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
-  const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-  const roi =
-    sqm == null
-      ? null
-      : grossRoiForDisplay(
-          resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null),
-          inv?.rent_confidence ?? null,
-          inv?.comparables_count ?? null,
-          { salePrice: price, rentEstMonthly: rent }
-        );
+  const unified = resolveUnifiedRentAndGrossRoi({
+    price,
+    sqm,
+    storedRent: inv?.rent_est ?? null,
+    storedRoiGross: inv?.roi_gross ?? null,
+  });
+  const rent = unified?.rentMonthly ?? null;
+  const roi = unified?.grossRoiPct ?? null;
   const discount =
     r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
   const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;

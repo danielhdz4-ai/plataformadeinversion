@@ -78,7 +78,7 @@ function scoreProfitability(roi: number | null): InvestorAxis {
   };
 }
 
-function scoreDemographics(summary: ListingSummary): InvestorAxis {
+function scoreDemographics(summary: ListingSummary): InvestorAxis | null {
   const d = summary.demographics;
   if (d && !("note" in d)) {
     let score = 50;
@@ -98,7 +98,7 @@ function scoreDemographics(summary: ListingSummary): InvestorAxis {
       score: clamp(Math.round(score), 0, 100),
     };
   }
-  return { id: "demographics", label: "Demografía", score: 45, hint: "Datos INE limitados en esta zona" };
+  return null;
 }
 
 function priceEvolutionVerifiedForScore(summary: ListingSummary): boolean {
@@ -108,14 +108,9 @@ function priceEvolutionVerifiedForScore(summary: ListingSummary): boolean {
   return pe.saleM2.length >= 2 && Math.abs(pe.saleChangePct) >= 0.05;
 }
 
-function scoreGrowth(summary: ListingSummary): InvestorAxis {
+function scoreGrowth(summary: ListingSummary): InvestorAxis | null {
   if (!priceEvolutionVerifiedForScore(summary)) {
-    return {
-      id: "growth",
-      label: "Potencial de crecimiento",
-      score: 50,
-      hint: "Sin serie de mercado verificada en este CP",
-    };
+    return null;
   }
   const saleCh = summary.priceEvolution.saleChangePct;
   let score = 52;
@@ -251,7 +246,7 @@ export function computeInvestmentPerspective(
     scoreGrowth(summary),
     scoreProfitability(roi),
     scoreDataRisk(summary),
-  ];
+  ].filter((x): x is InvestorAxis => x != null);
   const axisMean = Math.round(
     axes.reduce((a, x) => a + x.score, 0) / Math.max(1, axes.length)
   );

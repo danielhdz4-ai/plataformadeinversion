@@ -4,7 +4,11 @@ import { buildPriceEvolutionFromNotary } from "@/lib/listing/price-evolution-fro
 describe("buildPriceEvolutionFromNotary", () => {
   it("no devuelve series inventadas si el notariado es estimado", () => {
     const block = buildPriceEvolutionFromNotary(3200, {
+      priceM2: 3200,
+      avgPrice: 180_000,
+      avgSurface: 56,
       operationsCount: 3,
+      period: "2024",
       esEstimado: true,
       portal: null,
     });

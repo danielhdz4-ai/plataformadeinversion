@@ -43,6 +43,16 @@ import {
   cardHasSyncedEngineV2,
   rankEscaparateCards,
 } from "@/lib/engine-v2/feed-ranking";
+import {
+  capFeedByCityAndPortal,
+  dedupeFeedCards,
+} from "@/lib/listing/feed-dedupe";
+import {
+  compareFeedRank,
+  decodeFeedCursor,
+  encodeFeedCursor,
+  rowAfterFeedCursor,
+} from "@/lib/opportunities/feed-cursor";
 
 /**
  * Escaparate de Oportunidades.
@@ -207,6 +217,7 @@ async function loadStoredFlags(
     .select(LISTING_SELECT)
     .eq("status", "active")
     .eq("operation", "sale")
+    .eq("is_listable", true)
     .eq("is_opportunity", true)
     .gte("scraped_at", freshSinceIso())
     .gte("price", FEED_PRICE_MIN)
@@ -235,6 +246,7 @@ async function loadV2VerifiedEscaparate(
     .select(LISTING_SELECT)
     .eq("status", "active")
     .eq("operation", "sale")
+    .eq("is_listable", true)
     .eq("opportunity_engine_version", ACTIVE_ENGINE_VERSION)
     .eq("opportunity_discount_verified", true)
     .in("opportunity_data_confidence", ["A", "B"])
@@ -269,6 +281,7 @@ async function loadNationalEscaparate(
     .select(LISTING_SELECT)
     .eq("status", "active")
     .eq("operation", "sale")
+    .eq("is_listable", true)
     .gte("scraped_at", freshSinceIso())
     .gte("price", FEED_PRICE_MIN)
     .lte("price", FEED_PRICE_MAX)
@@ -311,6 +324,7 @@ async function loadFallback(
     .select(LISTING_SELECT)
     .eq("status", "active")
     .eq("operation", "sale")
+    .eq("is_listable", true)
     .neq("source_portal", "demo")
     .gt("price", 5000)
     .order("scraped_at", { ascending: false })
@@ -391,12 +405,6 @@ async function summarizeOne(
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAppUser();
-  if (!auth.ok) {
-    return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
-  }
-
-  const supabase = await getDbClient();
   const p = req.nextUrl.searchParams;
   const cp = p.get("cp")?.replace(/\D/g, "").slice(0, 5);
   const limitParsed = parseFeedLimit(p.get("limit"));
@@ -415,9 +423,35 @@ export async function GET(req: NextRequest) {
   }
   const max = limitParsed;
   const offset = offsetParsed;
+  const cursorRaw = p.get("cursor");
   const withSummaryId = p.get("summary");
   const debugOpportunity = p.get("debugOpportunity") === "1";
   const withPins = p.get("pins") !== "0";
+
+  let feedCursor: { score: number; id: string } | null = null;
+  if (cursorRaw) {
+    const decoded = decodeFeedCursor(cursorRaw);
+    if ("error" in decoded) {
+      return NextResponse.json(
+        { error: decoded.error, code: "BAD_REQUEST" },
+        { status: 400 }
+      );
+    }
+    feedCursor = decoded;
+    if (offsetParsed !== 0) {
+      return NextResponse.json(
+        { error: "offset cannot be used with cursor", code: "BAD_REQUEST" },
+        { status: 400 }
+      );
+    }
+  }
+
+  const auth = await requireAppUser();
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
+  }
+
+  const supabase = await getDbClient();
 
   try {
     // Resumen de un solo inmueble (ficha abierta).
@@ -480,23 +514,20 @@ export async function GET(req: NextRequest) {
     let items: ReturnType<typeof rowToCard>[];
     let source: "stored" | "fallback" | "escaparate" | "national" = "national";
 
-    const storedCards = !cp
-      ? await cachedNationalStoredCards(Math.min(160, max + offset))
-      : (await mergeEscaparateRows(supabase, cp, max + offset)).map(rowToCard);
-    items = storedCards.slice(offset, offset + max);
-    if (items.length === 0 && offset === 0) {
-      const fallbackRows = await mergeEscaparateRows(supabase, cp, max);
-      items = fallbackRows.map(rowToCard);
-    }
-    const scanned = storedCards.length;
+    const fetchWindow = Math.min(500, max * 8 + (feedCursor ? 120 : offset + max));
+    const storedRows = !cp
+      ? await cachedNationalStoredCards(fetchWindow)
+      : await mergeEscaparateRows(supabase, cp, fetchWindow);
+    items = storedRows.map((r) => rowToCard(r));
+    const scanned = storedRows.length;
 
     const seen = new Set(items.map((r) => r.id));
-    const need = max - items.length;
+  const need = fetchWindow - items.length;
     if (need > 0) {
       const browseRows = await loadNationalBrowseRows(supabase, {
         cp,
         limit: need + 80,
-        offset,
+        offset: 0,
         preferThumbnail: true,
       });
       const browseCards = browseRows
@@ -508,34 +539,34 @@ export async function GET(req: NextRequest) {
         if (seen.has(card.id)) continue;
         items.push(card);
         seen.add(card.id);
-        if (items.length >= max) break;
+        if (items.length >= fetchWindow) break;
       }
-      if (items.length > storedCards.length) source = "national";
+      if (items.length > storedRows.length) source = "national";
     }
 
-    if (items.length < Math.min(12, max)) {
-      const esc = await loadNationalEscaparate(supabase, cp, max);
+    if (items.length < Math.min(40, fetchWindow)) {
+      const esc = await loadNationalEscaparate(supabase, cp, fetchWindow);
       for (const e of esc) {
         if (seen.has(e.id)) continue;
         items.push(e);
         seen.add(e.id);
-        if (items.length >= max) break;
+        if (items.length >= fetchWindow) break;
       }
       if (esc.length) source = "escaparate";
     }
 
-    if (items.length < Math.min(6, max)) {
-      const fb = await loadFallback(supabase, cp, max);
+    if (items.length < Math.min(20, fetchWindow)) {
+      const fb = await loadFallback(supabase, cp, fetchWindow);
       for (const e of fb) {
         if (seen.has(e.id)) continue;
         items.push(e);
         seen.add(e.id);
-        if (items.length >= max) break;
+        if (items.length >= fetchWindow) break;
       }
       source = "fallback";
     }
 
-    if (storedCards.length >= ESCAPARATE_MIN_STORED && source === "national") {
+    if (storedRows.length >= ESCAPARATE_MIN_STORED && source === "national") {
       source = "stored";
     }
 
@@ -544,24 +575,42 @@ export async function GET(req: NextRequest) {
       const needPolicy = items.some(
         (c) => cardHasSyncedEngineV2(c) || isEngineV2Active()
       );
-      if (needPolicy) {
-        const needAnalysisIds = items
-          .filter((c) => isEngineV2Active() && !cardHasSyncedEngineV2(c))
-          .map((c) => c.id);
-        const analysisMap =
-          needAnalysisIds.length > 0
-            ? await loadAnalysisByListingIds(needAnalysisIds)
-            : new Map();
-        items = rankEscaparateCards(
-          items.map((c) => {
-            if (!cardHasSyncedEngineV2(c) && !isEngineV2Active()) return c;
-            return applyV2FeedPolicy(c, analysisMap.get(c.id));
-          })
-        );
-      }
+      const analysisMap =
+        needPolicy && items.length
+          ? await loadAnalysisByListingIds(
+              items
+                .filter((c) => isEngineV2Active() && !cardHasSyncedEngineV2(c))
+                .map((c) => c.id)
+            )
+          : new Map();
+      items = rankEscaparateCards(
+        items.map((c) => {
+          if (!needPolicy) return c;
+          if (!cardHasSyncedEngineV2(c) && !isEngineV2Active()) return c;
+          return applyV2FeedPolicy(c, analysisMap.get(c.id));
+        })
+      );
     }
-    const packaged = packageItems(items.slice(0, max), ent);
+
+    let rankedPool = dedupeFeedCards(items);
+    rankedPool.sort(compareFeedRank);
+    if (feedCursor) {
+      rankedPool = rankedPool.filter((c) =>
+        rowAfterFeedCursor({ score: c.score, id: c.id }, feedCursor)
+      );
+    } else if (offset > 0) {
+      rankedPool = rankedPool.slice(offset);
+    }
+    items = capFeedByCityAndPortal(rankedPool, max);
+
+    const packaged = packageItems(items, ent);
     if (withPins) await attachPins(supabase, packaged.items);
+
+    const last = packaged.items.at(-1);
+    const nextCursor =
+      packaged.items.length >= max && last
+        ? encodeFeedCursor({ score: last.score ?? 0, id: last.id })
+        : null;
 
     return NextResponse.json({
       items: packaged.items,
@@ -569,8 +618,10 @@ export async function GET(req: NextRequest) {
       scanned,
       source,
       cp: cp ?? null,
-      offset,
-      hasMore: packaged.items.length >= max || items.length > max,
+      offset: feedCursor ? 0 : offset,
+      cursor: feedCursor ? cursorRaw : null,
+      nextCursor,
+      hasMore: Boolean(nextCursor),
       preview: ent.previewMode,
       plan: ent.planId,
       showcaseLimit: ent.showcaseLimit,
