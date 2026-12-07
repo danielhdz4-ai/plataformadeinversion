@@ -392,7 +392,10 @@ export function ListingDetailSidePanel({
             )}
             {summary?.roomRent && summaryMode === "rooms" ? (
               <>
-                {summary.priceEvolution && (
+                {summary.priceEvolution &&
+                  summary.priceEvolution.displayable !== false &&
+                  (summary.priceEvolution.saleM2.length >= 2 ||
+                    summary.priceEvolution.rentM2.length >= 2) && (
                   <MetricSection title="Evolución · mercado local">
                     <div className="grid gap-2 pb-1">
                       <MetricCard

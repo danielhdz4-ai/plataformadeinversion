@@ -6,6 +6,8 @@ import {
   listingRowHasPublishedV2Opportunity,
 } from "@/lib/engine-v2/canonical-opportunity";
 import type { ListingSummary } from "@/lib/listing/summary-types";
+import { listingRowToFeedCard } from "@/lib/opportunities/listing-row-to-feed-card";
+import { applyAnalysisToCard } from "@/lib/engine-v2/load-analysis-map";
 
 const summaryStub = (price: number): ListingSummary => ({
   listingId: "x",
@@ -123,6 +125,32 @@ describe("tres rutas: feed GET, opportunities?summary=, POST listings/summary", 
       },
       listingsSummary.opportunity
     );
+  });
+
+  it("feed ROI bruto no baja a roi_net tras applyAnalysisToCard", () => {
+    const card = listingRowToFeedCard(madridRow);
+    expect(card.roi).not.toBeNull();
+    const rentAnnual = (madridRow.listing_investment.rent_est ?? 0) * 12;
+    const expectedGross = Math.round((rentAnnual / madridRow.price) * 1000) / 10;
+    expect(card.roi).toBeCloseTo(expectedGross, 1);
+    const analyzed = applyAnalysisToCard(card, {
+      listing_id: madridRow.id,
+      score: 78,
+      score_adjusted: 78,
+      score_for_ranking: 78,
+      discount_mid_pct: 24.9,
+      discount_conservative_pct: 24.9,
+      discount_verified: true,
+      valuation_mid: 366_000,
+      valuation_confidence: "B",
+      data_confidence: "B",
+      needs_review: false,
+      rent_basis: null,
+      rent_confidence: "medium",
+      roi_net_pct: 3.2,
+      engine_version: ACTIVE_ENGINE_VERSION,
+    });
+    expect(analyzed.roi).toBe(card.roi);
   });
 
   it("50 ids: feed, opportunities summary y listings summary coinciden", () => {

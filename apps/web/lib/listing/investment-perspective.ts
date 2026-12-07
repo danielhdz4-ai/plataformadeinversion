@@ -101,7 +101,22 @@ function scoreDemographics(summary: ListingSummary): InvestorAxis {
   return { id: "demographics", label: "Demografía", score: 45, hint: "Datos INE limitados en esta zona" };
 }
 
+function priceEvolutionVerifiedForScore(summary: ListingSummary): boolean {
+  const pe = summary.priceEvolution;
+  if (pe.displayable === false) return false;
+  if (summary.notary?.esEstimado) return false;
+  return pe.saleM2.length >= 2 && Math.abs(pe.saleChangePct) >= 0.05;
+}
+
 function scoreGrowth(summary: ListingSummary): InvestorAxis {
+  if (!priceEvolutionVerifiedForScore(summary)) {
+    return {
+      id: "growth",
+      label: "Potencial de crecimiento",
+      score: 50,
+      hint: "Sin serie de mercado verificada en este CP",
+    };
+  }
   const saleCh = summary.priceEvolution.saleChangePct;
   let score = 52;
   if (Number.isFinite(saleCh)) score = clamp(50 + saleCh * 1.5, 0, 100);
@@ -110,7 +125,7 @@ function scoreGrowth(summary: ListingSummary): InvestorAxis {
     id: "growth",
     label: "Potencial de crecimiento",
     score: Math.round(clamp(score, 0, 100)),
-    hint: Number.isFinite(saleCh) ? `Tendencia venta ${saleCh > 0 ? "+" : ""}${saleCh.toFixed(1)} %` : undefined,
+    hint: `Tendencia venta ${saleCh > 0 ? "+" : ""}${saleCh.toFixed(1)} %`,
   };
 }
 
@@ -169,7 +184,7 @@ function buildStrengths(summary: ListingSummary, price: number): string[] {
   if (o.priceDropPct != null && o.priceDropPct > 3) {
     out.push(`Bajada de precio verificada del ${o.priceDropPct.toFixed(1)} %.`);
   }
-  if (summary.priceEvolution.saleChangePct > 5) {
+  if (priceEvolutionVerifiedForScore(summary) && summary.priceEvolution.saleChangePct > 5) {
     out.push(`Tendencia de venta en el CP: +${summary.priceEvolution.saleChangePct.toFixed(1)} % en la serie mostrada.`);
   }
   if (out.length === 0) out.push("Activo dentro de rangos habituales; conviene contrastar visita y registros.");

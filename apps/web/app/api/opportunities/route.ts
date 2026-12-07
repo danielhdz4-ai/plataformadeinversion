@@ -53,7 +53,26 @@ import {
  * /api/opportunities?summary=ID. Antes cada tarjeta arrastraba ~2 KB de resumen:
  * 447 KB por 200 pisos y 8,7 s de respuesta.
  */
-const RETURN_LIMIT = 120;
+const RETURN_LIMIT = 100;
+const FEED_LIMIT_MAX = 100;
+
+function parseFeedLimit(raw: string | null): number | { error: string } {
+  if (raw == null || raw === "") return RETURN_LIMIT;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || Math.floor(n) !== n || n < 1 || n > FEED_LIMIT_MAX) {
+    return { error: `limit must be an integer between 1 and ${FEED_LIMIT_MAX}` };
+  }
+  return n;
+}
+
+function parseFeedOffset(raw: string | null): number | { error: string } {
+  if (raw == null || raw === "") return 0;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || Math.floor(n) !== n || n < 0) {
+    return { error: "offset must be a non-negative integer" };
+  }
+  return n;
+}
 /** Mínimo de oportunidades marcadas para priorizarlas; el catálogo siempre se rellena hasta `limit`. */
 const ESCAPARATE_MIN_STORED = 1;
 const FEED_PRICE_MIN = 25_000;
@@ -380,8 +399,22 @@ export async function GET(req: NextRequest) {
   const supabase = await getDbClient();
   const p = req.nextUrl.searchParams;
   const cp = p.get("cp")?.replace(/\D/g, "").slice(0, 5);
-  const max = Math.min(Number(p.get("limit") ?? RETURN_LIMIT), 240);
-  const offset = Math.max(0, Number(p.get("offset") ?? 0));
+  const limitParsed = parseFeedLimit(p.get("limit"));
+  if (typeof limitParsed !== "number") {
+    return NextResponse.json(
+      { error: limitParsed.error, code: "BAD_REQUEST" },
+      { status: 400 }
+    );
+  }
+  const offsetParsed = parseFeedOffset(p.get("offset"));
+  if (typeof offsetParsed !== "number") {
+    return NextResponse.json(
+      { error: offsetParsed.error, code: "BAD_REQUEST" },
+      { status: 400 }
+    );
+  }
+  const max = limitParsed;
+  const offset = offsetParsed;
   const withSummaryId = p.get("summary");
   const debugOpportunity = p.get("debugOpportunity") === "1";
   const withPins = p.get("pins") !== "0";

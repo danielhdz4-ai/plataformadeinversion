@@ -34,6 +34,11 @@ type FeedItem = {
   discountPct?: number | null;
   discountVerified?: boolean;
   score?: number | null;
+  valuationMid?: number | null;
+  scoreVersion?: string | null;
+  needsReview?: boolean;
+  dataConfidence?: string | null;
+  engineV2?: boolean;
   summary?: ListingSummary | null;
 };
 
@@ -128,6 +133,14 @@ function cardProps(item: FeedItem, index: number) {
     summary: item.summary ?? null,
     returnTo: "/app/inicio",
     index,
+    feedOpportunityScore: item.score,
+    feedDiscountPct: item.discountPct,
+    feedValuationMid: item.valuationMid,
+    feedEngineV2:
+      Boolean(item.engineV2) || String(item.scoreVersion ?? "").startsWith("v2-"),
+    feedDiscountVerified: item.discountVerified,
+    feedNeedsReview: item.needsReview,
+    feedDataConfidence: item.dataConfidence,
   };
 }
 
@@ -148,7 +161,6 @@ const CarouselCard = ({
 export default function InicioPage() {
   const ent = useEntitlements();
   const [items, setItems] = useState<FeedItem[]>([]);
-  const [total, setTotal] = useState<number | null>(null);
   const [hiddenByPlan, setHiddenByPlan] = useState(0);
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState(false);
@@ -161,24 +173,22 @@ export default function InicioPage() {
     const timeout = window.setTimeout(() => controller.abort(), 45_000);
     (async () => {
       try {
-        const feedRes = await fetch("/api/opportunities?limit=120", { signal: controller.signal });
+        const [feedRes, catalogRes] = await Promise.all([
+          fetch("/api/opportunities?limit=100", { signal: controller.signal }),
+          fetch("/api/public/catalog-stats", { signal: controller.signal }),
+        ]);
         if (cancelled) return;
         const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
         const fetched = body.items ?? [];
         setItems(fetched);
-        setTotal(body.totalQualified ?? fetched.length);
         setHiddenByPlan(body.hiddenByPlan ?? 0);
         setLoading(false);
         if (!feedRes.ok) setFeedError(true);
 
-        void fetch("/api/public/catalog-stats", { signal: controller.signal })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((c: CatalogStats | null) => {
-            if (cancelled || !c) return;
-            setCatalogStats(c);
-            if (c.withAnalysis != null && c.withAnalysis > 0) setTotal(c.withAnalysis);
-          })
-          .catch(() => {});
+        if (catalogRes.ok) {
+          const c = (await catalogRes.json()) as CatalogStats;
+          if (!cancelled) setCatalogStats(c);
+        }
 
         void fetch("/api/public/hero-deals", { signal: controller.signal })
           .then((r) => (r.ok ? r.json() : { items: [] }))
@@ -201,7 +211,7 @@ export default function InicioPage() {
     };
   }, []);
 
-  const { top, cheapest, maxDiscount, avgNet, provinces, newThisWeek } = useMemo(() => {
+  const { top, cheapest, maxDiscount, avgNet } = useMemo(() => {
     const withScore = [...items].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     const cheap = [...items]
       .filter((i) => i.price > 0)
@@ -210,16 +220,11 @@ export default function InicioPage() {
     const verified = items.filter((i) => i.discountVerified && i.discountPct != null);
     const discounts = verified.map((i) => i.discountPct).filter((d): d is number => d != null);
     const nets = items.map((i) => i.roi).filter((d): d is number => d != null);
-    const cities = new Set(items.map((i) => i.city).filter(Boolean));
-    const weekAgo = Date.now() - 7 * 86400000;
-    const fresh = items.filter((i) => i.scrapedAt && Date.parse(i.scrapedAt) >= weekAgo).length;
     return {
       top: withScore.slice(0, 10),
       cheapest: cheap,
       maxDiscount: discounts.length ? Math.max(...discounts) : null,
       avgNet: nets.length ? nets.reduce((a, b) => a + b, 0) / nets.length : null,
-      provinces: cities.size,
-      newThisWeek: fresh,
     };
   }, [items]);
 
@@ -231,19 +236,12 @@ export default function InicioPage() {
       return d > bd ? it : best;
     }, null);
 
+  const catalogReady = catalogStats != null;
   const catalogTotal =
-    catalogStats?.primaryCount ??
-    catalogStats?.withAnalysis ??
-    total ??
-    items.length;
-  const activeOpportunities = Math.max(
-    catalogStats?.opportunitiesQualified ?? 0,
-    catalogStats?.verifiedDiscount ?? 0,
-    total ?? 0,
-    items.length
-  );
-  const municipalityCount = catalogStats?.municipalities ?? provinces;
-  const newWeekCount = Math.max(catalogStats?.new7d ?? 0, newThisWeek);
+    catalogStats?.primaryCount ?? catalogStats?.withAnalysis ?? 0;
+  const activeOpportunities = catalogStats?.opportunitiesQualified ?? 0;
+  const municipalityCount = catalogStats?.municipalities ?? 0;
+  const newWeekCount = catalogStats?.new7d ?? 0;
 
   const scoreTop = (n: number) =>
     [...items]
@@ -283,10 +281,11 @@ export default function InicioPage() {
           <div className="brasa-glow brasa-rise relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-deep via-deep to-void px-5 pb-7 pt-6 lg:px-7">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
               <span className="brasa-live-dot inline-block h-1.5 w-1.5 rounded-full bg-lime" />
-              Catálogo en vivo · {municipalityCount || "—"} municipios
+              Catálogo en vivo ·{" "}
+              {catalogReady ? municipalityCount.toLocaleString("es-ES") : "—"} municipios
             </div>
             <h1 className="mt-3 max-w-3xl text-[32px] font-extrabold leading-[1.06] tracking-[-1.2px] text-ink sm:text-[42px]">
-              {catalogTotal > 0 ? (
+              {catalogReady && catalogTotal > 0 ? (
                 <>
                   Hay <span className="text-lime">{catalogTotal.toLocaleString("es-ES")}</span> anuncios analizados.{" "}
                   <span className="text-ink-muted">Las mejores, primero.</span>
@@ -325,7 +324,12 @@ export default function InicioPage() {
           {/* KPIs */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
-              { label: "Oportunidades activas", value: activeOpportunities, suffix: "" },
+              {
+                label: "Oportunidades activas",
+                value: activeOpportunities,
+                suffix: "",
+                empty: !catalogReady,
+              },
               {
                 label: "Mejor descuento verificado",
                 value: maxDiscount ?? 0,
@@ -341,7 +345,12 @@ export default function InicioPage() {
                 decimals: 1,
                 empty: avgNet == null,
               },
-              { label: "Nuevas esta semana", value: newWeekCount, suffix: "" },
+              {
+                label: "Nuevas esta semana",
+                value: newWeekCount,
+                suffix: "",
+                empty: !catalogReady,
+              },
             ].map((k, i) => (
               <div
                 key={k.label}

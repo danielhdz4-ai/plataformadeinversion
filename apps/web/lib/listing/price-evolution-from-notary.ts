@@ -22,30 +22,15 @@ function pctChange(first: number, last: number): number {
   return Math.round(((last - first) / first) * 1000) / 10;
 }
 
-/** Serie indicativa cuando no hay informe notarial con histórico. */
-function buildEstimatedEvolution(cpAvgM2: number | null): PriceEvolutionBlock {
-  const saleEnd = cpAvgM2 ?? 3398;
-  const rentEnd = Math.max(8, saleEnd * 0.0055);
-  const saleStart = saleEnd / 1.284;
-  const rentStart = rentEnd / 1.43;
-  const labels = ["sept 21", "mar 23", "sept 24", "mar 26"];
-  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-  const saleM2 = labels.map((x, i) => ({
-    x,
-    y: Math.round(lerp(saleStart, saleEnd, i / (labels.length - 1))),
-  }));
-  const rentM2 = labels.map((x, i) => ({
-    x,
-    y: Math.round(lerp(rentStart, rentEnd, i / (labels.length - 1)) * 10) / 10,
-  }));
+function noDisplayableEvolution(sourceLabel: string): PriceEvolutionBlock {
   return {
-    saleM2,
-    rentM2,
-    saleChangePct: pctChange(saleM2[0]!.y, saleM2.at(-1)!.y),
-    rentChangePct: pctChange(rentM2[0]!.y, rentM2.at(-1)!.y),
+    saleM2: [],
+    rentM2: [],
+    saleChangePct: 0,
+    rentChangePct: 0,
     source: "estimated",
-    sourceLabel: "Estimación a partir de €/m² del CP (sin serie mensual notarial)",
-    displayable: priceSeriesIsDisplayable(saleM2),
+    sourceLabel,
+    displayable: false,
   };
 }
 
@@ -53,6 +38,11 @@ export function buildPriceEvolutionFromNotary(
   cpAvgM2: number | null,
   notary: ListingSummary["notary"]
 ): PriceEvolutionBlock {
+  if (notary?.esEstimado) {
+    return noDisplayableEvolution(
+      "Precio orientativo del CP (muestra notarial limitada). Sin evolución mensual fiable."
+    );
+  }
   const portal: NotaryPortalStats | null = notary?.portal ?? null;
 
   const monthly = portal?.monthly;
@@ -76,29 +66,20 @@ export function buildPriceEvolutionFromNotary(
     }
 
     const place = portal.placeName ?? (notary?.portal?.postalCode ? `CP ${portal.postalCode}` : "Mercado local");
-    const rentFromEst = buildEstimatedEvolution(cpAvgM2 ?? saleM2.at(-1)!.y).rentM2;
     const saleDisplayable = priceSeriesIsDisplayable(saleM2);
     if (!saleDisplayable) {
-      return {
-        saleM2: [],
-        rentM2: [],
-        saleChangePct: 0,
-        rentChangePct: 0,
-        source: "estimated",
-        sourceLabel: "Sin evolución mensual fiable en este CP (muestra insuficiente o serie plana)",
-        displayable: false,
-      };
+      return noDisplayableEvolution(
+        "Sin evolución mensual fiable en este CP (muestra insuficiente o serie plana)"
+      );
     }
     return {
       saleM2,
-      rentM2: rentM2.length >= 2 ? rentM2 : rentFromEst,
+      rentM2: rentM2.length >= 2 ? rentM2 : [],
       saleChangePct:
         portal.additional?.priceChangePct12m ??
         pctChange(saleM2[0]!.y, saleM2.at(-1)!.y),
       rentChangePct:
-        rentM2.length >= 2 ? pctChange(rentM2[0]!.y, rentM2.at(-1)!.y) : rentFromEst.length >= 2
-          ? pctChange(rentFromEst[0]!.y, rentFromEst.at(-1)!.y)
-          : 0,
+        rentM2.length >= 2 ? pctChange(rentM2[0]!.y, rentM2.at(-1)!.y) : 0,
       source: "penotariado",
       sourceLabel: `Estadística notarial del CP · ${place} · ${portal.periodFrom}–${portal.periodTo}`,
       displayable: true,
@@ -114,7 +95,7 @@ export function buildPriceEvolutionFromNotary(
     const yearlyDisplayable = priceSeriesIsDisplayable(saleM2);
     return {
       saleM2: yearlyDisplayable ? saleM2 : [],
-      rentM2: yearlyDisplayable ? buildEstimatedEvolution(cpAvgM2).rentM2 : [],
+      rentM2: [],
       saleChangePct: yearlyDisplayable
         ? (portal?.additional?.priceChangePct12m ?? pctChange(saleM2[0]!.y, saleM2.at(-1)!.y))
         : 0,
@@ -127,5 +108,7 @@ export function buildPriceEvolutionFromNotary(
     };
   }
 
-  return buildEstimatedEvolution(cpAvgM2);
+  return noDisplayableEvolution(
+    "Sin histórico suficiente. Importa datos del Portal del Notariado para este CP."
+  );
 }

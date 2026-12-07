@@ -28,6 +28,9 @@ export function InteractiveMarketChart({
   listingPriceM2?: number | null;
 }) {
   const { priceEvolution, notary } = summary;
+  const chartRenderable =
+    priceEvolution.displayable !== false &&
+    (priceEvolution.saleM2.length >= 2 || priceEvolution.rentM2.length >= 2);
   const opsPoints = useMemo(() => {
     const opsRaw = buildOpsSeries(notary?.portal);
     if (opsRaw.length < 2) return [] as Point[];
@@ -131,6 +134,20 @@ export function InteractiveMarketChart({
     },
     { id: "ops", label: "Compraventas / mes", disabled: opsPoints.length < 2 },
   ];
+
+  if (!chartRenderable && opsPoints.length < 2) {
+    return (
+      <section className="brasa-card px-5 py-4">
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
+          Evolución de mercado
+        </p>
+        <p className="mt-2 text-sm text-ink-muted">
+          {priceEvolution.sourceLabel ??
+            "Sin histórico suficiente en este CP para mostrar evolución mensual."}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="brasa-card overflow-hidden">

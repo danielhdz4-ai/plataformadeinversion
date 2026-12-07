@@ -77,7 +77,8 @@ export function applyAnalysisToCard<
     dataConfidence: row.data_confidence,
     needsReview: Boolean(row.needs_review),
     opportunityScore: displayScore ?? card.score,
-    displayRoiPct: row.roi_net_pct ?? card.roi,
+    /** ROI bruto en escaparate (renta×12/precio); nunca roi_net del análisis. */
+    displayRoiPct: card.roi,
   });
   return {
     ...card,
@@ -85,7 +86,7 @@ export function applyAnalysisToCard<
     engineScore: clean.opportunityScore ?? displayScore,
     discountPct: clean.discountPct ?? discount ?? card.discountPct,
     valuationMid: clean.valuationMid,
-    roi: row.roi_net_pct ?? card.roi,
+    roi: card.roi,
     rentConfidence: row.rent_confidence ?? card.rentConfidence,
     scoreVersion: row.engine_version,
     discountVerified: clean.discountVerified,
@@ -123,7 +124,7 @@ export function overlayAnalysisOnSummary<
     esEstimado: summary.notary?.esEstimado ?? false,
     comparablesCount: summary.comparables?.length ?? 0,
     opportunityScore: displayScore ?? summary.opportunity.opportunityScore,
-    displayRoiPct: summary.roi?.grossRoiPct ?? row.roi_net_pct ?? null,
+    displayRoiPct: summary.roi?.grossRoiPct ?? null,
   });
   return {
     ...summary,
