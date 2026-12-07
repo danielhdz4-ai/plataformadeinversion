@@ -30,7 +30,13 @@ import {
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
+import { feedOpportunityTriple } from "@/lib/engine-v2/canonical-opportunity";
+import {
+  loadPublishedOpportunityFieldsByIds,
+  mergePublishedOpportunityFields,
+} from "@/lib/engine-v2/load-published-listing-opportunity";
 import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
+import { listingRowForFeedFromDb } from "@/lib/opportunities/listing-row-to-feed-card";
 import { ACTIVE_ENGINE_VERSION, isEngineV2Active, isEngineV2Preview } from "@/lib/engine-v2/constants";
 import {
   applyV2FeedPolicy,
@@ -377,6 +383,7 @@ export async function GET(req: NextRequest) {
   const max = Math.min(Number(p.get("limit") ?? RETURN_LIMIT), 240);
   const offset = Math.max(0, Number(p.get("offset") ?? 0));
   const withSummaryId = p.get("summary");
+  const debugOpportunity = p.get("debugOpportunity") === "1";
   const withPins = p.get("pins") !== "0";
 
   try {
@@ -397,7 +404,42 @@ export async function GET(req: NextRequest) {
       if (error) throw error;
       if (!data) return NextResponse.json({ error: "not_found" }, { status: 404 });
       const summary = await summarizeOne(supabase, data as Row);
-      return NextResponse.json({ summary });
+      if (!debugOpportunity) {
+        return NextResponse.json({ summary });
+      }
+      const pubMap = await loadPublishedOpportunityFieldsByIds([withSummaryId]);
+      const adminOverlay = pubMap.get(withSummaryId) ?? null;
+      const mergedListing = mergePublishedOpportunityFields(
+        { ...(data as Row), id: withSummaryId },
+        adminOverlay ?? undefined
+      );
+      const feedRow = listingRowForFeedFromDb(mergedListing as Record<string, unknown>);
+      const analysisMap = await loadAnalysisByListingIds([withSummaryId]);
+      const { feedCard, summaryOpportunity } = feedOpportunityTriple(
+        feedRow,
+        analysisMap.get(withSummaryId)
+      );
+      const opportunityTrace = {
+        listingId: withSummaryId,
+        readFromUserClient: {
+          opportunity_engine_version: (data as Row).opportunity_engine_version,
+          opportunity_score: (data as Row).opportunity_score,
+          opportunity_discount_pct: (data as Row).opportunity_discount_pct,
+          opportunity_discount_verified: (data as Row).opportunity_discount_verified,
+        },
+        readFromAdmin: adminOverlay,
+        feedCardAfterPolicy: feedCard
+          ? {
+              score: feedCard.score,
+              discountPct: feedCard.discountPct,
+              discountVerified: feedCard.discountVerified,
+            }
+          : null,
+        summaryOpportunityFromFeedPolicy: summaryOpportunity,
+        summaryResponseOpportunity: summary?.opportunity ?? null,
+      };
+      console.info("[opportunities-summary-opportunity-trace]", JSON.stringify(opportunityTrace));
+      return NextResponse.json({ summary, opportunityTrace });
     }
 
     const entPromise = loadEntitlements();

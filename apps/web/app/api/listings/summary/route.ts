@@ -15,9 +15,15 @@ import { getDbClient } from "@/lib/supabase/request-client";
 import { isEngineV2Active } from "@/lib/engine-v2/constants";
 import {
   applyCanonicalOpportunityToSummary,
-  listingRowHasPublishedV2Opportunity,
+  shouldApplyPublishedOpportunityPolicy,
 } from "@/lib/engine-v2/canonical-opportunity";
 import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
+import {
+  isPublishedEngineVersion,
+  loadPublishedOpportunityFieldsByIds,
+  mergePublishedOpportunityFields,
+} from "@/lib/engine-v2/load-published-listing-opportunity";
+import { traceSummaryOpportunity } from "@/lib/engine-v2/summary-opportunity-trace";
 import { listingRowForFeedFromDb } from "@/lib/opportunities/listing-row-to-feed-card";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -27,6 +33,8 @@ const bodySchema = z.object({
   mode: z.enum(["whole", "rooms"]).optional(),
   /** Sin RPC censal/comparables — métricas €/m² y notariado (lista Explorar). */
   light: z.boolean().optional(),
+  /** Traza oportunidad (columnas listings vs rama); temporal QA. */
+  debugOpportunity: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -41,6 +49,7 @@ export async function POST(req: NextRequest) {
   const ids = parsed.data.ids;
   const roomMode = parsed.data.mode === "rooms";
   const light = parsed.data.light === true;
+  const debugOpportunity = parsed.data.debugOpportunity === true;
 
   const previewOnly = !ent.canViewMarketAnalysis;
 
@@ -65,7 +74,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No se pudieron cargar las viviendas." }, { status: 500 });
   }
 
-  const postals = [...new Set((listings ?? []).map((l) => l.postal_code).filter(Boolean))] as string[];
+  const publishedById = await loadPublishedOpportunityFieldsByIds(ids);
+  const listingsWithPublished = (listings ?? []).map((l) =>
+    mergePublishedOpportunityFields(
+      { ...l, id: l.id as string },
+      publishedById.get(l.id as string)
+    )
+  );
+
+  const postals = [...new Set(listingsWithPublished.map((l) => l.postal_code).filter(Boolean))] as string[];
   const notaryByPostal = new Map<string, Record<string, unknown>>();
 
   if (postals.length > 0) {
@@ -85,12 +102,12 @@ export async function POST(req: NextRequest) {
 
   const officialByPostal = await fetchOfficialMarketForPostals(
     supabase,
-    (listings ?? []).map((l) => l.postal_code)
+    listingsWithPublished.map((l) => l.postal_code)
   );
 
   const serpaviById = await fetchSerpaviForListings(
     supabase,
-    (listings ?? []).map((l) => ({
+    listingsWithPublished.map((l) => ({
       id: l.id as string,
       city: (l.city as string | null) ?? null,
       postal_code: (l.postal_code as string | null) ?? null,
@@ -106,7 +123,7 @@ export async function POST(req: NextRequest) {
 
   if (previewOnly) {
     const summaries: Record<string, ReturnType<typeof buildListingSummaryPreview>> = {};
-    for (const row of listings ?? []) {
+    for (const row of listingsWithPublished) {
       const inv = Array.isArray(row.listing_investment)
         ? row.listing_investment[0]
         : row.listing_investment;
@@ -142,10 +159,8 @@ export async function POST(req: NextRequest) {
         comparablesById.get(row.id as string) ?? []
       );
     }
-    const previewPolicyRows = (listings ?? []).filter((row) =>
-      listingRowHasPublishedV2Opportunity({
-        opportunity_engine_version: row.opportunity_engine_version as string | null,
-      })
+    const previewPolicyRows = listingsWithPublished.filter((row) =>
+      isPublishedEngineVersion(row.opportunity_engine_version as string | null)
     );
     if (previewPolicyRows.length > 0) {
       const analysisMap = await loadAnalysisByListingIds(previewPolicyRows.map((r) => r.id as string));
@@ -183,14 +198,16 @@ export async function POST(req: NextRequest) {
     "@/lib/listing/room-rent"
   );
   const ccaaItp = new Map<string, number>();
-  for (const row of listings ?? []) {
+  for (const row of listingsWithPublished) {
     const ccaa = row.ccaa as string | null;
     if (ccaa && !ccaaItp.has(ccaa)) {
       ccaaItp.set(ccaa, await fetchItpPctForCcaa(supabase, ccaa));
     }
   }
 
-  for (const row of listings ?? []) {
+  const opportunityTraces: Record<string, ReturnType<typeof traceSummaryOpportunity>> = {};
+
+  for (const row of listingsWithPublished) {
     const inv = Array.isArray(row.listing_investment)
       ? row.listing_investment[0]
       : row.listing_investment;
@@ -297,7 +314,7 @@ export async function POST(req: NextRequest) {
     summaries[row.id as string] = summary;
   }
 
-  const policyListingIds = (listings ?? [])
+  const policyListingIds = listingsWithPublished
     .filter((row) =>
       listingRowHasPublishedV2Opportunity({
         opportunity_engine_version: row.opportunity_engine_version as string | null,
@@ -314,7 +331,7 @@ export async function POST(req: NextRequest) {
   // Bajadas de precio verificadas: primero las precalculadas en el ranking diario;
   // si aún no existen, se consulta el histórico en vivo.
   const missing = [];
-  for (const listing of listings ?? []) {
+  for (const listing of listingsWithPublished) {
     const s = summaries[listing.id];
     if (!s) continue;
     const pre = listing as { price_drop_pct?: number | null; price_previous?: number | null };
@@ -353,22 +370,33 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  for (const listing of listings ?? []) {
+  for (const listing of listingsWithPublished) {
     const feedRow = listingRowForFeedFromDb(listing as Record<string, unknown>);
-    if (
-      !listingRowHasPublishedV2Opportunity(feedRow) &&
-      !isEngineV2Active()
-    ) {
-      continue;
-    }
-    const s = summaries[listing.id as string];
+    if (!shouldApplyPublishedOpportunityPolicy(feedRow)) continue;
+    const id = listing.id as string;
+    const s = summaries[id];
     if (!s) continue;
-    summaries[listing.id as string] = applyCanonicalOpportunityToSummary(
-      s,
-      feedRow,
-      analysisMap.get(listing.id as string)
-    );
+    const rawUser = (listings ?? []).find((x) => x.id === id);
+    if (debugOpportunity && rawUser) {
+      opportunityTraces[id] = traceSummaryOpportunity({
+        listing: rawUser as Record<string, unknown>,
+        adminOverlay: publishedById.get(id) ?? null,
+        summaryBeforeCanonical: s,
+        analysis: analysisMap.get(id),
+      });
+    }
+    summaries[id] = applyCanonicalOpportunityToSummary(s, feedRow, analysisMap.get(id));
+    if (debugOpportunity && opportunityTraces[id]) {
+      opportunityTraces[id].finalOpportunity = {
+        opportunityScore: summaries[id]!.opportunity.opportunityScore ?? null,
+        discountPct: summaries[id]!.opportunity.discountPct ?? null,
+        discountVerified: Boolean(summaries[id]!.opportunity.discountVerified),
+        engineV2: Boolean(summaries[id]!.opportunity.engineV2),
+      };
+    }
   }
 
-  return NextResponse.json({ summaries });
+  return NextResponse.json(
+    debugOpportunity ? { summaries, opportunityTraces } : { summaries }
+  );
 }

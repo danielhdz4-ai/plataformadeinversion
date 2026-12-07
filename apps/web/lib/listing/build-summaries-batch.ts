@@ -8,11 +8,14 @@ import type { ListingSummary } from "@/lib/listing/summary-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   applyCanonicalOpportunityToSummary,
-  listingRowHasPublishedV2Opportunity,
+  shouldApplyPublishedOpportunityPolicy,
 } from "@/lib/engine-v2/canonical-opportunity";
-import { isEngineV2Active } from "@/lib/engine-v2/constants";
 import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
-import type { ListingRowForFeedCard } from "@/lib/opportunities/listing-row-to-feed-card";
+import {
+  loadPublishedOpportunityFieldsByIds,
+  mergePublishedOpportunityFields,
+} from "@/lib/engine-v2/load-published-listing-opportunity";
+import { listingRowForFeedFromDb } from "@/lib/opportunities/listing-row-to-feed-card";
 
 export type ListingRowForSummary = {
   id: string;
@@ -48,7 +51,12 @@ export async function buildSummariesBatch(
   supabase: SupabaseClient,
   rows: ListingRowForSummary[]
 ): Promise<Record<string, ListingSummary>> {
-  const postals = [...new Set(rows.map((l) => l.postal_code).filter(Boolean))] as string[];
+  const publishedById = await loadPublishedOpportunityFieldsByIds(rows.map((r) => r.id));
+  const mergedRows = rows.map((row) =>
+    mergePublishedOpportunityFields(row, publishedById.get(row.id))
+  );
+
+  const postals = [...new Set(mergedRows.map((l) => l.postal_code).filter(Boolean))] as string[];
   const notaryByPostal = new Map<string, Record<string, unknown>>();
 
   if (postals.length > 0) {
@@ -68,18 +76,18 @@ export async function buildSummariesBatch(
 
   const officialByPostal = await fetchOfficialMarketForPostals(
     supabase,
-    rows.map((l) => l.postal_code)
+    mergedRows.map((l) => l.postal_code)
   );
 
   const serpaviById = await fetchSerpaviForListings(
     supabase,
-    rows.map((r) => ({ id: r.id, city: r.city, postal_code: r.postal_code }))
+    mergedRows.map((r) => ({ id: r.id, city: r.city, postal_code: r.postal_code }))
   );
 
   const summaries: Record<string, ListingSummary> = {};
   const ccaaItp = new Map<string, number>();
 
-  for (const row of rows) {
+  for (const row of mergedRows) {
     const inv = row.listing_investment;
     const ccaa = row.ccaa;
     let itpPct = ccaaItp.get(ccaa ?? "");
@@ -128,13 +136,25 @@ export async function buildSummariesBatch(
     );
   }
 
-  const policyRows = rows.filter(
-    (row) => listingRowHasPublishedV2Opportunity(row) || isEngineV2Active()
+  const policyRows = mergedRows.filter((row) =>
+    shouldApplyPublishedOpportunityPolicy(
+      listingRowForFeedFromDb({
+        id: row.id,
+        price: Number(row.price),
+        sqm: row.sqm,
+        title: row.title,
+        opportunity_engine_version: row.opportunity_engine_version,
+        opportunity_data_confidence: row.opportunity_data_confidence,
+        opportunity_score: row.opportunity_score,
+        opportunity_discount_pct: row.opportunity_discount_pct,
+        listing_investment: row.listing_investment,
+      } as Record<string, unknown>)
+    )
   );
   if (policyRows.length > 0) {
     const map = await loadAnalysisByListingIds(policyRows.map((r) => r.id));
     for (const row of policyRows) {
-      const feedRow: ListingRowForFeedCard = {
+      const feedRow = listingRowForFeedFromDb({
         id: row.id,
         price: Number(row.price),
         sqm: row.sqm,
@@ -154,7 +174,7 @@ export async function buildSummariesBatch(
         opportunity_needs_review: row.opportunity_needs_review,
         opportunity_data_confidence: row.opportunity_data_confidence,
         listing_investment: row.listing_investment,
-      };
+      } as Record<string, unknown>);
       summaries[row.id] = applyCanonicalOpportunityToSummary(
         summaries[row.id]!,
         feedRow,

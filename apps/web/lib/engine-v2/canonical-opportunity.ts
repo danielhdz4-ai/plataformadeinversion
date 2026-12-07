@@ -12,6 +12,9 @@ import {
 } from "@/lib/listing/opportunity-metrics";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import {
+  isPublishedEngineVersion,
+} from "@/lib/engine-v2/load-published-listing-opportunity";
+import {
   listingRowToFeedCard,
   type ListingRowForFeedCard,
 } from "@/lib/opportunities/listing-row-to-feed-card";
@@ -20,7 +23,7 @@ import {
 export function listingRowHasPublishedV2Opportunity(row: {
   opportunity_engine_version?: string | null;
 }): boolean {
-  return String(row.opportunity_engine_version ?? "") === ACTIVE_ENGINE_VERSION;
+  return isPublishedEngineVersion(row.opportunity_engine_version);
 }
 
 export function shouldApplyPublishedOpportunityPolicy(row: ListingRowForFeedCard): boolean {
