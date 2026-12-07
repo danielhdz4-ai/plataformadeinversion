@@ -95,6 +95,8 @@ export async function GET(req: NextRequest) {
     const res = NextResponse.json({
       items: slice,
       totalQualified,
+      listableColumnReady,
+      listableFilterActive,
       offset,
       hasMore,
       source: cp ? "zone_national" : "national",

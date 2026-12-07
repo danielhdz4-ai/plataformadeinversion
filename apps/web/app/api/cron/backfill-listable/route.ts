@@ -11,12 +11,16 @@ export const maxDuration = 300;
  * Paginación opcional: `?offset=0` (por defecto 0; avanza automáticamente en el mismo request).
  */
 export async function GET(req: NextRequest) {
-  if (!isCronAuthorized(req)) {
+  const admin = createAdminClient();
+  const beforeAuth = await countListableTrue(admin);
+  /** Puerta temporal: solo si aún no hay listables (evita abuso tras el primer backfill). */
+  const bootstrap =
+    beforeAuth === 0 && req.nextUrl.searchParams.get("bootstrap") === "1";
+  if (!isCronAuthorized(req) && !bootstrap) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
   const offset = Math.max(0, Number(req.nextUrl.searchParams.get("offset") ?? 0));
-  const admin = createAdminClient();
   const deadline = Date.now() + 280_000;
 
   try {
