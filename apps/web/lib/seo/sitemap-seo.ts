@@ -2,12 +2,19 @@ import { BANK_PROVINCE_LANDINGS } from "@/lib/marketing/pisos-banco-seo";
 import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
 import { isSeoLaunchEnabled, SEO_LOCAL_INDEX_MIN_VERIFIED } from "@/lib/seo/launch";
 
-const STATIC_SEO_PATHS = [
+export const STATIC_SEO_PATHS = [
   "/pisos-de-banco",
   "/como-saber-si-un-piso-esta-por-debajo-de-mercado",
   "/herramientas/calculadora-rentabilidad-alquiler",
   "/plataforma-para-invertir-en-pisos",
 ] as const;
+
+/** Rutas L1–L5 + provincias (no deben estar en sitemap si SEO_LAUNCH=off). */
+export function isSeoLandingPath(path: string): boolean {
+  if (STATIC_SEO_PATHS.includes(path as (typeof STATIC_SEO_PATHS)[number])) return true;
+  if (path.startsWith("/pisos-de-banco/")) return true;
+  return false;
+}
 
 /** URLs L1–L5 en sitemap cuando el lanzamiento SEO está activo. */
 export async function indexableSeoPaths(): Promise<string[]> {

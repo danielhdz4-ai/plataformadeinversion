@@ -13,7 +13,9 @@ import { entitlementsFor } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient } from "@/lib/supabase/request-client";
 import { isEngineV2Active } from "@/lib/engine-v2/constants";
-import { loadAnalysisByListingIds, overlayAnalysisOnSummary } from "@/lib/engine-v2/load-analysis-map";
+import { applyCanonicalOpportunityToSummary } from "@/lib/engine-v2/canonical-opportunity";
+import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
+import type { ListingRowForFeedCard } from "@/lib/opportunities/listing-row-to-feed-card";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -257,12 +259,9 @@ export async function POST(req: NextRequest) {
     summaries[row.id as string] = summary;
   }
 
-  if (isEngineV2Active()) {
-    const analysisMap = await loadAnalysisByListingIds(Object.keys(summaries));
-    for (const id of Object.keys(summaries)) {
-      summaries[id] = overlayAnalysisOnSummary(summaries[id]!, analysisMap.get(id));
-    }
-  }
+  const analysisMap = isEngineV2Active()
+    ? await loadAnalysisByListingIds(Object.keys(summaries))
+    : new Map();
 
   // Bajadas de precio verificadas: primero las precalculadas en el ranking diario;
   // si aún no existen, se consulta el histórico en vivo.
@@ -303,6 +302,51 @@ export async function POST(req: NextRequest) {
       }
     } catch {
       // Sin tabla de historial: la app funciona igual, solo no muestra bajadas.
+    }
+  }
+
+  if (isEngineV2Active()) {
+    for (const listing of listings ?? []) {
+      const feedRow: ListingRowForFeedCard = {
+        id: listing.id as string,
+        price: Number(listing.price),
+        sqm: listing.sqm != null ? Number(listing.sqm) : null,
+        title: listing.title as string | null,
+        city: listing.city as string | null,
+        postal_code: listing.postal_code as string | null,
+        property_kind: (listing as { property_kind?: string | null }).property_kind ?? null,
+        source_portal: listing.source_portal as string | null,
+        source_url: (listing as { source_url?: string | null }).source_url ?? null,
+        scraped_at: listing.scraped_at as string | null,
+        opportunity_score:
+          listing.opportunity_score != null ? Number(listing.opportunity_score) : null,
+        opportunity_discount_pct:
+          listing.opportunity_discount_pct != null
+            ? Number(listing.opportunity_discount_pct)
+            : null,
+        opportunity_valuation_mid:
+          listing.opportunity_valuation_mid != null
+            ? Number(listing.opportunity_valuation_mid)
+            : null,
+        opportunity_computed_at: listing.opportunity_computed_at as string | null,
+        opportunity_engine_version: listing.opportunity_engine_version as string | null,
+        opportunity_discount_verified: listing.opportunity_discount_verified as boolean | null,
+        opportunity_needs_review: listing.opportunity_needs_review as boolean | null,
+        opportunity_data_confidence: listing.opportunity_data_confidence as string | null,
+        listing_investment: (() => {
+          const inv = Array.isArray(listing.listing_investment)
+            ? listing.listing_investment[0]
+            : listing.listing_investment;
+          return inv ?? null;
+        })(),
+      };
+      const s = summaries[listing.id as string];
+      if (!s) continue;
+      summaries[listing.id as string] = applyCanonicalOpportunityToSummary(
+        s,
+        feedRow,
+        analysisMap.get(listing.id as string)
+      );
     }
   }
 

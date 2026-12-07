@@ -32,6 +32,11 @@ jobs:
     needs: seo
     runs-on: ubuntu-latest
     steps:
-      - run: gh workflow run launch-gate-engine-sync.yml -R danielhdz4-ai/plataformadeinversion -f full_catalog=true -f shadow_pages=auto
+      - name: Disparar sync ENGINE v2 (catálogo completo)
+        run: |
+          gh api --method POST repos/danielhdz4-ai/plataformadeinversion/dispatches \
+            -f event_type=engine-v2-full-sync \
+            -f 'client_payload[full_catalog]=true' \
+            -f 'client_payload[shadow_pages]=auto'
         env:
           GH_TOKEN: ${{ github.token }}

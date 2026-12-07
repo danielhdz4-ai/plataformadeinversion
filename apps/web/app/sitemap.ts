@@ -3,7 +3,8 @@ import { VENDER_BARCELONA, ASSET_TYPES } from "@/content/vender";
 import { GUIDES, GUIDE_CATEGORIES, blogHref } from "@/lib/marketing/guides";
 import { SERVICES } from "@/lib/marketing/copy";
 import { BAND_CONFIG } from "@/lib/marketing/snapshot";
-import { indexableSeoPaths } from "@/lib/seo/sitemap-seo";
+import { indexableSeoPaths, isSeoLandingPath } from "@/lib/seo/sitemap-seo";
+import { isSeoLaunchEnabled } from "@/lib/seo/launch";
 import { SITE_URL } from "@/lib/site";
 
 type Entry = { path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" | "yearly" };
@@ -56,7 +57,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...GUIDES.map((g) => ({ path: blogHref(g), priority: 0.75, changeFrequency: "monthly" as const })),
   ];
   const seen = new Set<string>();
+  const seoLaunch = isSeoLaunchEnabled();
   const merged = [...STATIC, ...dynamic, ...seoEntries].filter((e) => {
+    if (!seoLaunch && isSeoLandingPath(e.path)) return false;
     if (seen.has(e.path)) return false;
     seen.add(e.path);
     return true;

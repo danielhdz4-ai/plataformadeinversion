@@ -7,7 +7,9 @@ import { fetchItpPctForCcaa } from "@/lib/listing/tax-itp";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isEngineV2Active } from "@/lib/engine-v2/constants";
-import { loadAnalysisByListingIds, overlayAnalysisOnSummary } from "@/lib/engine-v2/load-analysis-map";
+import { applyCanonicalOpportunityToSummary } from "@/lib/engine-v2/canonical-opportunity";
+import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
+import type { ListingRowForFeedCard } from "@/lib/opportunities/listing-row-to-feed-card";
 
 export type ListingRowForSummary = {
   id: string;
@@ -125,8 +127,33 @@ export async function buildSummariesBatch(
 
   if (isEngineV2Active()) {
     const map = await loadAnalysisByListingIds(Object.keys(summaries));
-    for (const id of Object.keys(summaries)) {
-      summaries[id] = overlayAnalysisOnSummary(summaries[id]!, map.get(id));
+    for (const row of rows) {
+      const feedRow: ListingRowForFeedCard = {
+        id: row.id,
+        price: Number(row.price),
+        sqm: row.sqm,
+        title: row.title,
+        city: row.city,
+        postal_code: row.postal_code,
+        property_kind: row.property_kind,
+        source_portal: row.source_portal,
+        source_url: row.source_url,
+        scraped_at: row.scraped_at,
+        opportunity_score: row.opportunity_score,
+        opportunity_discount_pct: row.opportunity_discount_pct,
+        opportunity_valuation_mid: row.opportunity_valuation_mid,
+        opportunity_computed_at: row.opportunity_computed_at,
+        opportunity_engine_version: row.opportunity_engine_version,
+        opportunity_discount_verified: row.opportunity_discount_verified,
+        opportunity_needs_review: row.opportunity_needs_review,
+        opportunity_data_confidence: row.opportunity_data_confidence,
+        listing_investment: row.listing_investment,
+      };
+      summaries[row.id] = applyCanonicalOpportunityToSummary(
+        summaries[row.id]!,
+        feedRow,
+        map.get(row.id)
+      );
     }
   }
 

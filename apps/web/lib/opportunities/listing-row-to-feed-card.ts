@@ -1,0 +1,115 @@
+import { cleanListingTitle } from "@/lib/listing/display-title";
+import { grossRoiForDisplay } from "@/lib/listing/display-roi";
+import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
+import type { FeedCard } from "@/lib/engine-v2/feed-ranking";
+
+type Inv = {
+  rent_est: number | null;
+  roi_gross: number | null;
+  rent_confidence: string | null;
+  comparables_count: number;
+};
+
+export type ListingRowForFeedCard = {
+  id: string;
+  title?: string | null;
+  price: number;
+  sqm?: number | null;
+  city?: string | null;
+  postal_code?: string | null;
+  property_kind?: string | null;
+  source_portal?: string | null;
+  source_url?: string | null;
+  thumbnail_url?: string | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  scraped_at?: string | null;
+  opportunity_score?: number | null;
+  opportunity_discount_pct?: number | null;
+  opportunity_valuation_mid?: number | null;
+  opportunity_computed_at?: string | null;
+  opportunity_engine_version?: string | null;
+  opportunity_discount_verified?: boolean | null;
+  opportunity_needs_review?: boolean | null;
+  opportunity_data_confidence?: string | null;
+  price_drop_pct?: number | null;
+  price_previous?: number | null;
+  listing_investment?: Inv | Inv[] | null;
+};
+
+function invRow(raw: unknown): Inv | null {
+  if (Array.isArray(raw)) return (raw[0] as Inv) ?? null;
+  return (raw as Inv) ?? null;
+}
+
+export type OpportunityFeedListingCard = FeedCard & {
+  title: string;
+  city: string | null;
+  postalCode: string | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  sourcePortal: string | null;
+  sourceUrl: string | null;
+  thumbnailUrl: string | null;
+  scrapedAt: string | null;
+  propertyKind: string | null;
+  rentEst: number | null;
+  engineV2: boolean;
+  computedAt: string | null;
+  priceDropPct: number | null;
+  pricePrevious: number | null;
+  lng?: number | null;
+  lat?: number | null;
+};
+
+/** Misma tarjeta base que el GET /api/opportunities antes de applyV2FeedPolicy. */
+export function listingRowToFeedCard(r: ListingRowForFeedCard): OpportunityFeedListingCard {
+  const inv = invRow(r.listing_investment);
+  const price = Number(r.price);
+  const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
+  const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
+  const roi =
+    sqm == null
+      ? null
+      : grossRoiForDisplay(
+          resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null),
+          inv?.rent_confidence ?? null,
+          inv?.comparables_count ?? null,
+          { salePrice: price, rentEstMonthly: rent }
+        );
+  const discount =
+    r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
+  const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;
+
+  return {
+    id: r.id,
+    title: cleanListingTitle(r.title as string, r.property_kind as string | null),
+    city: r.city as string | null,
+    postalCode: r.postal_code as string | null,
+    price,
+    sqm,
+    bedrooms: r.bedrooms as number | null,
+    bathrooms: r.bathrooms as number | null,
+    sourcePortal: r.source_portal as string | null,
+    sourceUrl: r.source_url as string | null,
+    thumbnailUrl: r.thumbnail_url as string | null,
+    scrapedAt: r.scraped_at as string | null,
+    propertyKind: r.property_kind as string | null,
+    roi,
+    rentEst: rent,
+    rentConfidence: inv?.rent_confidence ?? null,
+    discountPct: discount,
+    valuationMid: r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null,
+    score: storedScore,
+    scoreVersion: (r.opportunity_engine_version as string | null) ?? null,
+    discountVerified: Boolean(r.opportunity_discount_verified),
+    needsReview: Boolean(r.opportunity_needs_review),
+    dataConfidence: (r.opportunity_data_confidence as string | null) ?? null,
+    engineV2: String(r.opportunity_engine_version ?? "").startsWith("v2-"),
+    computedAt: (r.opportunity_computed_at as string | null) ?? null,
+    priceDropPct: r.price_drop_pct != null ? Number(r.price_drop_pct) : null,
+    pricePrevious: r.price_previous != null ? Number(r.price_previous) : null,
+  };
+}

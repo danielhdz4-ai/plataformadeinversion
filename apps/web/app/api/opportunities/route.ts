@@ -1,6 +1,5 @@
-import { cleanListingTitle } from "@/lib/listing/display-title";
-import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { buildSummariesBatch } from "@/lib/listing/build-summaries-batch";
+import { listingRowToFeedCard } from "@/lib/opportunities/listing-row-to-feed-card";
 import {
   diversifyByPostalPrefix,
   loadNationalBrowseRows,
@@ -10,8 +9,6 @@ import {
   OPPORTUNITY_FEED_DEFAULTS,
   listingWithinFreshWindow,
 } from "@/lib/listing/opportunity-qualify";
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
-import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { isListingRankable } from "@/lib/listing/listing-rankable";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
@@ -104,56 +101,36 @@ function packageItems(items: ReturnType<typeof rowToCard>[], ent: Entitlements) 
   return { items: slice, hiddenByPlan: totalHidden };
 }
 
-/** Tarjeta ligera: sin `summary`. El cliente calcula el score con estos campos. */
 function rowToCard(r: Row) {
-  const inv = invRow(r.listing_investment);
-  const price = Number(r.price);
-  const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
-  const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-  const roi =
-    sqm == null
-      ? null
-      : grossRoiForDisplay(
-          resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null),
-          inv?.rent_confidence ?? null,
-          inv?.comparables_count ?? null,
-          { salePrice: price, rentEstMonthly: rent }
-        );
-  const discount =
-    r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
-  const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;
-
-  return {
+  const card = listingRowToFeedCard({
     id: r.id as string,
-    title: cleanListingTitle(r.title as string, r.property_kind as string | null),
+    title: r.title as string | null,
+    price: Number(r.price),
+    sqm: r.sqm as number | null,
     city: r.city as string | null,
-    postalCode: r.postal_code as string | null,
-    price,
-    sqm,
+    postal_code: r.postal_code as string | null,
+    property_kind: r.property_kind as string | null,
+    source_portal: r.source_portal as string | null,
+    source_url: r.source_url as string | null,
+    thumbnail_url: r.thumbnail_url as string | null,
     bedrooms: r.bedrooms as number | null,
     bathrooms: r.bathrooms as number | null,
-    sourcePortal: r.source_portal as string | null,
-    sourceUrl: r.source_url as string | null,
-    thumbnailUrl: r.thumbnail_url as string | null,
-    scrapedAt: r.scraped_at as string | null,
-    propertyKind: r.property_kind as string | null,
-    lng: null as number | null,
-    lat: null as number | null,
-    roi,
-    rentEst: rent,
-    rentConfidence: inv?.rent_confidence ?? null,
-    discountPct: discount,
-    valuationMid: r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null,
-    score: storedScore,
-    scoreVersion: (r.opportunity_engine_version as string | null) ?? null,
-    discountVerified: Boolean(r.opportunity_discount_verified),
-    needsReview: Boolean(r.opportunity_needs_review),
-    dataConfidence: (r.opportunity_data_confidence as string | null) ?? null,
-    engineV2: String(r.opportunity_engine_version ?? "").startsWith("v2-"),
-    computedAt: (r.opportunity_computed_at as string | null) ?? null,
-    priceDropPct: r.price_drop_pct != null ? Number(r.price_drop_pct) : null,
-    pricePrevious: r.price_previous != null ? Number(r.price_previous) : null,
-  };
+    scraped_at: r.scraped_at as string | null,
+    opportunity_score: r.opportunity_score != null ? Number(r.opportunity_score) : null,
+    opportunity_discount_pct:
+      r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null,
+    opportunity_valuation_mid:
+      r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null,
+    opportunity_computed_at: r.opportunity_computed_at as string | null,
+    opportunity_engine_version: r.opportunity_engine_version as string | null,
+    opportunity_discount_verified: r.opportunity_discount_verified as boolean | null,
+    opportunity_needs_review: r.opportunity_needs_review as boolean | null,
+    opportunity_data_confidence: r.opportunity_data_confidence as string | null,
+    price_drop_pct: r.price_drop_pct != null ? Number(r.price_drop_pct) : null,
+    price_previous: r.price_previous != null ? Number(r.price_previous) : null,
+    listing_investment: invRow(r.listing_investment),
+  });
+  return { ...card, lng: null as number | null, lat: null as number | null };
 }
 
 async function attachPins(
