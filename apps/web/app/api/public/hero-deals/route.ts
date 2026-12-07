@@ -1,5 +1,6 @@
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { listingWithinFreshWindow } from "@/lib/listing/opportunity-qualify";
+import { isListableColumnReady, withListableFilter } from "@/lib/listing/listable-column-ready";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -20,15 +21,17 @@ const HERO_SQM_MIN = 45;
 
 export async function GET() {
   const supabase = await createClient();
+  const listableReady = await isListableColumnReady();
 
-  const { data, error } = await supabase
+  let q = supabase
     .from("listings")
     .select(
       "id, title, price, city, postal_code, thumbnail_url, source_portal, bedrooms, sqm, property_kind, scraped_at, opportunity_discount_pct, opportunity_valuation_mid"
     )
     .eq("status", "active")
-    .eq("operation", "sale")
-    .eq("is_listable", true)
+    .eq("operation", "sale");
+  q = withListableFilter(q, listableReady);
+  const { data, error } = await q
     .eq("is_opportunity", true)
     .eq("opportunity_discount_verified", true)
     .not("opportunity_valuation_mid", "is", null)

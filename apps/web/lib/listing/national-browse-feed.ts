@@ -1,5 +1,6 @@
 import type { getDbClient } from "@/lib/supabase/request-client";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
+import { withListableFilter } from "@/lib/listing/listable-column-ready";
 
 export const NATIONAL_BROWSE_MAX_AGE_DAYS = 45;
 export const NATIONAL_BROWSE_PRICE_MIN = 28_000;
@@ -53,6 +54,8 @@ export type NationalBrowseQuery = {
   offset?: number;
   preferThumbnail?: boolean;
   maxAgeDays?: number;
+  /** Si false, no filtra por is_listable (columna aún no migrada). */
+  listableColumnReady?: boolean;
 };
 
 const LISTING_SELECT_MIN = `
@@ -77,9 +80,9 @@ export async function loadNationalBrowseRows(
       .from("listings")
       .select(LISTING_SELECT_MIN)
       .eq("status", "active")
-      .eq("operation", "sale")
-      .eq("is_listable", true)
-      .gte("scraped_at", freshSinceIso(maxAge))
+      .eq("operation", "sale");
+    q = withListableFilter(q, opts.listableColumnReady === true);
+    q = q.gte("scraped_at", freshSinceIso(maxAge))
       .gte("price", NATIONAL_BROWSE_PRICE_MIN)
       .lte("price", NATIONAL_BROWSE_PRICE_MAX)
       .neq("source_portal", "demo")

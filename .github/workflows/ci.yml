@@ -25,7 +25,7 @@ jobs:
       - run: pnpm --filter @pi/engine build
       - run: pnpm --filter @pi/catastro-client build
       - run: pnpm test
-      - run: pnpm --filter @pi/web exec vitest run lib/engine-v2/surface-parity-hundred.test.ts lib/engine-v2/feed-summary-three-endpoints.test.ts lib/engine-v2/apply-analysis-roi-gross.test.ts lib/listing/price-evolution-from-notary.test.ts lib/listing/compute-listable.test.ts
+      - run: pnpm --filter @pi/web exec vitest run lib/engine-v2/surface-parity-hundred.test.ts lib/engine-v2/feed-summary-three-endpoints.test.ts lib/engine-v2/apply-analysis-roi-gross.test.ts lib/listing/price-evolution-from-notary.test.ts lib/listing/compute-listable.test.ts lib/listing/listable-column-ready.test.ts
       - run: pnpm --filter @pi/web typecheck
       - run: pnpm --filter @pi/web lint
       - run: pnpm --filter @pi/web build

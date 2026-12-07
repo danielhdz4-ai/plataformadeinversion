@@ -53,6 +53,10 @@ import {
   encodeFeedCursor,
   rowAfterFeedCursor,
 } from "@/lib/opportunities/feed-cursor";
+import {
+  isListableColumnReady,
+  withListableFilter,
+} from "@/lib/listing/listable-column-ready";
 
 /**
  * Escaparate de Oportunidades.
@@ -210,14 +214,16 @@ function residential(rows: Row[]) {
 async function loadStoredFlags(
   supabase: Awaited<ReturnType<typeof getDbClient>>,
   cp: string | undefined,
-  max: number
+  max: number,
+  listableReady: boolean
 ) {
   let q = supabase
     .from("listings")
     .select(LISTING_SELECT)
     .eq("status", "active")
-    .eq("operation", "sale")
-    .eq("is_listable", true)
+    .eq("operation", "sale");
+  q = withListableFilter(q, listableReady);
+  q = q
     .eq("is_opportunity", true)
     .gte("scraped_at", freshSinceIso())
     .gte("price", FEED_PRICE_MIN)
@@ -239,14 +245,16 @@ async function loadStoredFlags(
 async function loadV2VerifiedEscaparate(
   supabase: Awaited<ReturnType<typeof getDbClient>>,
   cp: string | undefined,
-  max: number
+  max: number,
+  listableReady: boolean
 ) {
   let q = supabase
     .from("listings")
     .select(LISTING_SELECT)
     .eq("status", "active")
-    .eq("operation", "sale")
-    .eq("is_listable", true)
+    .eq("operation", "sale");
+  q = withListableFilter(q, listableReady);
+  q = q
     .eq("opportunity_engine_version", ACTIVE_ENGINE_VERSION)
     .eq("opportunity_discount_verified", true)
     .in("opportunity_data_confidence", ["A", "B"])
@@ -274,15 +282,16 @@ async function loadV2VerifiedEscaparate(
 async function loadNationalEscaparate(
   supabase: Awaited<ReturnType<typeof getDbClient>>,
   cp: string | undefined,
-  max: number
+  max: number,
+  listableReady: boolean
 ) {
   let q = supabase
     .from("listings")
     .select(LISTING_SELECT)
     .eq("status", "active")
-    .eq("operation", "sale")
-    .eq("is_listable", true)
-    .gte("scraped_at", freshSinceIso())
+    .eq("operation", "sale");
+  q = withListableFilter(q, listableReady);
+  q = q.gte("scraped_at", freshSinceIso())
     .gte("price", FEED_PRICE_MIN)
     .lte("price", FEED_PRICE_MAX)
     .gte("sqm", FEED_SQM_MIN)
@@ -317,15 +326,16 @@ async function loadNationalEscaparate(
 async function loadFallback(
   supabase: Awaited<ReturnType<typeof getDbClient>>,
   cp: string | undefined,
-  max: number
+  max: number,
+  listableReady: boolean
 ) {
   let q = supabase
     .from("listings")
     .select(LISTING_SELECT)
     .eq("status", "active")
-    .eq("operation", "sale")
-    .eq("is_listable", true)
-    .neq("source_portal", "demo")
+    .eq("operation", "sale");
+  q = withListableFilter(q, listableReady);
+  q = q.neq("source_portal", "demo")
     .gt("price", 5000)
     .order("scraped_at", { ascending: false })
     .limit(Math.min(150, max * 2));
@@ -340,11 +350,12 @@ async function loadFallback(
 async function mergeEscaparateRows(
   supabase: Awaited<ReturnType<typeof getDbClient>>,
   cp: string | undefined,
-  lim: number
+  lim: number,
+  listableReady: boolean
 ) {
   const [v2rows, stored] = await Promise.all([
-    loadV2VerifiedEscaparate(supabase, cp, lim),
-    loadStoredFlags(supabase, cp, lim),
+    loadV2VerifiedEscaparate(supabase, cp, lim, listableReady),
+    loadStoredFlags(supabase, cp, lim, listableReady),
   ]);
   const seen = new Set<string>();
   const merged: Row[] = [];
@@ -360,10 +371,11 @@ async function mergeEscaparateRows(
 const cachedNationalStoredCards = unstable_cache(
   async (rowLimit: number) => {
     const admin = createAdminClient();
-    const rows = await mergeEscaparateRows(admin, undefined, rowLimit);
+    const listableReady = await isListableColumnReady();
+    const rows = await mergeEscaparateRows(admin, undefined, rowLimit, listableReady);
     return rows.map(rowToCard);
   },
-  ["api-opportunities-stored-national-v4-synced-v2"],
+  ["api-opportunities-stored-national-v5-listable-fallback"],
   { revalidate: 45 }
 );
 
@@ -510,6 +522,7 @@ export async function GET(req: NextRequest) {
     }
 
     const entPromise = loadEntitlements();
+    const listableReady = await isListableColumnReady();
 
     let items: ReturnType<typeof rowToCard>[];
     let source: "stored" | "fallback" | "escaparate" | "national" = "national";
@@ -517,7 +530,7 @@ export async function GET(req: NextRequest) {
     const fetchWindow = Math.min(500, max * 8 + (feedCursor ? 120 : offset + max));
     const storedRows = !cp
       ? await cachedNationalStoredCards(fetchWindow)
-      : await mergeEscaparateRows(supabase, cp, fetchWindow);
+      : await mergeEscaparateRows(supabase, cp, fetchWindow, listableReady);
     items = storedRows.map((r) => rowToCard(r));
     const scanned = storedRows.length;
 
@@ -529,6 +542,7 @@ export async function GET(req: NextRequest) {
         limit: need + 80,
         offset: 0,
         preferThumbnail: true,
+        listableColumnReady: listableReady,
       });
       const browseCards = browseRows
         .map((r) => ({ row: r, card: rowToCard(r), sort: scoreBrowseRow(r) }))
@@ -545,7 +559,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (items.length < Math.min(40, fetchWindow)) {
-      const esc = await loadNationalEscaparate(supabase, cp, fetchWindow);
+      const esc = await loadNationalEscaparate(supabase, cp, fetchWindow, listableReady);
       for (const e of esc) {
         if (seen.has(e.id)) continue;
         items.push(e);
@@ -556,7 +570,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (items.length < Math.min(20, fetchWindow)) {
-      const fb = await loadFallback(supabase, cp, fetchWindow);
+      const fb = await loadFallback(supabase, cp, fetchWindow, listableReady);
       for (const e of fb) {
         if (seen.has(e.id)) continue;
         items.push(e);
@@ -627,6 +641,7 @@ export async function GET(req: NextRequest) {
       showcaseLimit: ent.showcaseLimit,
       hiddenByPlan: packaged.hiddenByPlan,
       engineV2Preview: isEngineV2Preview(),
+      listableColumnReady: listableReady,
     });
   } catch (e) {
     const message = dbErrorFromUnknown(e);

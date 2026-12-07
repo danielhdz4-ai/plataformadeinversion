@@ -1,3 +1,4 @@
+import { isListableColumnReady } from "@/lib/listing/listable-column-ready";
 import { probeSupabase, probeSupabaseLight, supabaseHostFromEnv } from "@/lib/ops/verify-supabase";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
@@ -15,6 +16,8 @@ export async function GET(req: NextRequest) {
   const probe = lite ? await probeSupabaseLight() : await probeSupabase();
 
   let spatialRpcReady = false;
+  let spatialRpcError: string | null = null;
+  let listableColumnReady: boolean | null = null;
   let lastScrapeRun: { started_at: string; status: string } | null = null;
   let schemaError: string | null = probe.error;
   let listingsCount = probe.listingsCount;
@@ -47,9 +50,12 @@ export async function GET(req: NextRequest) {
             lim: 1,
           });
           spatialRpcReady = !rpcErr;
-          if (rpcErr) schemaError = rpcErr.message;
+          if (rpcErr) spatialRpcError = rpcErr.message;
+        } else {
+          spatialRpcError = "no_sale_listing_with_geom";
         }
       }
+      listableColumnReady = await isListableColumnReady();
     } catch (e) {
       schemaError = e instanceof Error ? e.message : String(e);
     }
@@ -79,6 +85,10 @@ export async function GET(req: NextRequest) {
     supabaseHost: host,
     schemaReady,
     spatialRpcReady,
+    spatialRpcError,
+    listableColumnReady,
+    /** Si false, comparables espaciales no fiables → renta/ROI apoyados en SERPAVI/heurística. */
+    rentComparablesSpatial: spatialRpcReady ? "rpc_ok" : spatialRpcError ? "fallback_serpavi" : "unknown",
     schemaError,
     error: probe.error,
     version: "0.1.0",

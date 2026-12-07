@@ -7,6 +7,7 @@ import {
   unreachableSupabasePayload,
 } from "@/lib/ops/db-api-errors";
 import { probeSupabase } from "@/lib/ops/verify-supabase";
+import { isListableColumnReady } from "@/lib/listing/listable-column-ready";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
   const cp = req.nextUrl.searchParams.get("cp")?.replace(/\D/g, "").slice(0, 5) ?? null;
 
   try {
+    const listableColumnReady = await isListableColumnReady();
     const catalog = await fetchCatalogStats(supabase, cp?.length === 5 ? cp : null);
     if (!catalog) throw new Error("catalog_stats");
 
@@ -40,6 +42,7 @@ export async function GET(req: NextRequest) {
       catalog,
       cp,
       source: "catalog_stats",
+      listableColumnReady,
       generatedAt: new Date().toISOString(),
     });
     res.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");

@@ -23,6 +23,7 @@ import {
   PLACEHOLDER_ROUND_PRICES,
   portalPriceRepeatCount,
 } from "@/lib/listing/price-suspect";
+import { withListableFilter } from "@/lib/listing/listable-column-ready";
 
 type Row = Record<string, unknown>;
 
@@ -104,6 +105,7 @@ export async function queryChollosRows(
     maxAgeDays?: number;
     fetchCap: number;
     offset?: number;
+    listableColumnReady?: boolean;
   }
 ): Promise<Row[]> {
   const maxAge = opts.maxAgeDays ?? CHOLLOS_MAX_AGE_DAYS;
@@ -113,9 +115,9 @@ export async function queryChollosRows(
     .from("listings")
     .select(LISTING_SELECT)
     .eq("status", "active")
-    .eq("operation", "sale")
-    .eq("is_listable", true)
-    .gte("scraped_at", freshSinceIso(maxAge))
+    .eq("operation", "sale");
+  q = withListableFilter(q, opts.listableColumnReady === true);
+  q = q.gte("scraped_at", freshSinceIso(maxAge))
     .gte("price", priceFloor)
     .lte("price", Math.min(CHOLLOS_PRICE_MAX_DEFAULT, opts.priceMax))
     .neq("source_portal", "demo")
@@ -148,6 +150,7 @@ export async function loadNationalChollosFeed(
     priceMin?: number;
     priceMax?: number;
     strategy?: CholloStrategy;
+    listableColumnReady?: boolean;
   }
 ) {
   const limit = Math.min(200, Math.max(12, opts.limit));
@@ -173,6 +176,7 @@ export async function loadNationalChollosFeed(
       priceMax,
       fetchCap: pageSize,
       offset: scanOffset,
+      listableColumnReady: opts.listableColumnReady,
     });
     if (!rows.length) break;
     scanOffset += rows.length;
