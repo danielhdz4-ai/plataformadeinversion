@@ -1,3 +1,8 @@
+import {
+  backfillListableUntilDeadline,
+  countListableTrue,
+} from "@/lib/listing/backfill-listable.server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
@@ -48,9 +53,24 @@ export async function GET(req: NextRequest) {
     HIPOGES_PAGE_SIZE: "30",
     PAUSE_MS: "400",
   });
+  let backfill: Record<string, unknown> | null = null;
+  try {
+    const admin = createAdminClient();
+    const before = await countListableTrue(admin);
+    const target = Number(process.env.LISTABLE_BACKFILL_MIN ?? 1200);
+    if ((before ?? 0) < target) {
+      const run = await backfillListableUntilDeadline(admin, 0, Date.now() + 90_000);
+      const after = await countListableTrue(admin);
+      backfill = { ...run, listableTrueBefore: before, listableTrueAfter: after };
+    }
+  } catch (e) {
+    backfill = { error: e instanceof Error ? e.message : String(e) };
+  }
+
   return NextResponse.json({
     ok: code === 0,
     exitCode: code,
     maxListings: max,
+    backfill,
   });
 }

@@ -33,3 +33,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV4YW1wbGUiLCJyb2xlIjoiYW5vbiIsImlhdCI6MTY0MDAwMDAwMCwiZXhwIjoxOTU1NTM2MDAwfQ.placeholder
           SUPABASE_SERVICE_ROLE_KEY: placeholder
+      - name: Launch gate P0 (prod humo)
+        run: node scripts/qa-launch-gate-ci.mjs
+        env:
+          QA_BASE_URL: https://radarinversion.com

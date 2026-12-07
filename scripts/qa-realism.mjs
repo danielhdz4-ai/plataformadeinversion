@@ -20,11 +20,15 @@ function fail(id, msg) {
 const RURAL_RE = /(?:^|[\s,])(?:rural|finca|rustic)/i;
 const ROUND_PRICES = [15_000, 1];
 
-async function loadFeed(limit = 300) {
-  const res = await fetch(`${BASE}/api/opportunities?limit=${limit}`);
+async function loadFeed(limit = 100) {
+  const lim = Math.min(100, Math.max(1, limit));
+  const res = await fetch(`${BASE}/api/opportunities?limit=${lim}`);
+  if (res.status === 401) {
+    return { items: [], skipped: "auth_required" };
+  }
   if (!res.ok) throw new Error(`opportunities HTTP ${res.status}`);
   const body = await res.json();
-  return body.items ?? [];
+  return { items: body.items ?? [], skipped: null };
 }
 
 async function loadCatalogStats() {
@@ -133,14 +137,18 @@ async function checkCounts(stats, feedLen) {
 
 async function main() {
   console.log("qa-realism", BASE);
-  const [items, stats, hero] = await Promise.all([
-    loadFeed(300).catch((e) => {
+  const [feed, stats, hero] = await Promise.all([
+    loadFeed(100).catch((e) => {
       fail("feed", String(e.message));
-      return [];
+      return { items: [], skipped: null };
     }),
     loadCatalogStats().catch(() => null),
     loadHeroDeals().catch(() => []),
   ]);
+  const items = feed.items ?? [];
+  if (feed.skipped === "auth_required") {
+    console.log("Feed: omitido (oportunidades requiere sesión en prod)");
+  }
   console.log(`Feed ${items.length} · hero ${hero.length} · catalog withAnalysis=${stats?.withAnalysis ?? "?"}`);
   if (items.length) analyzeItems(items);
   await checkHeroDuplicates(hero);

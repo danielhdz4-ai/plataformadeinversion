@@ -9,21 +9,24 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Cobro con tarjeta no configurado" }, { status: 503 });
   }
 
-  const auth = await requireAppUser();
-  if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
   let body: { plan?: string } = {};
   try {
     const text = await req.text();
-    if (text.trim()) body = JSON.parse(text) as { plan?: string };
+    if (!text.trim()) {
+      return NextResponse.json({ error: "Plan no válido" }, { status: 400 });
+    }
+    body = JSON.parse(text) as { plan?: string };
   } catch {
     return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
   }
   const planId = body.plan;
   if (!planId || !isPlanId(planId) || planId === "free") {
     return NextResponse.json({ error: "Plan no válido" }, { status: 400 });
+  }
+
+  const auth = await requireAppUser();
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
   }
 
   const plan = PLANS[planId as PlanId];
