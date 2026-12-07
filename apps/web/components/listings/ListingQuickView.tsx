@@ -11,7 +11,7 @@ import type { SidePanelListing } from "@/components/listings/ListingDetailSidePa
 import { decodeListingTitle } from "@/lib/decode-html";
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
-import { resolveOpportunityMetricsForUi } from "@/lib/listing/resolve-opportunity-metrics";
+import { resolveListingOpportunityForUi } from "@/lib/listing/resolve-listing-opportunity-ui";
 import { InvestmentPerspectivePanel } from "@/components/listings/InvestmentPerspectivePanel";
 import { scoreBreakdownFromMetrics } from "@/lib/listing/opportunity-score-breakdown";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
@@ -154,28 +154,16 @@ export function ListingQuickView({
   );
   const roi = displayRoi;
   const m2 = summary?.pricePerSqm ?? (sqm && sqm > 0 ? resolved.price / sqm : null);
-  const opp = resolveOpportunityMetricsForUi(
-    {
-      price: resolved.price,
-      sqm,
-      roi: displayRoi,
-      sourcePortal: resolved.sourcePortal,
-      title: resolved.title,
-      sourceUrl: resolved.sourceUrl,
-      opportunity_score: summary?.opportunity?.opportunityScore ?? null,
-      opportunity_discount_pct: summary?.opportunity?.discountPct ?? null,
-      opportunity_valuation_mid: summary?.opportunity?.valuationMid ?? null,
-      opportunity_computed_at:
-        summary?.opportunity?.opportunityScore != null ||
-        summary?.opportunity?.discountPct != null
-          ? summary?.opportunity?.scrapedAgeDays != null
-            ? "summary-loaded"
-            : "summary"
-          : null,
-    },
+  const opp = resolveListingOpportunityForUi({
+    price: resolved.price,
+    sqm,
+    title: resolved.title,
+    sourcePortal: resolved.sourcePortal,
+    sourceUrl: resolved.sourceUrl,
+    displayRoi,
     summary,
-    { displayRoi }
-  );
+    feed: resolved,
+  });
   const specs = [
     resolved.bedrooms != null ? `${resolved.bedrooms} hab.` : null,
     resolved.bathrooms != null ? `${resolved.bathrooms} baños` : null,

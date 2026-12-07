@@ -1,3 +1,4 @@
+import { resolveListingPropertyKind } from "@/lib/listing/display-title";
 import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { fetchOfficialMarketForPostal } from "@/lib/listing/official-market-query";
@@ -88,8 +89,15 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     });
   }
 
+  const title = (data as { title?: string | null }).title ?? null;
+  const property_kind = resolveListingPropertyKind(
+    (data as { property_kind?: string | null }).property_kind ?? null,
+    title
+  );
+
   const payload = {
     ...data,
+    property_kind,
     investment,
     enrichment: enrich,
     notary,

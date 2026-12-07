@@ -60,6 +60,40 @@ export function resolveOpportunityMetricsForUi(
     opts?.displayRoi ?? summary?.roi.grossRoiPct ?? listing.roi ?? null;
 
   const feedPrecomputed = listing.opportunity_computed_at === "feed";
+
+  if (summary?.opportunity?.engineV2) {
+    const score = capOpportunityScoreForDisplay(
+      summary.opportunity.opportunityScore,
+      displayRoi
+    );
+    return { ...summary.opportunity, opportunityScore: score };
+  }
+
+  if (feedPrecomputed) {
+    const fromFeed = opportunityMetricsFromFeed({
+      price: listing.price,
+      sqm: listing.sqm,
+      roi: displayRoi,
+      sourcePortal: listing.sourcePortal,
+      title: listing.title,
+      sourceUrl: listing.sourceUrl,
+      scrapedAt: listing.scrapedAt,
+      rentConfidence: listing.rentConfidence ?? summary?.roi.rentConfidence ?? null,
+      opportunityScore: listing.opportunity_score ?? null,
+      discountPct: listing.opportunity_discount_pct ?? null,
+      valuationMid: listing.opportunity_valuation_mid ?? null,
+      priceDropPct: listing.priceDropPct ?? summary?.priceDrop?.pct ?? null,
+      engineV2: opts?.engineV2,
+      discountVerified: opts?.discountVerified,
+      needsReview: opts?.needsReview,
+      dataConfidence: opts?.dataConfidence ?? null,
+    });
+    if (fromFeed) {
+      const score = capOpportunityScoreForDisplay(fromFeed.opportunityScore, displayRoi);
+      return { ...fromFeed, opportunityScore: score };
+    }
+  }
+
   if (
     summary?.opportunity &&
     hasPersistedOpportunityMetrics(listing) &&

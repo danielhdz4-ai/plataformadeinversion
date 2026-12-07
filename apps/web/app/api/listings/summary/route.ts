@@ -151,12 +151,19 @@ export async function POST(req: NextRequest) {
   const { isRoomRentComparable, estimateRoomRentMonthly } = await import(
     "@/lib/listing/room-rent"
   );
+  const ccaaItp = new Map<string, number>();
+  for (const row of listings ?? []) {
+    const ccaa = row.ccaa as string | null;
+    if (ccaa && !ccaaItp.has(ccaa)) {
+      ccaaItp.set(ccaa, await fetchItpPctForCcaa(supabase, ccaa));
+    }
+  }
 
   for (const row of listings ?? []) {
     const inv = Array.isArray(row.listing_investment)
       ? row.listing_investment[0]
       : row.listing_investment;
-    const itpPct = await fetchItpPctForCcaa(supabase, row.ccaa as string | null);
+    const itpPct = ccaaItp.get((row.ccaa as string | null) ?? "") ?? (await fetchItpPctForCcaa(supabase, row.ccaa as string | null));
     const allComps = comparablesById.get(row.id) ?? [];
     const summary = buildListingSummary(
       {

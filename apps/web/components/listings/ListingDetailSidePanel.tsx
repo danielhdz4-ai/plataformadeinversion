@@ -19,7 +19,10 @@ import {
 } from "@/components/listings/OpportunityBadges";
 import { scoreBreakdownFromMetrics } from "@/lib/listing/opportunity-score-breakdown";
 import { PriceValuationSlider } from "@/components/listings/PriceValuationSlider";
-import { resolveOpportunityMetricsForUi } from "@/lib/listing/resolve-opportunity-metrics";
+import {
+  resolveListingOpportunityForUi,
+  type FeedOpportunityHints,
+} from "@/lib/listing/resolve-listing-opportunity-ui";
 import { listingDetailHref } from "@/lib/listing/return-navigation";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -40,7 +43,8 @@ export type SidePanelListing = {
   rentEst?: number | null;
   sourceUrl?: string | null;
   rank?: number | null;
-};
+  scrapedAt?: string | null;
+} & FeedOpportunityHints;
 
 type Tab = "resumen" | "habitaciones" | "notariado" | "ia" | "roi";
 
@@ -182,26 +186,18 @@ export function ListingDetailSidePanel({
     .filter(Boolean)
     .join(" · ");
   const displayRoi = summary?.roi.grossRoiPct ?? resolved.roi ?? null;
-  const opportunity = resolveOpportunityMetricsForUi(
-    {
-      price: resolved.price,
-      sqm: effectiveSqm,
-      roi: displayRoi,
-      sourcePortal: resolved.sourcePortal,
-      title: resolved.title,
-      sourceUrl: resolved.sourceUrl,
-      opportunity_score: summary?.opportunity?.opportunityScore ?? null,
-      opportunity_discount_pct: summary?.opportunity?.discountPct ?? null,
-      opportunity_valuation_mid: summary?.opportunity?.valuationMid ?? null,
-      opportunity_computed_at:
-        summary?.opportunity?.opportunityScore != null ||
-        summary?.opportunity?.discountPct != null
-          ? "summary-loaded"
-          : null,
-    },
+  const opportunity = resolveListingOpportunityForUi({
+    price: resolved.price,
+    sqm: effectiveSqm,
+    title: resolved.title,
+    sourcePortal: resolved.sourcePortal,
+    sourceUrl: resolved.sourceUrl,
+    scrapedAt: resolved.scrapedAt,
+    rentConfidence: summary?.roi.rentConfidence ?? null,
+    displayRoi,
     summary,
-    { displayRoi }
-  );
+    feed: resolved,
+  });
 
   return (
     <>

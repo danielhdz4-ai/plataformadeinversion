@@ -5,6 +5,55 @@ import { decodeListingTitle } from "../decode-html";
  * y no deben mostrarse al usuario.
  */
 const ENUM_PREFIX = /^([A-Z][A-Z_]{4,})\s*·\s*/;
+
+function kindSlugFromEnum(enumText: string): string | null {
+  const e = enumText.toUpperCase();
+  if (/GARAGE|PARKING/.test(e)) return "garaje";
+  if (/STORAGE/.test(e)) return "trastero";
+  if (/COMMERCIAL_PREMISES|OFFICE/.test(e)) return "local";
+  if (/WAREHOUSE/.test(e)) return "nave";
+  if (/PLOT|LAND/.test(e)) return "terreno";
+  if (/PENTHOUSE|ATTIC|DUPLEX/.test(e)) return "atico";
+  if (/STUDIO/.test(e)) return "estudio";
+  if (/HOUSE|CHALET|VILLA/.test(e)) return "casa";
+  if (/FLAT|APARTMENT|FLOOR/.test(e)) return "piso";
+  return null;
+}
+
+function kindSlugFromTitleText(text: string): string | null {
+  const t = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (/garaje|parking/.test(t)) return "garaje";
+  if (/trastero/.test(t)) return "trastero";
+  if (/local/.test(t)) return "local";
+  if (/oficina/.test(t)) return "oficina";
+  if (/nave/.test(t)) return "nave";
+  if (/terreno|solar|parcela/.test(t)) return "terreno";
+  if (/atico|penthouse/.test(t)) return "atico";
+  if (/duplex/.test(t)) return "duplex";
+  if (/estudio|loft/.test(t)) return "estudio";
+  if (/casa|chalet|adosado|pareado|villa|unifamiliar/.test(t)) return "casa";
+  if (/piso|apartamento|vivienda/.test(t)) return "piso";
+  return null;
+}
+
+/** Tipología en snake_case para API/feed cuando `property_kind` viene vacío en BD. */
+export function resolveListingPropertyKind(
+  propertyKind: string | null | undefined,
+  title: string | null | undefined
+): string | null {
+  const stored = propertyKind?.trim();
+  if (stored) return stored;
+  const decoded = decodeListingTitle(title);
+  const enumMatch = decoded.match(ENUM_PREFIX);
+  if (enumMatch) {
+    const fromEnum = kindSlugFromEnum(enumMatch[1]!);
+    if (fromEnum) return fromEnum;
+  }
+  return kindSlugFromTitleText(decoded);
+}
 const KIND_LABEL: Record<string, string> = {
   PISO: "Piso",
   CASA: "Casa",

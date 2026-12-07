@@ -66,10 +66,15 @@ export function useListingSummaries(
     let cancelled = false;
     setDetailLoading(true);
     (async () => {
-      const batch = await fetchSummaries([detailId], mode, detailLight);
+      const fast = await fetchSummaries([detailId], mode, true);
       if (cancelled) return;
-      setSummaries((prev) => ({ ...prev, ...batch }));
+      setSummaries((prev) => ({ ...prev, ...fast }));
       setDetailLoading(false);
+      if (!detailLight) {
+        const full = await fetchSummaries([detailId], mode, false);
+        if (cancelled) return;
+        setSummaries((prev) => ({ ...prev, ...full }));
+      }
     })();
     return () => {
       cancelled = true;

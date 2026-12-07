@@ -628,6 +628,16 @@ function OportunidadesPageContent() {
       roi: it.roi,
       rentEst: it.rentEst,
       sourceUrl: it.sourceUrl,
+      scrapedAt: it.scrapedAt,
+      feedOpportunityScore: it.score,
+      feedDiscountPct: it.discountPct,
+      feedValuationMid: it.valuationMid,
+      feedEngineV2:
+        Boolean((it as { engineV2?: boolean }).engineV2) ||
+        String(it.scoreVersion ?? "").startsWith("v2-"),
+      feedDiscountVerified: it.discountVerified,
+      feedNeedsReview: it.needsReview,
+      feedDataConfidence: it.dataConfidence,
     };
   }, [selected, items]);
 

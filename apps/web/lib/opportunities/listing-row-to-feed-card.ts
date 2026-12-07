@@ -1,4 +1,7 @@
-import { cleanListingTitle } from "@/lib/listing/display-title";
+import {
+  cleanListingTitle,
+  resolveListingPropertyKind,
+} from "@/lib/listing/display-title";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
@@ -83,10 +86,14 @@ export function listingRowToFeedCard(r: ListingRowForFeedCard): OpportunityFeedL
   const discount =
     r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
   const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;
+  const propertyKind = resolveListingPropertyKind(
+    r.property_kind as string | null,
+    r.title as string | null
+  );
 
   return {
     id: r.id,
-    title: cleanListingTitle(r.title as string, r.property_kind as string | null),
+    title: cleanListingTitle(r.title as string, propertyKind),
     city: r.city as string | null,
     postalCode: r.postal_code as string | null,
     price,
@@ -97,7 +104,7 @@ export function listingRowToFeedCard(r: ListingRowForFeedCard): OpportunityFeedL
     sourceUrl: r.source_url as string | null,
     thumbnailUrl: r.thumbnail_url as string | null,
     scrapedAt: r.scraped_at as string | null,
-    propertyKind: r.property_kind as string | null,
+    propertyKind,
     roi,
     rentEst: rent,
     rentConfidence: inv?.rent_confidence ?? null,

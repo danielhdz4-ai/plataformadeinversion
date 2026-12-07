@@ -55,15 +55,24 @@ export function useListingDetail(id: string | null) {
     setSummaryLoading(true);
     (async () => {
       try {
-        const res = await fetch("/api/listings/summary", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ids: [id], light: summaryLight }),
-        });
+        const load = async (light: boolean) => {
+          const res = await fetch("/api/listings/summary", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids: [id], light }),
+          });
+          if (!res.ok) return null;
+          const body = (await res.json()) as { summaries: Record<string, ListingSummary> };
+          return body.summaries?.[id] ?? null;
+        };
+        const fast = await load(true);
         if (cancelled) return;
-        if (!res.ok) return;
-        const body = (await res.json()) as { summaries: Record<string, ListingSummary> };
-        if (!cancelled) setSummary(body.summaries?.[id] ?? null);
+        if (fast) setSummary(fast);
+        if (!cancelled) setSummaryLoading(false);
+        if (!summaryLight) {
+          const full = await load(false);
+          if (!cancelled && full) setSummary(full);
+        }
       } catch {
         /* resumen opcional: la ficha se muestra igual */
       } finally {
