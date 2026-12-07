@@ -114,6 +114,7 @@ export async function queryChollosRows(
     .select(LISTING_SELECT)
     .eq("status", "active")
     .eq("operation", "sale")
+    .eq("is_listable", true)
     .gte("scraped_at", freshSinceIso(maxAge))
     .gte("price", priceFloor)
     .lte("price", Math.min(CHOLLOS_PRICE_MAX_DEFAULT, opts.priceMax))

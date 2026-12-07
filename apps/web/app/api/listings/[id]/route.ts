@@ -33,6 +33,14 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     );
   }
 
+  const listable = (data as { is_listable?: boolean }).is_listable;
+  if (listable === false && !isAdmin) {
+    return NextResponse.json(
+      { error: "Inmueble no disponible en el catálogo público.", code: "NOT_LISTABLE" },
+      { status: 404 }
+    );
+  }
+
   const inv = Array.isArray(data.listing_investment)
     ? data.listing_investment[0]
     : data.listing_investment;
