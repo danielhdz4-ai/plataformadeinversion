@@ -48,6 +48,7 @@ export type OpportunityFeedListingCard = FeedCard & {
   title: string;
   city: string | null;
   postalCode: string | null;
+  sqm: number | null;
   bedrooms: number | null;
   bathrooms: number | null;
   sourcePortal: string | null;

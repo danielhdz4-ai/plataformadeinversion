@@ -98,7 +98,7 @@ describe("canonical opportunity feed ↔ ficha", () => {
     expect(ficha.opportunity.discountVerified).toBe(feedOpp?.discountVerified);
     expect(ficha.opportunity.discountPct).toBe(feedOpp?.discountPct);
     expect(ficha.opportunity.opportunityScore).toBe(feedOpp?.opportunityScore);
-    expect(ficha.investmentPerspective.globalScore).toBe(73);
+    expect(ficha.investmentPerspective?.globalScore).toBe(73);
   });
 
   it("50 ids: feed y ficha coinciden en score y descuento", () => {
