@@ -117,6 +117,9 @@ export function buildListingSummary(
             notary.operations_count != null ? Number(notary.operations_count) : null,
           period: (notary.period as string) ?? null,
           postalCode: row.postal_code,
+          avgPrice: notary.avg_price != null ? Number(notary.avg_price) : null,
+          avgSurface: notary.avg_surface != null ? Number(notary.avg_surface) : null,
+          esEstimado: Boolean(notary.es_estimado),
         }),
       }
     : null;
