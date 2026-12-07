@@ -316,9 +316,7 @@ export async function POST(req: NextRequest) {
 
   const policyListingIds = listingsWithPublished
     .filter((row) =>
-      listingRowHasPublishedV2Opportunity({
-        opportunity_engine_version: row.opportunity_engine_version as string | null,
-      })
+      isPublishedEngineVersion(row.opportunity_engine_version as string | null)
     )
     .map((row) => row.id as string);
   const analysisMap =
