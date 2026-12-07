@@ -28,6 +28,7 @@ function ListingDetailPageContent() {
     loadError,
     summary,
     summaryLoading,
+    summaryEnriching,
     enriching,
     enrichError,
     enrichCatastro,
@@ -60,6 +61,7 @@ function ListingDetailPageContent() {
       listing={{ ...data, id }}
       summary={summary}
       summaryLoading={summaryLoading}
+      summaryEnriching={summaryEnriching}
       backHref={backHref}
       backLabel={backLabel}
       onEnrichCatastro={() => void enrichCatastro()}

@@ -1,7 +1,5 @@
 import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
-import { fetchOfficialMarketForPostal } from "@/lib/listing/official-market-query";
-import { fetchNotaryForListing } from "@/lib/notariado/resolve-notary";
 import { entitlementsFor, redactSourceUrl } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient } from "@/lib/supabase/request-client";
@@ -38,11 +36,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const enrich = Array.isArray(data.listing_enrichment)
     ? data.listing_enrichment[0]
     : data.listing_enrichment;
-
-  const postal = (data as { postal_code?: string }).postal_code;
-  const { row: notary } = await fetchNotaryForListing(supabase, postal ?? null);
-  let official = null;
-  official = postal ? await fetchOfficialMarketForPostal(supabase, postal) : [];
 
   const price = Number((data as { price?: number }).price);
   const rentResolved = resolveRentEstMonthly(price, inv?.rent_est ?? null);
@@ -92,8 +85,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     ...data,
     investment,
     enrichment: enrich,
-    notary,
-    officialMarket: official,
   };
   return NextResponse.json(
     redactSourceUrl(payload as { source_url?: string | null }, ent)

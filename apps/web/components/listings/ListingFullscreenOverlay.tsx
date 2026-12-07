@@ -23,7 +23,17 @@ export function ListingFullscreenOverlay({
   onClose: () => void;
   backLabel?: string;
 }) {
-  const { data, loadError, summary, summaryLoading, enriching, enrichError, enrichCatastro, contentLocked } =
+  const {
+    data,
+    loadError,
+    summary,
+    summaryLoading,
+    summaryEnriching,
+    enriching,
+    enrichError,
+    enrichCatastro,
+    contentLocked,
+  } =
     useListingDetail(listingId);
 
   const step = useAutoStep(FICHA_STEPS.length, !contentLocked && !data, 1600);
@@ -78,6 +88,7 @@ export function ListingFullscreenOverlay({
           listing={{ ...data, id: listingId }}
           summary={summary}
           summaryLoading={summaryLoading}
+          summaryEnriching={summaryEnriching}
           backHref="#"
           backLabel={backLabel}
           onBack={onClose}
