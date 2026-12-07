@@ -13,9 +13,12 @@ import { entitlementsFor } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient } from "@/lib/supabase/request-client";
 import { isEngineV2Active } from "@/lib/engine-v2/constants";
-import { applyCanonicalOpportunityToSummary } from "@/lib/engine-v2/canonical-opportunity";
+import {
+  applyCanonicalOpportunityToSummary,
+  listingRowHasPublishedV2Opportunity,
+} from "@/lib/engine-v2/canonical-opportunity";
 import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
-import type { ListingRowForFeedCard } from "@/lib/opportunities/listing-row-to-feed-card";
+import { listingRowForFeedFromDb } from "@/lib/opportunities/listing-row-to-feed-card";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -117,6 +120,16 @@ export async function POST(req: NextRequest) {
           source_portal: row.source_portal as string | null,
           source_url: row.source_url as string | null,
           scraped_at: row.scraped_at as string | null,
+          opportunity_score: row.opportunity_score != null ? Number(row.opportunity_score) : null,
+          opportunity_discount_pct:
+            row.opportunity_discount_pct != null ? Number(row.opportunity_discount_pct) : null,
+          opportunity_valuation_mid:
+            row.opportunity_valuation_mid != null ? Number(row.opportunity_valuation_mid) : null,
+          opportunity_computed_at: row.opportunity_computed_at as string | null,
+          opportunity_engine_version: row.opportunity_engine_version as string | null,
+          opportunity_discount_verified: row.opportunity_discount_verified as boolean | null,
+          opportunity_needs_review: row.opportunity_needs_review as boolean | null,
+          opportunity_data_confidence: row.opportunity_data_confidence as string | null,
           listing_investment: inv
             ? {
                 rent_est: inv.rent_est != null ? Number(inv.rent_est) : null,
@@ -128,6 +141,24 @@ export async function POST(req: NextRequest) {
         },
         comparablesById.get(row.id as string) ?? []
       );
+    }
+    const previewPolicyRows = (listings ?? []).filter((row) =>
+      listingRowHasPublishedV2Opportunity({
+        opportunity_engine_version: row.opportunity_engine_version as string | null,
+      })
+    );
+    if (previewPolicyRows.length > 0) {
+      const analysisMap = await loadAnalysisByListingIds(previewPolicyRows.map((r) => r.id as string));
+      for (const listing of previewPolicyRows) {
+        const id = listing.id as string;
+        const s = summaries[id];
+        if (!s) continue;
+        summaries[id] = applyCanonicalOpportunityToSummary(
+          s,
+          listingRowForFeedFromDb(listing as Record<string, unknown>),
+          analysisMap.get(id)
+        );
+      }
     }
     return NextResponse.json({ summaries, preview: true });
   }
@@ -266,9 +297,19 @@ export async function POST(req: NextRequest) {
     summaries[row.id as string] = summary;
   }
 
-  const analysisMap = isEngineV2Active()
-    ? await loadAnalysisByListingIds(Object.keys(summaries))
-    : new Map();
+  const policyListingIds = (listings ?? [])
+    .filter((row) =>
+      listingRowHasPublishedV2Opportunity({
+        opportunity_engine_version: row.opportunity_engine_version as string | null,
+      })
+    )
+    .map((row) => row.id as string);
+  const analysisMap =
+    policyListingIds.length > 0 || isEngineV2Active()
+      ? await loadAnalysisByListingIds(
+          [...new Set([...Object.keys(summaries), ...policyListingIds])]
+        )
+      : new Map();
 
   // Bajadas de precio verificadas: primero las precalculadas en el ranking diario;
   // si aún no existen, se consulta el histórico en vivo.
@@ -312,49 +353,21 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (isEngineV2Active()) {
-    for (const listing of listings ?? []) {
-      const feedRow: ListingRowForFeedCard = {
-        id: listing.id as string,
-        price: Number(listing.price),
-        sqm: listing.sqm != null ? Number(listing.sqm) : null,
-        title: listing.title as string | null,
-        city: listing.city as string | null,
-        postal_code: listing.postal_code as string | null,
-        property_kind: (listing as { property_kind?: string | null }).property_kind ?? null,
-        source_portal: listing.source_portal as string | null,
-        source_url: (listing as { source_url?: string | null }).source_url ?? null,
-        scraped_at: listing.scraped_at as string | null,
-        opportunity_score:
-          listing.opportunity_score != null ? Number(listing.opportunity_score) : null,
-        opportunity_discount_pct:
-          listing.opportunity_discount_pct != null
-            ? Number(listing.opportunity_discount_pct)
-            : null,
-        opportunity_valuation_mid:
-          listing.opportunity_valuation_mid != null
-            ? Number(listing.opportunity_valuation_mid)
-            : null,
-        opportunity_computed_at: listing.opportunity_computed_at as string | null,
-        opportunity_engine_version: listing.opportunity_engine_version as string | null,
-        opportunity_discount_verified: listing.opportunity_discount_verified as boolean | null,
-        opportunity_needs_review: listing.opportunity_needs_review as boolean | null,
-        opportunity_data_confidence: listing.opportunity_data_confidence as string | null,
-        listing_investment: (() => {
-          const inv = Array.isArray(listing.listing_investment)
-            ? listing.listing_investment[0]
-            : listing.listing_investment;
-          return inv ?? null;
-        })(),
-      };
-      const s = summaries[listing.id as string];
-      if (!s) continue;
-      summaries[listing.id as string] = applyCanonicalOpportunityToSummary(
-        s,
-        feedRow,
-        analysisMap.get(listing.id as string)
-      );
+  for (const listing of listings ?? []) {
+    const feedRow = listingRowForFeedFromDb(listing as Record<string, unknown>);
+    if (
+      !listingRowHasPublishedV2Opportunity(feedRow) &&
+      !isEngineV2Active()
+    ) {
+      continue;
     }
+    const s = summaries[listing.id as string];
+    if (!s) continue;
+    summaries[listing.id as string] = applyCanonicalOpportunityToSummary(
+      s,
+      feedRow,
+      analysisMap.get(listing.id as string)
+    );
   }
 
   return NextResponse.json({ summaries });

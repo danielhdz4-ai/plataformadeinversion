@@ -15,6 +15,43 @@ type Inv = {
   comparables_count: number;
 };
 
+/** Fila de `listings` tal como viene del SELECT de feed/summary. */
+export function listingRowForFeedFromDb(
+  listing: Record<string, unknown>
+): ListingRowForFeedCard {
+  const inv = (() => {
+    const raw = listing.listing_investment;
+    if (Array.isArray(raw)) return raw[0] ?? null;
+    return raw ?? null;
+  })();
+  return {
+    id: String(listing.id),
+    price: Number(listing.price),
+    sqm: listing.sqm != null ? Number(listing.sqm) : null,
+    title: listing.title as string | null,
+    city: listing.city as string | null,
+    postal_code: listing.postal_code as string | null,
+    property_kind: listing.property_kind as string | null,
+    source_portal: listing.source_portal as string | null,
+    source_url: listing.source_url as string | null,
+    scraped_at: listing.scraped_at as string | null,
+    opportunity_score:
+      listing.opportunity_score != null ? Number(listing.opportunity_score) : null,
+    opportunity_discount_pct:
+      listing.opportunity_discount_pct != null ? Number(listing.opportunity_discount_pct) : null,
+    opportunity_valuation_mid:
+      listing.opportunity_valuation_mid != null ? Number(listing.opportunity_valuation_mid) : null,
+    opportunity_computed_at: listing.opportunity_computed_at as string | null,
+    opportunity_engine_version: listing.opportunity_engine_version as string | null,
+    opportunity_discount_verified: listing.opportunity_discount_verified as boolean | null,
+    opportunity_needs_review: listing.opportunity_needs_review as boolean | null,
+    opportunity_data_confidence: listing.opportunity_data_confidence as string | null,
+    price_drop_pct: listing.price_drop_pct != null ? Number(listing.price_drop_pct) : null,
+    price_previous: listing.price_previous != null ? Number(listing.price_previous) : null,
+    listing_investment: inv as ListingRowForFeedCard["listing_investment"],
+  };
+}
+
 export type ListingRowForFeedCard = {
   id: string;
   title?: string | null;

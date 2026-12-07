@@ -2,6 +2,7 @@ import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveCoherentSqm } from "@/lib/listing/listing-data-quality";
 import { computeInvestmentPerspective } from "@/lib/listing/investment-perspective";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
+import { opportunityStubFromPublishedListingsRow } from "@/lib/engine-v2/canonical-opportunity";
 import {
   hasPersistedOpportunityMetrics,
   resolveOpportunityMetricsForUi,
@@ -167,7 +168,33 @@ export function buildListingSummary(
     },
   };
 
-  const opportunity = hasPersistedOpportunityMetrics(row)
+  const publishedStub = opportunityStubFromPublishedListingsRow(
+    {
+      id: row.id,
+      price,
+      sqm: sqmResolved,
+      title: row.title,
+      source_portal: row.source_portal,
+      source_url: row.source_url,
+      scraped_at: row.scraped_at,
+      opportunity_score: row.opportunity_score,
+      opportunity_discount_pct: row.opportunity_discount_pct,
+      opportunity_valuation_mid: row.opportunity_valuation_mid,
+      opportunity_engine_version: row.opportunity_engine_version,
+      opportunity_discount_verified: row.opportunity_discount_verified,
+      opportunity_needs_review: row.opportunity_needs_review,
+      opportunity_data_confidence: row.opportunity_data_confidence,
+    },
+    {
+      roi: grossRoiPct,
+      rentConfidence: inv?.rent_confidence ?? null,
+      priceDropPct: (row as { price_drop_pct?: number | null }).price_drop_pct ?? null,
+    }
+  );
+
+  const opportunity = publishedStub
+    ? publishedStub
+    : hasPersistedOpportunityMetrics(row)
     ? resolveOpportunityMetricsForUi(
         {
           id: row.id,
@@ -215,7 +242,7 @@ export function buildListingSummary(
         draft as ListingSummary
       );
 
-  const full = { ...draft, opportunity };
+  const full = { ...draft, opportunity: opportunity! };
   return {
     ...full,
     investmentPerspective: computeInvestmentPerspective(full, price),

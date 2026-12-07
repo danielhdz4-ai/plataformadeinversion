@@ -465,17 +465,25 @@ export async function GET(req: NextRequest) {
     }
 
     const ent = await entPromise;
-    if (isEngineV2Active()) {
-      const needAnalysisIds = items
-        .filter((c) => !cardHasSyncedEngineV2(c))
-        .map((c) => c.id);
-      const analysisMap =
-        needAnalysisIds.length > 0
-          ? await loadAnalysisByListingIds(needAnalysisIds)
-          : new Map();
-      items = rankEscaparateCards(
-        items.map((c) => applyV2FeedPolicy(c, analysisMap.get(c.id)))
+    {
+      const needPolicy = items.some(
+        (c) => cardHasSyncedEngineV2(c) || isEngineV2Active()
       );
+      if (needPolicy) {
+        const needAnalysisIds = items
+          .filter((c) => isEngineV2Active() && !cardHasSyncedEngineV2(c))
+          .map((c) => c.id);
+        const analysisMap =
+          needAnalysisIds.length > 0
+            ? await loadAnalysisByListingIds(needAnalysisIds)
+            : new Map();
+        items = rankEscaparateCards(
+          items.map((c) => {
+            if (!cardHasSyncedEngineV2(c) && !isEngineV2Active()) return c;
+            return applyV2FeedPolicy(c, analysisMap.get(c.id));
+          })
+        );
+      }
     }
     const packaged = packageItems(items.slice(0, max), ent);
     if (withPins) await attachPins(supabase, packaged.items);

@@ -122,6 +122,20 @@ describe("canonical opportunity feed ↔ ficha", () => {
     }
   });
 
+  it("ENGINE_V2_ACTIVE=0: columnas 0.4.2 publicadas alinean feed y ficha", () => {
+    process.env.ENGINE_V2_ACTIVE = "0";
+    process.env.VERCEL_ENV = "preview";
+    process.env.NODE_ENV = "test";
+    const published = { ...row, opportunity_score: 78 };
+    const ficha = applyCanonicalOpportunityToSummary(summaryStub(275_000), published);
+    const card = canonicalFeedCard(published);
+    expect(card?.discountPct).toBe(24.9);
+    expect(ficha.opportunity.discountPct).toBe(24.9);
+    expect(ficha.opportunity.discountVerified).toBe(true);
+    expect(ficha.opportunity.opportunityScore).toBe(78);
+    expect(ficha.opportunity.opportunityScore).toBe(card?.score);
+  });
+
   it("sin verificado en feed no muestra descuento en ficha", () => {
     const unverified = {
       ...row,

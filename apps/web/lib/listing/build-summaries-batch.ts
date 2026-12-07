@@ -6,8 +6,11 @@ import { fetchSerpaviForListings } from "@/lib/listing/serpavi-query";
 import { fetchItpPctForCcaa } from "@/lib/listing/tax-itp";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  applyCanonicalOpportunityToSummary,
+  listingRowHasPublishedV2Opportunity,
+} from "@/lib/engine-v2/canonical-opportunity";
 import { isEngineV2Active } from "@/lib/engine-v2/constants";
-import { applyCanonicalOpportunityToSummary } from "@/lib/engine-v2/canonical-opportunity";
 import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
 import type { ListingRowForFeedCard } from "@/lib/opportunities/listing-row-to-feed-card";
 
@@ -125,9 +128,12 @@ export async function buildSummariesBatch(
     );
   }
 
-  if (isEngineV2Active()) {
-    const map = await loadAnalysisByListingIds(Object.keys(summaries));
-    for (const row of rows) {
+  const policyRows = rows.filter(
+    (row) => listingRowHasPublishedV2Opportunity(row) || isEngineV2Active()
+  );
+  if (policyRows.length > 0) {
+    const map = await loadAnalysisByListingIds(policyRows.map((r) => r.id));
+    for (const row of policyRows) {
       const feedRow: ListingRowForFeedCard = {
         id: row.id,
         price: Number(row.price),
