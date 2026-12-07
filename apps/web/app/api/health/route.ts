@@ -22,6 +22,17 @@ export async function GET(req: NextRequest) {
   let schemaError: string | null = probe.error;
   let listingsCount = probe.listingsCount;
 
+  if (lite && probe.reachable && probe.listingsOk && listingsCount == null) {
+    try {
+      const admin = createAdminClient();
+      const { data: stats } = await admin.rpc("catalog_stats", { p_cp: null });
+      const row = (stats ?? {}) as { with_analysis?: number; sale_active_total?: number };
+      listingsCount = row.with_analysis ?? row.sale_active_total ?? null;
+    } catch {
+      /* opcional en lite */
+    }
+  }
+
   if (probe.reachable) {
     try {
       const admin = createAdminClient();
@@ -70,6 +81,10 @@ export async function GET(req: NextRequest) {
     } catch {
       /* opcional en lite */
     }
+  }
+
+  if (probe.reachable && (probe.listingsCount ?? listingsCount ?? 0) <= 0 && listingsCount != null) {
+    /* lite: catalog_stats ya rellenó listingsCount para el probe espacial */
   }
 
   const schemaReady = lite
