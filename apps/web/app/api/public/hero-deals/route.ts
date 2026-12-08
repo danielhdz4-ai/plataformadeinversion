@@ -2,7 +2,7 @@ import { cleanListingTitle } from "@/lib/listing/display-title";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { listingWithinFreshWindow } from "@/lib/listing/opportunity-qualify";
 import { shouldFilterFeedByListable, withListableFilter } from "@/lib/listing/listable-column-ready";
-import { createPublicClient } from "@/lib/supabase/public";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 
 export const revalidate = 120;
@@ -23,8 +23,7 @@ const HERO_PRICE_MAX = 350_000;
 const HERO_SQM_MIN = 45;
 
 export async function GET() {
-  const supabase = createPublicClient();
-  if (!supabase) return NextResponse.json({ items: [] });
+  const supabase = createAdminClient();
   const listableReady = await shouldFilterFeedByListable();
 
   let q = supabase
