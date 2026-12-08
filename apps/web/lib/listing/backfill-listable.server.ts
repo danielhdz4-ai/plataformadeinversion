@@ -43,10 +43,6 @@ async function updateRow(admin: Admin, row: ListingRow): Promise<boolean> {
     opportunityDiscountPct: row.opportunity_discount_pct,
     thumbnailUrl: row.thumbnail_url,
     sourcePortal: row.source_portal,
-    engineVersion: row.opportunity_engine_version,
-    discountVerified: row.opportunity_discount_verified,
-    dataConfidence: row.opportunity_data_confidence,
-    needsReview: row.opportunity_needs_review,
   });
   const { error } = await admin
     .from("listings")
@@ -70,7 +66,6 @@ export async function backfillListablePage(
     )
     .eq("status", "active")
     .eq("operation", "sale")
-    .is("listable_reason", null)
     .order("id")
     .range(offset, offset + BACKFILL_LISTABLE_PAGE_SIZE - 1);
 

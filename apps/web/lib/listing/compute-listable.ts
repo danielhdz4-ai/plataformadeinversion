@@ -1,4 +1,3 @@
-import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
 import { grossRoiPct } from "@pi/roi-engine";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
@@ -16,10 +15,6 @@ export type ListableInput = {
   opportunityDiscountPct: number | null;
   thumbnailUrl?: string | null;
   sourcePortal?: string | null;
-  discountVerified?: boolean | null;
-  engineVersion?: string | null;
-  dataConfidence?: string | null;
-  needsReview?: boolean | null;
   scrapedAt?: string | null;
   geocodeQuality?: number | null;
   city?: string | null;
@@ -65,12 +60,6 @@ export function computeListable(input: ListableInput): {
 
   const portal = (input.sourcePortal ?? "").trim().toLowerCase();
   if (!portal || portal === "demo") fails.push("portal");
-
-  if (input.engineVersion !== ACTIVE_ENGINE_VERSION) fails.push("engine");
-  if (!input.discountVerified) fails.push("verified");
-  const conf = String(input.dataConfidence ?? "").toUpperCase();
-  if (conf !== "A" && conf !== "B") fails.push("confidence");
-  if (input.needsReview) fails.push("review");
 
   return {
     isListable: fails.length === 0,

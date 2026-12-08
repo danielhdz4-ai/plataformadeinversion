@@ -535,7 +535,7 @@ export default function InicioPage() {
                 <div className="mb-3">
                   <h2 className="text-lg font-bold tracking-tight text-ink">Comparador del día</h2>
                   <p className="mt-0.5 text-xs text-ink-muted">
-                    Coste real con ITP y gastos de cierre, renta estimada y rentabilidad neta, lado a lado.
+                    Coste real con ITP y gastos de cierre, renta estimada y rentabilidad bruta, lado a lado.
                   </p>
                 </div>
                 <div className="overflow-hidden rounded-2xl border border-line bg-surface">
@@ -543,7 +543,7 @@ export default function InicioPage() {
                     <span>Inmueble</span>
                     <span className="text-right">Precio</span>
                     <span className="text-right">Coste real</span>
-                    <span className="text-right">Neta</span>
+                    <span className="text-right">Bruta</span>
                   </div>
                   {top.slice(0, 3).map((it, i) => {
                     const taxPct = it.summary?.roi.purchaseTaxPct ?? 10;
@@ -566,7 +566,7 @@ export default function InicioPage() {
                           {(it.price + extra).toLocaleString("es-ES")} €
                         </span>
                         <span className="text-right font-bold tabular-nums text-lime">
-                          {grossRoi != null ? `${grossRoi.toFixed(1)} %` : "—"}
+                          {grossRoi != null ? `${grossRoi.toFixed(1)} %` : "s/d"}
                         </span>
                       </Link>
                     );

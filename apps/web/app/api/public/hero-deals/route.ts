@@ -32,9 +32,6 @@ export async function GET() {
     .eq("operation", "sale");
   q = withListableFilter(q, listableReady);
   const { data, error } = await q
-    .eq("is_opportunity", true)
-    .eq("opportunity_discount_verified", true)
-    .not("opportunity_valuation_mid", "is", null)
     .gte("opportunity_discount_pct", MIN_DISCOUNT)
     .lte("opportunity_discount_pct", MAX_CREDIBLE_DISCOUNT)
     .gte("price", HERO_PRICE_MIN)

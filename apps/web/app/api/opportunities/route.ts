@@ -39,7 +39,6 @@ import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
 import { listingRowForFeedFromDb } from "@/lib/opportunities/listing-row-to-feed-card";
 import { ACTIVE_ENGINE_VERSION, isEngineV2Active, isEngineV2Preview } from "@/lib/engine-v2/constants";
 import {
-  applySyncedV2FeedPolicy,
   applyV2FeedPolicy,
   cardHasSyncedEngineV2,
   rankEscaparateCards,
@@ -544,11 +543,7 @@ export async function GET(req: NextRequest) {
         listableReady: true,
       });
       scanned = rows.length;
-      const cards = rankEscaparateCards(
-        rows
-          .map((r) => rowToCard(r))
-          .map((c) => applySyncedV2FeedPolicy(c) ?? c)
-      );
+      const cards = rankEscaparateCards(rows.map((r) => rowToCard(r)));
       let rankedPool = dedupeFeedCards(cards);
       rankedPool.sort(compareFeedRank);
       if (!feedCursor && offset > 0) rankedPool = rankedPool.slice(offset);

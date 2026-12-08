@@ -44,10 +44,12 @@ function MarqueItem({ deal }: { deal: HeroDeal }) {
         ) : null}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-bold tabular-nums text-ink">
-          {deal.price.toLocaleString("es-ES")} €
+        <p className="truncate text-[13px] font-semibold text-ink">
+          {decodeListingTitle(deal.title ?? deal.city ?? "Inmueble")}
         </p>
-        <p className="truncate text-[11px] text-ink-muted">
+        <p className="truncate text-[11px] tabular-nums text-ink-muted">
+          {deal.price.toLocaleString("es-ES")} €
+          {" · "}
           {[decodeListingTitle(deal.city ?? ""), deal.postalCode].filter(Boolean).join(" · ") || "España"}
         </p>
       </div>

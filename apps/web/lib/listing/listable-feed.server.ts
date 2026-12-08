@@ -1,4 +1,3 @@
-import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
 import {
   OPPORTUNITY_FEED_DEFAULTS,
   listingWithinFreshWindow,
@@ -76,10 +75,6 @@ export async function loadListableShowcasePage(
     .eq("operation", "sale");
   q = withListableFilter(q, listableReady);
   q = q
-    .eq("opportunity_engine_version", ACTIVE_ENGINE_VERSION)
-    .eq("opportunity_discount_verified", true)
-    .in("opportunity_data_confidence", ["A", "B"])
-    .eq("opportunity_needs_review", false)
     .gte("scraped_at", freshSinceIso())
     .gte("price", FEED_PRICE_MIN)
     .lte("price", FEED_PRICE_MAX)
