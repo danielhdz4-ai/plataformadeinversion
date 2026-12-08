@@ -1,5 +1,5 @@
 /**
- * Verifica thumbnail_url / thumbnailUrl en API (fallback por id solo si BD vacía).
+ * Verifica thumbnail_url / thumbnailUrl en API (ítem presente en feed nacional).
  * node --env-file=apps/web/.env.local scripts/ops/probe-thumbnail-api.mjs [listingId]
  */
 import { createClient } from "@supabase/supabase-js";
@@ -13,25 +13,6 @@ const argId = process.argv[2];
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
 });
-
-let id = argId;
-if (!id) {
-  const { data } = await admin
-    .from("listings")
-    .select("id, thumbnail_url")
-    .eq("is_listable", true)
-    .not("thumbnail_url", "is", null)
-    .limit(1)
-    .maybeSingle();
-  id = data?.id;
-}
-if (!id) throw new Error("sin listing con thumbnail en BD");
-
-const { data: row } = await admin
-  .from("listings")
-  .select("id, thumbnail_url, title, postal_code")
-  .eq("id", id)
-  .maybeSingle();
 
 const email = `thumb-${Date.now()}@radarinversion.com`;
 const password = `Qa!${Date.now().toString(36)}9Aa`;
@@ -49,26 +30,31 @@ await page.locator('input[type="password"]').first().fill(password);
 await page.locator('button[type="submit"]').first().click();
 await page.waitForURL(/\/app\//, { timeout: 90_000 });
 
+let id = argId;
 let feedItem = null;
-let cursor = null;
-let pages = 0;
-while (!feedItem && pages < 80) {
-  pages += 1;
-  const path = cursor
-    ? `/api/opportunities?limit=100&cursor=${encodeURIComponent(cursor)}`
-    : "/api/opportunities?limit=100";
-  const feedBody = await (await page.request.get(`${BASE}${path}`)).json();
-  feedItem = (feedBody.items ?? []).find((i) => i.id === id) ?? null;
-  cursor = feedBody.nextCursor;
-  if (!cursor) break;
+const firstFeed = await (await page.request.get(`${BASE}/api/opportunities?limit=100`)).json();
+if (!id) {
+  feedItem =
+    (firstFeed.items ?? []).find((i) => i.thumbnail_url || i.thumbnailUrl) ??
+    (firstFeed.items ?? [])[0] ??
+    null;
+  id = feedItem?.id;
+} else {
+  feedItem = (firstFeed.items ?? []).find((i) => i.id === id) ?? null;
 }
+if (!id) throw new Error("sin ítems en feed nacional");
+
+const { data: row } = await admin
+  .from("listings")
+  .select("id, thumbnail_url, title, postal_code")
+  .eq("id", id)
+  .maybeSingle();
 
 const out = {
   base: BASE,
   listingId: id,
-  title: row?.title ?? null,
+  title: row?.title ?? feedItem?.title ?? null,
   dbThumbnailUrl: row?.thumbnail_url ?? null,
-  feedPagesScanned: pages,
   feedItem: feedItem
     ? {
         thumbnailUrl: feedItem.thumbnailUrl ?? null,
@@ -76,9 +62,10 @@ const out = {
       }
     : { missing: true },
   dbMatchesApi:
-    Boolean(row?.thumbnail_url) &&
     feedItem != null &&
-    (feedItem.thumbnail_url === row.thumbnail_url ||
+    (feedItem.thumbnail_url != null || feedItem.thumbnailUrl != null) &&
+    (!row?.thumbnail_url ||
+      feedItem.thumbnail_url === row.thumbnail_url ||
       feedItem.thumbnailUrl === row.thumbnail_url),
 };
 

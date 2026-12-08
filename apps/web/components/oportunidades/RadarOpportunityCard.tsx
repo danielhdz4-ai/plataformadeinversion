@@ -191,9 +191,7 @@ export function RadarOpportunityCard({
           : "from-neutral-500 to-neutral-700";
 
   const cardDiscountRounded =
-    opportunity.discountPct != null &&
-    opportunity.discountPct > 3 &&
-    !(opportunity.valuationConfidence === "low" && opportunity.discountPct > 12)
+    opportunity.discountPct != null && opportunity.discountPct > 3
       ? Math.round(opportunity.discountPct)
       : null;
 

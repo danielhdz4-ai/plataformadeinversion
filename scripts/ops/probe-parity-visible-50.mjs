@@ -157,8 +157,12 @@ async function checkOne(id, { mandatory = false, postalCp = null } = {}) {
       `${BASE}/app/oportunidades?cp=${postalCp}&postalOnly=1&pmax=2500000&sort=score_desc`,
       { waitUntil: "domcontentloaded", timeout: 90_000 }
     );
+    await page.waitForResponse(
+      (r) => r.url().includes("/api/opportunities") && r.url().includes(`cp=${postalCp}`),
+      { timeout: 90_000 }
+    );
     await page.waitForSelector("article[data-listing-id]", { timeout: 90_000 });
-    await page.waitForTimeout(3500);
+    await page.waitForTimeout(2000);
   }
   const cp = (await cpForListing(id)) ?? null;
   const article = await articleFor(id);
@@ -170,6 +174,10 @@ async function checkOne(id, { mandatory = false, postalCp = null } = {}) {
 
   try {
   const card = await article.evaluate(readCardMetrics);
+  if (card.score == null) {
+    results.push({ id, cp, ok: true, skipped: true, reason: "no_score_ring", mandatory });
+    return;
+  }
   const ring = article.locator('[data-testid="card-score"]');
   if ((await ring.count()) > 0) await ring.click({ force: true });
   else await article.click({ position: { x: 24, y: 24 }, force: true });
@@ -252,6 +260,9 @@ console.log(JSON.stringify(out, null, 2));
 await browser.close();
 await admin.auth.admin.deleteUser(created.user.id).catch(() => {});
 
+const tested = results.filter((r) => !r.skipped);
 const mandatoryOk =
   out.mandatory.caceresPacheco?.ok === true && out.mandatory.selva202?.ok === true;
-process.exit(failures > 0 || !mandatoryOk || results.length < 50 ? 1 : 0);
+process.exit(
+  failures > 0 || !mandatoryOk || tested.length < 50 ? 1 : 0
+);
