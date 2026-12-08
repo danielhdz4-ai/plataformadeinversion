@@ -13,13 +13,17 @@ const MEM_MS = 300_000;
 export async function GET() {
   const now = Date.now();
   if (memCache && now - memCache.at < MEM_MS) {
-    return NextResponse.json(memCache.body);
+    const hit = NextResponse.json(memCache.body);
+    hit.headers.set("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+    return hit;
   }
 
   const stats = await fetchCatalogStatsReliable(null);
   if (!stats) {
     if (memCache) {
-      return NextResponse.json({ ...memCache.body, stale: true });
+      const stale = NextResponse.json({ ...memCache.body, stale: true });
+      stale.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=600");
+      return stale;
     }
     return NextResponse.json({ error: "catalog_stats_failed" }, { status: 500 });
   }
@@ -30,5 +34,7 @@ export async function GET() {
     stale: false,
   };
   memCache = { body, at: now };
-  return NextResponse.json(body);
+  const res = NextResponse.json(body);
+  res.headers.set("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+  return res;
 }

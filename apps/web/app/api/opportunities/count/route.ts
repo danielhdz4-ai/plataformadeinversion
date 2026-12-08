@@ -11,9 +11,12 @@ import { countListableTrue } from "@/lib/listing/backfill-listable.server";
 import { isListableColumnReady } from "@/lib/listing/listable-column-ready";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { createMemoryStaleCache } from "@/lib/ops/memory-stale-cache";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
+
+const countBodyCache = createMemoryStaleCache<Record<string, unknown>>();
 
 /**
  * Contador del catálogo en vivo. Solo cabeceras + COUNT: milisegundos.
@@ -42,7 +45,7 @@ export async function GET(req: NextRequest) {
     }
 
     const primary = primaryCatalogCount(catalog);
-    const res = NextResponse.json({
+    const body: Record<string, unknown> = {
       total: primary,
       withAnalysis: catalog.withAnalysis,
       opportunitiesQualified: catalog.opportunitiesQualified,
@@ -55,16 +58,25 @@ export async function GET(req: NextRequest) {
       cp,
       source: "catalog_stats",
       listableColumnReady,
+      stale: false,
       opportunitiesQualifiedNote:
         listableVisible != null
           ? "opportunitiesQualified cuenta is_opportunity=true; listableVisible aplica is_listable estricto (ROI, renta, foto, portal, verificado)."
           : null,
       generatedAt: new Date().toISOString(),
-    });
+    };
+    countBodyCache.set(body);
+    const res = NextResponse.json(body);
     res.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
     return res;
   } catch (e) {
     const message = dbErrorFromUnknown(e);
+    const stale = countBodyCache.get();
+    if (stale) {
+      const res = NextResponse.json({ ...stale, stale: true });
+      res.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=600");
+      return res;
+    }
     if (isLikelyUnreachable(message)) {
       const probe = await probeSupabase();
       return NextResponse.json(unreachableSupabasePayload(probe), { status: 503 });

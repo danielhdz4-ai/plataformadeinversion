@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
   const radiusM =
     parsed.radiusM ??
     (parsed.cpBbox ? radiusFromBbox(parsed.cpBbox, 6500) : 8000);
-  const limit = Math.min(200, Math.max(20, parsed.limit ?? 80));
+  const limit = Math.min(100, Math.max(12, parsed.limit ?? 100));
   const priceMin = parsed.priceMin ?? CHOLLOS_PRICE_MIN_DEFAULT;
   const priceMax = Math.min(CHOLLOS_PRICE_MAX_DEFAULT, parsed.priceMax ?? CHOLLOS_PRICE_MAX_DEFAULT);
   const strategy: CholloStrategy = parsed.strategy ?? "any";

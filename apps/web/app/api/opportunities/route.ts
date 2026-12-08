@@ -62,6 +62,7 @@ import {
   shouldFilterFeedByListable,
   withListableFilter,
 } from "@/lib/listing/listable-column-ready";
+import { FEED_LIMIT_MAX, parseFeedLimitParam } from "@/lib/api/parse-feed-limit";
 
 /**
  * Escaparate de Oportunidades.
@@ -72,16 +73,11 @@ import {
  * /api/opportunities?summary=ID. Antes cada tarjeta arrastraba ~2 KB de resumen:
  * 447 KB por 200 pisos y 8,7 s de respuesta.
  */
+
 const RETURN_LIMIT = 100;
-const FEED_LIMIT_MAX = 100;
 
 function parseFeedLimit(raw: string | null): number | { error: string } {
-  if (raw == null || raw === "") return RETURN_LIMIT;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || Math.floor(n) !== n || n < 1 || n > FEED_LIMIT_MAX) {
-    return { error: `limit must be an integer between 1 and ${FEED_LIMIT_MAX}` };
-  }
-  return n;
+  return parseFeedLimitParam(raw, { defaultLimit: RETURN_LIMIT, max: FEED_LIMIT_MAX });
 }
 
 function parseFeedOffset(raw: string | null): number | { error: string } {
@@ -539,6 +535,7 @@ export async function GET(req: NextRequest) {
 
     let catalogListableTotal: number | null = null;
     let feedExhausted = false;
+    let oppScoreById = new Map<string, number>();
 
     if (listableReady) {
       try {
@@ -549,11 +546,12 @@ export async function GET(req: NextRequest) {
 
       let dbCursor = feedCursor;
       let rankedPool: ReturnType<typeof rowToCard>[] = [];
+      oppScoreById = new Map<string, number>();
       let rawScanned = 0;
       let pageItems: ReturnType<typeof rowToCard>[] = [];
       let loops = 0;
 
-      while (!feedExhausted && loops < 12) {
+      while (!feedExhausted && loops < 28) {
         loops += 1;
         const page = await loadListableShowcasePage(supabase, {
           cp,
@@ -566,10 +564,24 @@ export async function GET(req: NextRequest) {
           feedExhausted = true;
           break;
         }
+        for (const r of page.rows) {
+          oppScoreById.set(String(r.id), Number(r.opportunity_score ?? -1));
+        }
         const cards = page.rows.map((r) =>
           applyPublicFeedDisplayPolicy(rowToCard(r))
         );
         rankedPool = dedupeByCityPriceSqm(dedupeFeedCards([...rankedPool, ...cards]));
+        if (feedCursor) {
+          rankedPool = rankedPool.filter((c) =>
+            rowAfterFeedCursor(
+              {
+                score: oppScoreById.get(c.id) ?? c.score ?? -1,
+                id: c.id,
+              },
+              feedCursor
+            )
+          );
+        }
         rankedPool.sort(compareFeedRank);
         const lastRow = page.rows.at(-1)!;
         dbCursor = {
@@ -685,14 +697,21 @@ export async function GET(req: NextRequest) {
       listableReady &&
       catalogListableTotal != null &&
       catalogListableTotal > packaged.items.length;
+    const morePagesListable =
+      listableReady &&
+      packaged.items.length > 0 &&
+      (pageFull || !feedExhausted || moreInCatalog);
+    const morePagesLegacy = !listableReady && pageFull;
+    const lastRankScore =
+      last != null
+        ? (listableReady ? oppScoreById.get(last.id) : undefined) ?? last.score ?? -1
+        : -1;
     const nextCursor =
-      last &&
-      (listableReady ? !feedExhausted || moreInCatalog : pageFull) &&
-      (pageFull || (listableReady && packaged.items.length > 0 && (moreInCatalog || !feedExhausted)))
-        ? encodeFeedCursor({ score: last.score ?? 0, id: last.id })
+      last && (morePagesListable || morePagesLegacy)
+        ? encodeFeedCursor({ score: lastRankScore, id: last.id })
         : null;
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       items: packaged.items,
       totalQualified:
         catalogListableTotal != null ? catalogListableTotal : Math.max(items.length, scanned),
@@ -712,6 +731,8 @@ export async function GET(req: NextRequest) {
       listableColumnReady,
       listableFilterActive: listableReady,
     });
+    res.headers.set("Cache-Control", "private, s-maxage=45, stale-while-revalidate=120");
+    return res;
   } catch (e) {
     const message = dbErrorFromUnknown(e);
     if (isLikelyUnreachable(message)) {

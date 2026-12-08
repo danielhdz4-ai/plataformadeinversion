@@ -22,6 +22,8 @@ import {
 } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { parseFeedLimitParam } from "@/lib/api/parse-feed-limit";
+import { decodeOffsetCursor, encodeOffsetCursor } from "@/lib/api/offset-cursor";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -41,8 +43,26 @@ export async function GET(req: NextRequest) {
   const cp = p.get("cp")?.replace(/\D/g, "").slice(0, 5);
   const city = p.get("city")?.trim() || p.get("q")?.trim();
   const ccaa = p.get("ccaa")?.trim();
-  const limit = Math.min(200, Math.max(12, Number(p.get("limit") ?? 120)));
-  const offset = Math.max(0, Number(p.get("offset") ?? 0));
+  const limitParsed = parseFeedLimitParam(p.get("limit"), { defaultLimit: 100, max: 100 });
+  if (typeof limitParsed !== "number") {
+    return NextResponse.json(
+      { error: limitParsed.error, code: "BAD_REQUEST" },
+      { status: 400 }
+    );
+  }
+  const limit = limitParsed;
+  const cursorRaw = p.get("cursor");
+  let offset = Math.max(0, Number(p.get("offset") ?? 0));
+  if (cursorRaw) {
+    const decoded = decodeOffsetCursor(cursorRaw);
+    if (typeof decoded !== "number") {
+      return NextResponse.json(
+        { error: decoded.error, code: "BAD_REQUEST" },
+        { status: 400 }
+      );
+    }
+    offset = decoded;
+  }
   const priceMin = Math.max(
     CHOLLOS_PRICE_MIN_DEFAULT,
     Number(p.get("priceMin") ?? CHOLLOS_PRICE_MIN_DEFAULT)
@@ -63,7 +83,7 @@ export async function GET(req: NextRequest) {
     const listableColumnReady = await isListableColumnReady();
     const listableFilterActive = await shouldFilterFeedByListable();
 
-    const { items, totalQualified, hasMore } = await loadNationalChollosFeed(supabase, {
+    const { items, totalQualified, hasMore, nextScanOffset } = await loadNationalChollosFeed(supabase, {
       limit,
       offset,
       cp: cp?.length === 5 ? cp : undefined,
@@ -92,13 +112,16 @@ export async function GET(req: NextRequest) {
     }
     const { items: slice, totalHidden } = applyShowcaseLimit(redacted, ent);
 
+    const nextCursor = hasMore && nextScanOffset != null ? encodeOffsetCursor(nextScanOffset) : null;
+
     const res = NextResponse.json({
       items: slice,
       totalQualified,
       listableColumnReady,
       listableFilterActive,
       offset,
-      hasMore,
+      nextCursor,
+      hasMore: Boolean(nextCursor ?? hasMore),
       source: cp ? "zone_national" : "national",
       cp: cp ?? null,
       strategy,

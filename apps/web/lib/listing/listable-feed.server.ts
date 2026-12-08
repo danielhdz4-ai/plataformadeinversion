@@ -6,9 +6,35 @@ import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { isListingRankable } from "@/lib/listing/listing-rankable";
 import { withListableFilter } from "@/lib/listing/listable-column-ready";
+import { hasTrustworthyRentBasis } from "@/lib/listing/trustworthy-rent";
 import type { FeedCursor } from "@/lib/opportunities/feed-cursor";
 import { rowAfterFeedCursor } from "@/lib/opportunities/feed-cursor";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+type InvRow = {
+  rent_est: number | null;
+  roi_gross: number | null;
+  rent_confidence: string | null;
+  comparables_count: number;
+};
+
+function invFromRow(raw: unknown): InvRow | null {
+  if (Array.isArray(raw)) return (raw[0] as InvRow) ?? null;
+  return (raw as InvRow) ?? null;
+}
+
+function rowHasTrustworthyRent(r: ListableFeedRow): boolean {
+  const inv = invFromRow(r.listing_investment);
+  const price = Number(r.price);
+  if (!Number.isFinite(price)) return false;
+  return hasTrustworthyRentBasis({
+    price,
+    rentEst: inv?.rent_est != null ? Number(inv.rent_est) : null,
+    roiGross: inv?.roi_gross != null ? Number(inv.roi_gross) : null,
+    rentConfidence: inv?.rent_confidence ?? null,
+    comparablesCount: inv?.comparables_count ?? null,
+  });
+}
 
 const FEED_PRICE_MIN = 25_000;
 const FEED_PRICE_MAX = 600_000;
@@ -96,6 +122,7 @@ export async function loadListableShowcasePage(
   if (error) throw error;
 
   let rows = filterResidentialRankable((data ?? []) as ListableFeedRow[]);
+  rows = rows.filter(rowHasTrustworthyRent);
   if (cursor) {
     rows = rows.filter((r) =>
       rowAfterFeedCursor(

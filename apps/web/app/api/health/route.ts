@@ -2,9 +2,12 @@ import { countListableTrue } from "@/lib/listing/backfill-listable.server";
 import { isListableColumnReady } from "@/lib/listing/listable-column-ready";
 import { probeSupabase, probeSupabaseLight, supabaseHostFromEnv } from "@/lib/ops/verify-supabase";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createMemoryStaleCache } from "@/lib/ops/memory-stale-cache";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
+
+const liteListableCache = createMemoryStaleCache<number | null>();
 
 /** Estado plataforma — monitor externo debe esperar HTTP 200 y `ok: true`. */
 export async function GET(req: NextRequest) {
@@ -48,7 +51,7 @@ export async function GET(req: NextRequest) {
       }
 
       const countForSpatial = probe.listingsCount ?? listingsCount ?? 0;
-      if (countForSpatial > 0) {
+      if (!lite && countForSpatial > 0) {
         const { data: sample } = await admin
           .from("listings")
           .select("id")
@@ -70,7 +73,13 @@ export async function GET(req: NextRequest) {
       }
       listableColumnReady = await isListableColumnReady();
       if (listableColumnReady) {
-        listableTrueCount = await countListableTrue(admin);
+        const cachedListable = liteListableCache.get();
+        if (lite) {
+          listableTrueCount = cachedListable;
+        } else {
+          listableTrueCount = await countListableTrue(admin);
+          liteListableCache.set(listableTrueCount);
+        }
       }
     } catch (e) {
       schemaError = e instanceof Error ? e.message : String(e);
@@ -112,8 +121,11 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const cacheCtl = lite
+    ? "public, max-age=30, stale-while-revalidate=300"
+    : "no-store";
   return NextResponse.json(payload, {
     status: schemaReady ? 200 : 503,
-    headers: { "Cache-Control": "no-store" },
+    headers: { "Cache-Control": cacheCtl },
   });
 }

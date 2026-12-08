@@ -59,7 +59,7 @@ type CholloRow = {
 
 type ViewMode = "grid" | "list" | "map";
 
-const FEED_LIMIT = 120;
+const FEED_LIMIT = 100;
 
 type ZoneContext = {
   lat: number;
@@ -97,6 +97,9 @@ function ChollosPageContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [totalQualified, setTotalQualified] = useState(0);
   const [hiddenByPlan, setHiddenByPlan] = useState(0);
+  const [feedCursor, setFeedCursor] = useState<string | null>(null);
+  const [hasMoreFeed, setHasMoreFeed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [locationQuery, setLocationQuery] = useState("");
   const [activeCp, setActiveCp] = useState<string | null>(null);
@@ -147,14 +150,14 @@ function ChollosPageContent() {
   }, [filters, sort, strategy, viewMode, activeCp, selected, router]);
 
   const feedQuery = useCallback(
-    (cp?: string | null, offset = 0) => {
+    (cp?: string | null, opts?: { cursor?: string | null }) => {
       const params = new URLSearchParams({
         limit: String(FEED_LIMIT),
-        offset: String(offset),
         strategy,
         priceMin: String(filters.priceMin ?? CHOLLOS_PRICE_MIN_DEFAULT),
         priceMax: String(filters.priceMax ?? CHOLLOS_PRICE_MAX_DEFAULT),
       });
+      if (opts?.cursor) params.set("cursor", opts.cursor);
       if (cp?.length === 5) params.set("cp", cp);
       if (viewMode === "map") params.set("pins", "1");
       return params;
@@ -163,30 +166,53 @@ function ChollosPageContent() {
   );
 
   const loadFeed = useCallback(
-    async (cp?: string | null) => {
-      setLoading(true);
-      setLoadError(null);
+    async (cp?: string | null, opts?: { cursor?: string | null; append?: boolean }) => {
+      const append = opts?.append === true;
+      if (append) setLoadingMore(true);
+      else {
+        setLoading(true);
+        setLoadError(null);
+      }
       try {
-        const res = await fetch(`/api/chollos?${feedQuery(cp).toString()}`);
+        const res = await fetch(`/api/chollos?${feedQuery(cp, opts).toString()}`);
         const body = (await res.json()) as {
           items?: CholloRow[];
           totalQualified?: number;
           error?: string;
           hiddenByPlan?: number;
+          nextCursor?: string | null;
+          hasMore?: boolean;
         };
         if (!res.ok) {
-          setLoadError(body.error ?? "No se pudo cargar chollos");
-          setItems([]);
+          if (!append) {
+            setLoadError(body.error ?? "No se pudo cargar chollos");
+            setItems([]);
+          }
           return;
         }
-        setItems(body.items ?? []);
+        const incoming = body.items ?? [];
+        if (append) {
+          setItems((prev) => {
+            const seen = new Set(prev.map((p) => p.id));
+            return [...prev, ...incoming.filter((i) => !seen.has(i.id))];
+          });
+        } else {
+          setItems(incoming);
+          setFeedCursor(null);
+        }
+        const nextCur = body.nextCursor ?? null;
+        setFeedCursor(nextCur);
+        setHasMoreFeed(Boolean(body.hasMore ?? nextCur) || incoming.length >= FEED_LIMIT);
         setTotalQualified(body.totalQualified ?? 0);
         setHiddenByPlan(body.hiddenByPlan ?? 0);
       } catch {
-        setLoadError("Error de red");
-        setItems([]);
+        if (!append) {
+          setLoadError("Error de red");
+          setItems([]);
+        }
       } finally {
-        setLoading(false);
+        if (append) setLoadingMore(false);
+        else setLoading(false);
       }
     },
     [feedQuery]
@@ -548,6 +574,20 @@ function ChollosPageContent() {
                   />
                 )
               )}
+            </div>
+          )}
+
+          {!loading && !zone && hasMoreFeed && viewMode !== "map" && (
+            <div className="mt-6 flex justify-center pb-4">
+              <AppPillButton
+                disabled={loadingMore || !feedCursor}
+                onClick={() => {
+                  if (!feedCursor) return;
+                  void loadFeed(activeCp, { cursor: feedCursor, append: true });
+                }}
+              >
+                {loadingMore ? "Cargando…" : "Cargar más chollos"}
+              </AppPillButton>
             </div>
           )}
         </AppPageBody>

@@ -24,6 +24,8 @@ import {
   portalPriceRepeatCount,
 } from "@/lib/listing/price-suspect";
 import { withListableFilter } from "@/lib/listing/listable-column-ready";
+import { hasTrustworthyRentBasis } from "@/lib/listing/trustworthy-rent";
+import { FEED_LIMIT_MAX } from "@/lib/api/parse-feed-limit";
 
 type Row = Record<string, unknown>;
 
@@ -153,18 +155,19 @@ export async function loadNationalChollosFeed(
     listableColumnReady?: boolean;
   }
 ) {
-  const limit = Math.min(200, Math.max(12, opts.limit));
+  const limit = Math.min(FEED_LIMIT_MAX, Math.max(12, opts.limit));
   const offset = Math.max(0, opts.offset ?? 0);
   const priceMin = opts.priceMin ?? CHOLLOS_PRICE_MIN_DEFAULT;
   const priceMax = opts.priceMax ?? CHOLLOS_PRICE_MAX_DEFAULT;
   const strategy = opts.strategy ?? "any";
 
   let scanOffset = offset;
+  let lastPageFull = false;
   const ranked: {
     card: ReturnType<typeof rowToCholloCard> & { score: number; cholloScore: number };
     sort: number;
   }[] = [];
-  const maxPages = 4;
+  const maxPages = 6;
   const pageSize = Math.min(800, Math.max(400, limit * 8));
 
   for (let page = 0; page < maxPages && ranked.length < limit + 40; page++) {
@@ -178,7 +181,11 @@ export async function loadNationalChollosFeed(
       offset: scanOffset,
       listableColumnReady: opts.listableColumnReady,
     });
-    if (!rows.length) break;
+    if (!rows.length) {
+      lastPageFull = false;
+      break;
+    }
+    lastPageFull = rows.length >= pageSize;
     scanOffset += rows.length;
 
     const portalCounts = countPortalRoundPrices(
@@ -196,6 +203,19 @@ export async function loadNationalChollosFeed(
           r.source_portal as string | null
         );
         const card = rowToCholloCard(r, { portalPriceRepeatCount: repeats });
+        const inv = invRow(r.listing_investment);
+        if (
+          !hasTrustworthyRentBasis({
+            price: card.price,
+            rentEst: inv?.rent_est != null ? Number(inv.rent_est) : null,
+            roiGross: inv?.roi_gross != null ? Number(inv.roi_gross) : null,
+            rentConfidence: (inv?.rent_confidence as string | null) ?? null,
+            comparablesCount: inv?.comparables_count ?? null,
+          }) ||
+          card.roi == null
+        ) {
+          return null;
+        }
         const candidate = {
           price: card.price,
           sqm: card.sqm,
@@ -229,10 +249,12 @@ export async function loadNationalChollosFeed(
   );
   const page = diversified.slice(0, limit);
 
+  const hasMore = lastPageFull || ranked.length > limit;
   return {
     items: page,
     totalQualified: ranked.length,
-    hasMore: ranked.length > limit || diversified.length >= limit,
+    hasMore,
+    nextScanOffset: scanOffset,
   };
 }
 

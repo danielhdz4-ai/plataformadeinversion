@@ -19,6 +19,9 @@ import { filterListings, parseMapListingFilterParams } from "@/lib/map/map-listi
 import { EXPLORAR_MIN_ZOOM_FOR_BBOX } from "@/lib/map/cp-zone-stock";
 import { NextRequest, NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
+import { createMemoryStaleCache } from "@/lib/ops/memory-stale-cache";
+
+const mapPayloadCache = createMemoryStaleCache<{ features: unknown[]; totalBeforeFilter?: number }>();
 
 export async function GET(req: NextRequest) {
   const auth = await requireAppUser();
@@ -67,6 +70,12 @@ export async function GET(req: NextRequest) {
   );
 
   if (loadError) {
+    const stale = mapPayloadCache.get();
+    if (stale) {
+      const degraded = NextResponse.json({ ...stale, stale: true });
+      degraded.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=300");
+      return degraded;
+    }
     return NextResponse.json(
       { error: publicDbError("api/map/listings", loadError), code: "DB" },
       { status: 500 }
@@ -223,10 +232,12 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const res = NextResponse.json({
+  const payload = {
     features: interleaved,
     totalBeforeFilter: mapFilters ? features.length : undefined,
-  });
+  };
+  mapPayloadCache.set(payload);
+  const res = NextResponse.json(payload);
   res.headers.set("Cache-Control", "private, max-age=45, stale-while-revalidate=120");
   return res;
 }
