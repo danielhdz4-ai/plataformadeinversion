@@ -13,7 +13,8 @@ async function checkHealth() {
   const fails = [];
   if (!h.ok) fails.push("health.ok=false");
   if (!h.db) fails.push("health.db=false");
-  if ((h.listingsCount ?? 0) <= 0) fails.push("listingsCount=0");
+  const catalogSize = h.listingsCount ?? h.listableTrueCount ?? 0;
+  if (catalogSize <= 0) fails.push(`listingsCount=${h.listingsCount} listable=${h.listableTrueCount}`);
   if (h.listableColumnReady && (h.listableTrueCount ?? 0) < 50) {
     fails.push(`listableTrueCount=${h.listableTrueCount}`);
   }

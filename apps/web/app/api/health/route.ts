@@ -28,13 +28,25 @@ export async function GET(req: NextRequest) {
   let listingsCount = probe.listingsCount;
 
   if (lite && probe.reachable && probe.listingsOk && listingsCount == null) {
+    const admin = createAdminClient();
     try {
-      const admin = createAdminClient();
       const { data: stats } = await admin.rpc("catalog_stats", { p_cp: null });
       const row = (stats ?? {}) as { with_analysis?: number; sale_active_total?: number };
       listingsCount = row.with_analysis ?? row.sale_active_total ?? null;
     } catch {
-      /* opcional en lite */
+      /* catalog_stats opcional */
+    }
+    if (listingsCount == null) {
+      try {
+        const { count } = await admin
+          .from("listings")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "active")
+          .eq("operation", "sale");
+        if (count != null && count > 0) listingsCount = count;
+      } catch {
+        /* COUNT opcional */
+      }
     }
   }
 
