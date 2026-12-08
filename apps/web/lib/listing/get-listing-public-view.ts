@@ -23,10 +23,10 @@ function mergePolicyOntoFeedCard(
   if (!policy) return full;
   return {
     ...full,
-    score: policy.score,
-    discountPct: policy.discountPct,
-    valuationMid: policy.valuationMid,
+    score: policy.score ?? full.score,
     roi: policy.roi ?? full.roi,
+    discountPct: full.discountPct,
+    valuationMid: full.valuationMid,
     rentConfidence: policy.rentConfidence ?? full.rentConfidence,
     scoreVersion: policy.scoreVersion ?? full.scoreVersion,
     discountVerified: policy.discountVerified ?? full.discountVerified,

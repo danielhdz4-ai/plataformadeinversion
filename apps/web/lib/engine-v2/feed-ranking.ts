@@ -138,11 +138,13 @@ export function applyPublicFeedDisplayPolicy<T extends FeedCard>(card: T): T {
     }
   }
 
+  const discountPct = card.discountPct;
+  const valuationMid = card.valuationMid;
   return {
     ...card,
     score,
-    discountPct: card.discountPct,
-    valuationMid: card.valuationMid,
+    discountPct,
+    valuationMid,
     discountVerified: false,
     needsReview: Boolean(card.needsReview),
   };

@@ -41,10 +41,28 @@ function pickMetrics(obj) {
   };
 }
 
-const feedSelva = await page.request.get(`${BASE}/api/opportunities?limit=100`);
-const feedBody = await feedSelva.json();
-const card = (feedBody.items ?? []).find((i) => i.id === SELVA);
+const feedById = new Map();
+let cursor = null;
+let pages = 0;
+let catalogListableTotal = null;
+while (pages < 8) {
+  const url = cursor
+    ? `${BASE}/api/opportunities?limit=100&cursor=${encodeURIComponent(cursor)}`
+    : `${BASE}/api/opportunities?limit=100`;
+  const r = await page.request.get(url);
+  if (!r.ok()) {
+    console.error("opportunities_fail", r.status(), await r.text());
+    break;
+  }
+  const b = await r.json();
+  catalogListableTotal = b.catalogListableTotal ?? catalogListableTotal;
+  for (const it of b.items ?? []) feedById.set(it.id, it);
+  cursor = b.nextCursor;
+  pages++;
+  if (!cursor || feedById.size >= 220) break;
+}
 
+const card = feedById.get(SELVA);
 const listRes = await page.request.get(`${BASE}/api/listings/${SELVA}`);
 const listingBody = await listRes.json();
 
@@ -52,34 +70,23 @@ const selva = {
   feed: card ? pickMetrics(card) : { missing: true },
   ficha: pickMetrics(listingBody?.publicView ?? listingBody),
   fichaStatus: listRes.status(),
+  rawFeed: card
+    ? { score: card.score, roi: card.roi, discountPct: card.discountPct, discountVerified: card.discountVerified, valuationMid: card.valuationMid }
+    : null,
+  rawFicha: listingBody?.publicView ?? null,
 };
 
-let cursor = feedBody.nextCursor;
-const ids = new Set((feedBody.items ?? []).map((i) => i.id));
-while (ids.size < 220 && cursor) {
-  const r = await page.request.get(
-    `${BASE}/api/opportunities?limit=100&cursor=${encodeURIComponent(cursor)}`
-  );
-  const b = await r.json();
-  for (const it of b.items ?? []) ids.add(it.id);
-  cursor = b.nextCursor;
-}
-
-const sampleIds = [...ids].slice(0, 200);
+const sampleIds = [...feedById.keys()].slice(0, 200);
 let mismatch = 0;
 const mismatches = [];
 for (const id of sampleIds) {
-  const feedItem = [...(feedBody.items ?? [])].find((x) => x.id === id);
+  const feedItem = feedById.get(id);
   const lr = await page.request.get(`${BASE}/api/listings/${id}`);
   if (!lr.ok()) continue;
   const lb = await lr.json();
-  const a = pickMetrics(feedItem ?? lb);
+  const a = pickMetrics(feedItem);
   const b = pickMetrics(lb.publicView ?? lb);
-  if (
-    a.score !== b.score ||
-    a.roi !== b.roi ||
-    a.discountPct !== b.discountPct
-  ) {
+  if (a.score !== b.score || a.roi !== b.roi || a.discountPct !== b.discountPct) {
     mismatch++;
     if (mismatches.length < 8) mismatches.push({ id, feed: a, ficha: b });
   }
@@ -91,7 +98,9 @@ console.log(
       base: BASE,
       selva,
       parity200: { checked: sampleIds.length, mismatch, mismatches },
-      listableTotal: feedBody.catalogListableTotal,
+      listableTotal: catalogListableTotal,
+      feedPagesLoaded: pages,
+      feedItemsCollected: feedById.size,
     },
     null,
     2
