@@ -57,6 +57,7 @@ import {
   decodeFeedCursor,
   encodeFeedCursor,
   rowAfterFeedCursor,
+  type FeedCursor,
 } from "@/lib/opportunities/feed-cursor";
 import {
   isListableColumnReady,
@@ -545,14 +546,16 @@ export async function GET(req: NextRequest) {
         catalogListableTotal = null;
       }
 
-      let dbCursor = feedCursor;
+      /** Cursor API = score público (vista canónica); no reutilizar como cursor SQL de opportunity_score. */
+      let dbCursor: FeedCursor | null = null;
       let rankedPool: ReturnType<typeof rowToCard>[] = [];
       oppScoreById = new Map<string, number>();
       let rawScanned = 0;
       let pageItems: ReturnType<typeof rowToCard>[] = [];
       let loops = 0;
+      const loopCap = feedCursor ? 36 : 28;
 
-      while (!feedExhausted && loops < 28) {
+      while (!feedExhausted && loops < loopCap) {
         loops += 1;
         const page = await loadListableShowcasePage(supabase, {
           cp,
@@ -576,17 +579,6 @@ export async function GET(req: NextRequest) {
           })
           .filter((c): c is ReturnType<typeof rowToCard> => c != null);
         rankedPool = dedupeByCityPriceSqm(dedupeFeedCards([...rankedPool, ...cards]));
-        if (feedCursor) {
-          rankedPool = rankedPool.filter((c) =>
-            rowAfterFeedCursor(
-              {
-                score: oppScoreById.get(c.id) ?? c.score ?? -1,
-                id: c.id,
-              },
-              feedCursor
-            )
-          );
-        }
         rankedPool.sort(compareFeedRank);
         const lastRow = page.rows.at(-1)!;
         dbCursor = {
@@ -594,7 +586,14 @@ export async function GET(req: NextRequest) {
           id: String(lastRow.id),
         };
         if (page.exhausted) feedExhausted = true;
-        pageItems = capFeedByCityAndPortal(rankedPool, max, { maxPerCity: 2, maxPerPortal: 24 });
+        if (feedCursor) {
+          const afterCursor = rankedPool.filter((c) =>
+            rowAfterFeedCursor({ score: c.score ?? -1, id: c.id }, feedCursor)
+          );
+          pageItems = afterCursor.slice(0, max);
+        } else {
+          pageItems = capFeedByCityAndPortal(rankedPool, max, { maxPerCity: 2, maxPerPortal: 24 });
+        }
         if (pageItems.length >= max || feedExhausted) break;
       }
 
@@ -709,7 +708,9 @@ export async function GET(req: NextRequest) {
     const morePagesLegacy = !listableReady && pageFull;
     const lastRankScore =
       last != null
-        ? (listableReady ? oppScoreById.get(last.id) : undefined) ?? last.score ?? -1
+        ? listableReady
+          ? (last.score ?? -1)
+          : ((oppScoreById.get(last.id) ?? last.score ?? -1) as number)
         : -1;
     const nextCursor =
       last && (morePagesListable || morePagesLegacy)

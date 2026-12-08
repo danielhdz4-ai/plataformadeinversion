@@ -9,6 +9,8 @@ import { loadJobEnv } from "../jobs/lib/load-env.mjs";
 loadJobEnv();
 const BASE = (process.env.QA_BASE_URL ?? "https://radarinversion.com").replace(/\/$/, "");
 const SELVA = "93a9e2b5-03bb-40f9-9b87-ef1d724dbbe1";
+/** CP real en BD (no 08019): escaparate zonal para paridad Selva. */
+const SELVA_CP = "08020";
 
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -25,11 +27,14 @@ await admin.from("subscriptions").upsert(
 const browser = await chromium.launch();
 const ctx = await browser.newContext();
 const page = await ctx.newPage();
-await page.goto(`${BASE}/iniciar-sesion?next=/app/inicio`, { waitUntil: "domcontentloaded", timeout: 90_000 });
-await page.locator('input[type="email"]').first().fill(email);
-await page.locator('input[type="password"]').first().fill(password);
-await page.locator('button[type="submit"]').first().click();
-await page.waitForURL(/\/app\//, { timeout: 90_000 });
+  await page.goto(`${BASE}/iniciar-sesion?next=/app/inicio`, { waitUntil: "domcontentloaded", timeout: 90_000 });
+  await page.locator('input[type="email"]').first().fill(email);
+  await page.locator('input[type="password"]').first().fill(password);
+  await page.locator('button[type="submit"]').first().click();
+  await page.waitForURL(/\/app\//, { timeout: 90_000 });
+  await page.waitForTimeout(2500);
+  const ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json();
+  if (ent.planId !== "plus") throw new Error(`entitlements plan=${ent.planId}`);
 
 function pickMetrics(obj) {
   return {
@@ -45,7 +50,7 @@ const feedById = new Map();
 let cursor = null;
 let pages = 0;
 let catalogListableTotal = null;
-while (pages < 8) {
+while (pages < 55) {
   const url = cursor
     ? `${BASE}/api/opportunities?limit=100&cursor=${encodeURIComponent(cursor)}`
     : `${BASE}/api/opportunities?limit=100`;
@@ -62,16 +67,30 @@ while (pages < 8) {
   if (!cursor || feedById.size >= 220) break;
 }
 
-const card = feedById.get(SELVA);
 const listRes = await page.request.get(`${BASE}/api/listings/${SELVA}`);
 const listingBody = await listRes.json();
+const selvaCpRes = await page.request.get(
+  `${BASE}/api/opportunities?limit=100&cp=${SELVA_CP}`
+);
+const selvaCpBody = await selvaCpRes.json();
+const selvaFeedCard =
+  (selvaCpBody.items ?? []).find((i) => i.id === SELVA) ?? feedById.get(SELVA) ?? null;
 
 const selva = {
-  feed: card ? pickMetrics(card) : { missing: true },
+  feedNational: feedById.get(SELVA) ? pickMetrics(feedById.get(SELVA)) : { missing: true },
+  feedZonalCp: selvaFeedCard
+    ? pickMetrics(selvaFeedCard)
+    : { missing: true, cp: SELVA_CP, status: selvaCpRes.status() },
   ficha: pickMetrics(listingBody?.publicView ?? listingBody),
   fichaStatus: listRes.status(),
-  rawFeed: card
-    ? { score: card.score, roi: card.roi, discountPct: card.discountPct, discountVerified: card.discountVerified, valuationMid: card.valuationMid }
+  rawFeedZonal: selvaFeedCard
+    ? {
+        score: selvaFeedCard.score,
+        roi: selvaFeedCard.roi,
+        discountPct: selvaFeedCard.discountPct,
+        discountVerified: selvaFeedCard.discountVerified,
+        valuationMid: selvaFeedCard.valuationMid,
+      }
     : null,
   rawFicha: listingBody?.publicView ?? null,
 };
@@ -109,4 +128,8 @@ console.log(
 
 await browser.close();
 await admin.auth.admin.deleteUser(created.user.id).catch(() => {});
-process.exit(mismatch > 0 || !card ? 1 : 0);
+const selvaOk =
+  selva.feedZonalCp.score === selva.ficha.score &&
+  selva.feedZonalCp.roi === selva.ficha.roi &&
+  selva.feedZonalCp.discountPct === selva.ficha.discountPct;
+process.exit(mismatch > 0 || !selvaOk || sampleIds.length < 200 ? 1 : 0);

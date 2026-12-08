@@ -48,6 +48,7 @@ type CatalogStats = {
   new7d?: number;
   verifiedDiscount?: number;
   opportunitiesQualified?: number;
+  listableVisible?: number;
   municipalities?: number;
   primaryCount?: number;
   total?: number;
@@ -86,6 +87,8 @@ function mergeCountIntoCatalog(body: Record<string, unknown>): CatalogStats {
     opportunitiesQualified:
       (typeof body.opportunitiesQualified === "number" ? body.opportunitiesQualified : null) ??
       catalog.opportunitiesQualified,
+    listableVisible:
+      typeof body.listableVisible === "number" ? body.listableVisible : catalog.listableVisible,
     municipalities: catalog.municipalities,
     new7d: catalog.new7d,
     withAnalysis: catalog.withAnalysis,
@@ -290,7 +293,8 @@ export default function InicioPage() {
       (catalogStats.municipalities ?? 0) > 0);
   const catalogTotal =
     catalogStats?.primaryCount ?? catalogStats?.withAnalysis ?? 0;
-  const activeOpportunities = catalogStats?.opportunitiesQualified ?? 0;
+  const activeOpportunities =
+    catalogStats?.listableVisible ?? catalogStats?.opportunitiesQualified ?? 0;
   const municipalityCount = catalogStats?.municipalities ?? 0;
   const newWeekCount = catalogStats?.new7d ?? 0;
 
