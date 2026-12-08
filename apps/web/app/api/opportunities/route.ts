@@ -569,8 +569,12 @@ export async function GET(req: NextRequest) {
           oppScoreById.set(String(r.id), Number(r.opportunity_score ?? -1));
         }
         const cards = page.rows
-          .map((r) => getListingPublicViewFromRow(r)?.card ?? null)
-          .filter((c): c is NonNullable<typeof c> => c != null);
+          .map((r) => {
+            const view = getListingPublicViewFromRow(r);
+            if (!view) return null;
+            return { ...view.card, lng: null as number | null, lat: null as number | null };
+          })
+          .filter((c): c is ReturnType<typeof rowToCard> => c != null);
         rankedPool = dedupeByCityPriceSqm(dedupeFeedCards([...rankedPool, ...cards]));
         if (feedCursor) {
           rankedPool = rankedPool.filter((c) =>

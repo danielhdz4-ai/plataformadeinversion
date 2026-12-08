@@ -46,18 +46,26 @@ function summaryListingRow(
     rent_confidence: string | null;
     comparables_count: number;
   } | null;
+  const listingInvestment = inv
+    ? {
+        rent_est: inv.rent_est != null ? Number(inv.rent_est) : null,
+        roi_gross: inv.roi_gross != null ? Number(inv.roi_gross) : null,
+        rent_confidence: inv.rent_confidence ?? null,
+        comparables_count: Number(inv.comparables_count ?? 0),
+      }
+    : null;
   return {
     id: row.id,
     price: Number(row.price),
-    sqm: row.sqm,
+    sqm: row.sqm ?? null,
     postal_code: row.postal_code ?? null,
-    ccaa: listing.ccaa as string | null,
-    source_portal: row.source_portal,
-    title: row.title,
-    property_kind: row.property_kind,
-    source_url: row.source_url,
-    scraped_at: row.scraped_at,
-    listing_investment: inv,
+    ccaa: (listing.ccaa as string | null) ?? null,
+    source_portal: row.source_portal ?? null,
+    title: row.title ?? null,
+    property_kind: row.property_kind ?? null,
+    source_url: row.source_url ?? null,
+    scraped_at: row.scraped_at ?? null,
+    listing_investment: listingInvestment,
     opportunity_score: row.opportunity_score,
     opportunity_discount_pct: row.opportunity_discount_pct,
     opportunity_valuation_mid: row.opportunity_valuation_mid,
