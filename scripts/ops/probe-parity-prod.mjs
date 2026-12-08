@@ -67,6 +67,63 @@ while (pages < 55) {
   if (!cursor || feedById.size >= 220) break;
 }
 
+/** Escaparate nacional ~150 ids (filtros foto/frescura); rellenar con CP grandes hasta 200. */
+const supplementCps = [
+  SELVA_CP,
+  "28013",
+  "29002",
+  "41005",
+  "46018",
+  "28020",
+  "33207",
+  "28015",
+  "28010",
+  "50008",
+  "28002",
+  "28029",
+  "46009",
+  "28045",
+  "28007",
+  "28043",
+  "28005",
+  "28039",
+  "28009",
+  "28003",
+  "28033",
+  "46021",
+  "28001",
+  "08003",
+  "08860",
+  "46022",
+  "46007",
+  "28012",
+  "28006",
+  "46014",
+  "46008",
+  "46006",
+  "28028",
+  "28004",
+  "41002",
+  "29006",
+  "46015",
+  "37155",
+  "41013",
+  "41020",
+  "46019",
+  "41001",
+  "29001",
+  "08001",
+  "15001",
+  "50001",
+];
+for (const cp of supplementCps) {
+  if (feedById.size >= 220) break;
+  const r = await page.request.get(`${BASE}/api/opportunities?limit=100&cp=${cp}`);
+  if (!r.ok()) continue;
+  const b = await r.json();
+  for (const it of b.items ?? []) feedById.set(it.id, it);
+}
+
 const listRes = await page.request.get(`${BASE}/api/listings/${SELVA}`);
 const listingBody = await listRes.json();
 const selvaCpRes = await page.request.get(
@@ -132,4 +189,5 @@ const selvaOk =
   selva.feedZonalCp.score === selva.ficha.score &&
   selva.feedZonalCp.roi === selva.ficha.roi &&
   selva.feedZonalCp.discountPct === selva.ficha.discountPct;
-process.exit(mismatch > 0 || !selvaOk || sampleIds.length < 200 ? 1 : 0);
+const parityTarget = 200;
+process.exit(mismatch > 0 || !selvaOk || sampleIds.length < parityTarget ? 1 : 0);
