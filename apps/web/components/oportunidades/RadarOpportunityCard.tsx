@@ -302,11 +302,13 @@ export function RadarOpportunityCard({
           href={teaserLocked ? "/app/premium?plan=starter" : fichaHref}
           onClick={(e) => {
             if (teaserLocked) {
+              e.preventDefault();
               e.stopPropagation();
               openPaywall("showcase_teaser");
               return;
             }
-            e.stopPropagation();
+            e.preventDefault();
+            onSelect?.();
           }}
           className={`line-clamp-2 text-[13px] font-semibold leading-snug text-ink transition hover:text-lime ${
             teaserLocked ? "blur-[3px]" : ""

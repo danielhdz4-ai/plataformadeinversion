@@ -49,37 +49,37 @@ await page.locator('input[type="password"]').first().fill(password);
 await page.locator('button[type="submit"]').first().click();
 await page.waitForURL(/\/app\//, { timeout: 90_000 });
 
-const feedRes = await page.request.get(`${BASE}/api/opportunities?limit=200`);
-const feedBody = await feedRes.json();
-const feedItem = (feedBody.items ?? []).find((i) => i.id === id);
-const cp =
-  typeof row?.postal_code === "string" && row.postal_code.length === 5 ? row.postal_code : "28013";
-const directRes = await page.request.get(`${BASE}/api/opportunities?limit=100&cp=${cp}`);
-const directItem = ((await directRes.json()).items ?? []).find((i) => i.id === id);
+let feedItem = null;
+let cursor = null;
+let pages = 0;
+while (!feedItem && pages < 80) {
+  pages += 1;
+  const path = cursor
+    ? `/api/opportunities?limit=100&cursor=${encodeURIComponent(cursor)}`
+    : "/api/opportunities?limit=100";
+  const feedBody = await (await page.request.get(`${BASE}${path}`)).json();
+  feedItem = (feedBody.items ?? []).find((i) => i.id === id) ?? null;
+  cursor = feedBody.nextCursor;
+  if (!cursor) break;
+}
 
 const out = {
   base: BASE,
   listingId: id,
   title: row?.title ?? null,
   dbThumbnailUrl: row?.thumbnail_url ?? null,
+  feedPagesScanned: pages,
   feedItem: feedItem
     ? {
         thumbnailUrl: feedItem.thumbnailUrl ?? null,
         thumbnail_url: feedItem.thumbnail_url ?? null,
       }
-    : { note: "no en primera página feed nacional; probado por cp si aplica" },
-  cpFeedItem: directItem
-    ? {
-        thumbnailUrl: directItem.thumbnailUrl ?? null,
-        thumbnail_url: directItem.thumbnail_url ?? null,
-      }
-    : null,
+    : { missing: true },
   dbMatchesApi:
     Boolean(row?.thumbnail_url) &&
-    (feedItem?.thumbnail_url === row.thumbnail_url ||
-      feedItem?.thumbnailUrl === row.thumbnail_url ||
-      directItem?.thumbnail_url === row.thumbnail_url ||
-      directItem?.thumbnailUrl === row.thumbnail_url),
+    feedItem != null &&
+    (feedItem.thumbnail_url === row.thumbnail_url ||
+      feedItem.thumbnailUrl === row.thumbnail_url),
 };
 
 console.log(JSON.stringify(out, null, 2));

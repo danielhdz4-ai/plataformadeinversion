@@ -90,47 +90,110 @@ const ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json()
 if (ent.planId !== "plus") throw new Error(`entitlements plan=${ent.planId}`);
 
 const feedCollect = await collectFeedIds(page, 48);
-let ids = [...new Set([...Object.values(MANDATORY), ...feedCollect.ids])].slice(0, 50);
-if (!ids.includes(MANDATORY.caceresPacheco)) ids.unshift(MANDATORY.caceresPacheco);
-if (!ids.includes(MANDATORY.selva202)) ids.push(MANDATORY.selva202);
+
+await page.goto(`${BASE}/app/oportunidades?pmax=2500000&sort=score_desc`, {
+  waitUntil: "domcontentloaded",
+  timeout: 90_000,
+});
+await page.waitForSelector("article[data-listing-id]", { timeout: 90_000 });
+await page.waitForTimeout(5000);
+
+async function domListingIds() {
+  return page.locator("article[data-listing-id]").evaluateAll((els) =>
+    els.map((e) => e.getAttribute("data-listing-id")).filter((x) => Boolean(x))
+  );
+}
+
+async function loadMoreUntilFound(mandatoryId, maxClicks = 60) {
+  for (let i = 0; i < maxClicks; i++) {
+    const ids = await domListingIds();
+    if (ids.includes(mandatoryId)) return true;
+    const more = page.getByRole("button", { name: /Cargar más pisos/i });
+    if ((await more.count()) === 0) break;
+    await more.click();
+    await page.waitForTimeout(2200);
+  }
+  return (await domListingIds()).includes(mandatoryId);
+}
+
+async function collectDomIds(target, maxClicks = 12) {
+  const seen = [];
+  for (let click = 0; click <= maxClicks; click++) {
+    for (const id of await domListingIds()) {
+      if (!seen.includes(id)) seen.push(id);
+      if (seen.length >= target) return seen;
+    }
+    const more = page.getByRole("button", { name: /Cargar más pisos/i });
+    if ((await more.count()) === 0) break;
+    await more.click();
+    await page.waitForTimeout(2000);
+  }
+  return seen;
+}
+
+for (const mid of Object.values(MANDATORY)) {
+  await loadMoreUntilFound(mid, 70);
+}
+
+let ids = await collectDomIds(50, 28);
+for (const mid of Object.values(MANDATORY)) {
+  if (!ids.includes(mid) && (await domListingIds()).includes(mid)) ids.unshift(mid);
+}
 ids = [...new Set(ids)].slice(0, 50);
+
+async function articleFor(id) {
+  const article = page.locator(`article[data-listing-id="${id}"]`).first();
+  if ((await article.count()) === 0) return null;
+  await article.scrollIntoViewIfNeeded().catch(() => undefined);
+  return article;
+}
 
 const results = [];
 let failures = 0;
 
-for (const id of ids) {
-  const cp = (await cpForListing(id)) ?? "28013";
-  const url = `${BASE}/app/oportunidades?cp=${cp}`;
-  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90_000 });
-  await page.waitForTimeout(1500);
-
-  const article = page.locator(`article[data-listing-id="${id}"]`).first();
-  const waitCard = await article.waitFor({ state: "visible", timeout: 45_000 }).catch(() => null);
-  if (!waitCard) {
+async function checkOne(id, { mandatory = false, zoneCp = null } = {}) {
+  if (zoneCp) {
+    await page.goto(`${BASE}/app/oportunidades?cp=${zoneCp}&pmax=2500000&sort=score_desc`, {
+      waitUntil: "domcontentloaded",
+      timeout: 90_000,
+    });
+    await page.waitForTimeout(9000);
+  }
+  const cp = (await cpForListing(id)) ?? null;
+  const article = await articleFor(id);
+  if (!article) {
     failures += 1;
-    results.push({ id, ok: false, reason: "card_not_visible", cp });
-    continue;
+    results.push({ id, ok: false, reason: "card_not_visible", cp, mandatory });
+    return;
   }
 
+  try {
   const card = await article.evaluate(readCardMetrics);
-  await article.click();
-  const fichaScore = page.locator('[data-testid="ficha-score"]').first();
-  await fichaScore.waitFor({ state: "visible", timeout: 45_000 });
-  const modal = await fichaScore.evaluate((scoreEl) => {
-    const root = scoreEl.closest('[role="dialog"]') ?? document.body;
-    const scoreAttr = scoreEl.getAttribute("data-score");
-    const scoreFromAttr = scoreAttr ? Number(scoreAttr) : null;
-    const score =
-      scoreFromAttr != null && Number.isFinite(scoreFromAttr)
-        ? scoreFromAttr
-        : Number(scoreEl.textContent?.trim());
+  const ring = article.locator('[data-testid="card-score"]');
+  if ((await ring.count()) > 0) await ring.click({ force: true });
+  else await article.click({ position: { x: 24, y: 24 }, force: true });
+  const dialog = page.locator('[aria-label^="Resumen:"]').first();
+  await dialog.waitFor({ state: "visible", timeout: 60_000 });
+  await page.waitForTimeout(800);
+  const modal = await dialog.evaluate((root) => {
+    const scoreEl = root.querySelector('[data-testid="ficha-score"]');
+    const scoreAttr = scoreEl?.getAttribute("data-score");
+    let score =
+      scoreAttr != null && scoreAttr !== "" && Number.isFinite(Number(scoreAttr))
+        ? Number(scoreAttr)
+        : null;
+    if (score == null) {
+      const m = root.textContent?.match(/(\d{1,3})\s*\/\s*100/);
+      if (m) score = Number(m[1]);
+    }
     const discEl = root.querySelector('[data-testid="ficha-discount-pct"]');
-    const discountPct = discEl
+    let discountPct = discEl
       ? Number(discEl.getAttribute("data-discount-pct") ?? "")
       : null;
+    if (!Number.isFinite(discountPct)) discountPct = null;
     return {
       score: Number.isFinite(score) ? score : null,
-      discountPct: Number.isFinite(discountPct) ? discountPct : null,
+      discountPct,
     };
   });
 
@@ -146,12 +209,30 @@ for (const id of ids) {
     modal,
     scoreOk,
     discOk,
-    mandatory: id === MANDATORY.caceresPacheco || id === MANDATORY.selva202,
+    mandatory,
   });
 
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
+  } catch (e) {
+    failures += 1;
+    results.push({
+      id,
+      cp,
+      ok: false,
+      reason: "modal_error",
+      error: e instanceof Error ? e.message : String(e),
+      mandatory,
+    });
+  }
 }
+
+for (const id of ids) {
+  await checkOne(id);
+}
+
+await checkOne(MANDATORY.caceresPacheco, { mandatory: true, zoneCp: "10002" });
+await checkOne(MANDATORY.selva202, { mandatory: true, zoneCp: "08020" });
 
 const out = {
   base: BASE,

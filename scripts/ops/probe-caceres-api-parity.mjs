@@ -4,7 +4,7 @@ import { loadJobEnv } from "../jobs/lib/load-env.mjs";
 
 loadJobEnv();
 const BASE = (process.env.QA_BASE_URL ?? "https://radarinversion.com").replace(/\/$/, "");
-const ID = "baf616c1-d61f-4c59-b9eb-df1b9f7b8330";
+const ID = "fb83fbac-28e0-484f-8142-e1caa5c9e045";
 
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
@@ -25,8 +25,17 @@ await page.locator('input[type="password"]').first().fill(password);
 await page.locator('button[type="submit"]').first().click();
 await page.waitForURL(/\/app\//, { timeout: 90_000 });
 
-const feed = await (await page.request.get(`${BASE}/api/opportunities?limit=100&cp=46886`)).json();
-const card = (feed.items ?? []).find((i) => i.id === ID);
+let card = null;
+let cursor = null;
+for (let p = 0; p < 80 && !card; p++) {
+  const path = cursor
+    ? `/api/opportunities?limit=100&cp=10002&cursor=${encodeURIComponent(cursor)}`
+    : "/api/opportunities?limit=100&cp=10002";
+  const feed = await (await page.request.get(`${BASE}${path}`)).json();
+  card = (feed.items ?? []).find((i) => i.id === ID) ?? null;
+  cursor = feed.nextCursor;
+  if (!cursor) break;
+}
 const list = await (await page.request.get(`${BASE}/api/listings/${ID}`)).json();
 const sum = await (
   await page.request.post(`${BASE}/api/listings/summary`, { data: { ids: [ID], light: true } })
