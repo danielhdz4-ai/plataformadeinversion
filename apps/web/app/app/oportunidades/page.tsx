@@ -156,25 +156,28 @@ function OportunidadesPageContent() {
     const vm = params.get("view");
     if (vm === "grid" || vm === "list" || vm === "map") setViewMode(vm);
     const cp = params.get("cp");
+    const postalOnly = params.get("postalOnly") === "1";
     if (cp?.length === 5) {
       setActiveCp(cp);
       setLocationQuery(cp);
-      void fetch(`/api/geocode?q=${encodeURIComponent(cp)}`)
-        .then((r) => r.json())
-        .then((data: { results?: GeocodeHit[] }) => {
-          const hit = data.results?.[0];
-          if (!hit) return;
-          setLocationQuery(hit.label);
-          setZone({
-            lat: hit.lat,
-            lng: hit.lng,
-            cp,
-            radiusM: radiusFromGeocodeHit(hit),
-            label: hit.label,
-            bbox: hit.bbox,
-          });
-        })
-        .catch(() => undefined);
+      if (!postalOnly) {
+        void fetch(`/api/geocode?q=${encodeURIComponent(cp)}`)
+          .then((r) => r.json())
+          .then((data: { results?: GeocodeHit[] }) => {
+            const hit = data.results?.[0];
+            if (!hit) return;
+            setLocationQuery(hit.label);
+            setZone({
+              lat: hit.lat,
+              lng: hit.lng,
+              cp,
+              radiusM: radiusFromGeocodeHit(hit),
+              label: hit.label,
+              bbox: hit.bbox,
+            });
+          })
+          .catch(() => undefined);
+      }
     }
     const listing = params.get("listing");
     if (listing) setSelected(listing);
@@ -187,6 +190,7 @@ function OportunidadesPageContent() {
     fp.set("sort", sort);
     if (viewMode !== "grid") fp.set("view", viewMode);
     if (activeCp) fp.set("cp", activeCp);
+    if (searchParams.get("postalOnly") === "1") fp.set("postalOnly", "1");
     const listing = searchParams.get("listing");
     if (listing) fp.set("listing", listing);
     router.replace(`/app/oportunidades?${fp.toString()}`, { scroll: false });

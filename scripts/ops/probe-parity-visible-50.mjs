@@ -151,13 +151,14 @@ async function articleFor(id) {
 const results = [];
 let failures = 0;
 
-async function checkOne(id, { mandatory = false, zoneCp = null } = {}) {
-  if (zoneCp) {
-    await page.goto(`${BASE}/app/oportunidades?cp=${zoneCp}&pmax=2500000&sort=score_desc`, {
-      waitUntil: "domcontentloaded",
-      timeout: 90_000,
-    });
-    await page.waitForTimeout(9000);
+async function checkOne(id, { mandatory = false, postalCp = null } = {}) {
+  if (postalCp) {
+    await page.goto(
+      `${BASE}/app/oportunidades?cp=${postalCp}&postalOnly=1&pmax=2500000&sort=score_desc`,
+      { waitUntil: "domcontentloaded", timeout: 90_000 }
+    );
+    await page.waitForSelector("article[data-listing-id]", { timeout: 90_000 });
+    await page.waitForTimeout(3500);
   }
   const cp = (await cpForListing(id)) ?? null;
   const article = await articleFor(id);
@@ -231,8 +232,8 @@ for (const id of ids) {
   await checkOne(id);
 }
 
-await checkOne(MANDATORY.caceresPacheco, { mandatory: true, zoneCp: "10002" });
-await checkOne(MANDATORY.selva202, { mandatory: true, zoneCp: "08020" });
+await checkOne(MANDATORY.caceresPacheco, { mandatory: true, postalCp: "10002" });
+await checkOne(MANDATORY.selva202, { mandatory: true, postalCp: "08020" });
 
 const out = {
   base: BASE,

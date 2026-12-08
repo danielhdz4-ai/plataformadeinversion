@@ -63,7 +63,7 @@ await page.waitForURL(/\/app\//, { timeout: 90_000 });
 
 const feed = await countFeedUnique(async (path) => {
   const r = await page.request.get(`${BASE}${path}`);
-  if (!r.ok()) throw new Error(`feed ${path} HTTP ${r.status}`);
+  if (!r.ok()) throw new Error(`feed ${path} HTTP ${r.status()}`);
   return r.json();
 });
 
