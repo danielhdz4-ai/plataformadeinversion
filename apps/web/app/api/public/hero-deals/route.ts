@@ -1,8 +1,10 @@
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { listingWithinFreshWindow } from "@/lib/listing/opportunity-qualify";
 import { shouldFilterFeedByListable, withListableFilter } from "@/lib/listing/listable-column-ready";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { NextResponse } from "next/server";
+
+export const revalidate = 120;
 
 /**
  * Contraportada pública del landing: chollos reales del scraper.
@@ -20,7 +22,8 @@ const HERO_PRICE_MAX = 350_000;
 const HERO_SQM_MIN = 45;
 
 export async function GET() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
+  if (!supabase) return NextResponse.json({ items: [] });
   const listableReady = await shouldFilterFeedByListable();
 
   let q = supabase
