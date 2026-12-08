@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
       listableColumnReady = await isListableColumnReady();
       if (listableColumnReady) {
         const cachedListable = liteListableCache.get();
-        if (lite) {
+        if (lite && cachedListable != null) {
           listableTrueCount = cachedListable;
         } else {
           listableTrueCount = await countListableTrue(admin);
