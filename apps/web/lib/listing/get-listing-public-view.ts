@@ -4,8 +4,7 @@ import {
   opportunityMetricsFromCanonicalCard,
 } from "@/lib/engine-v2/canonical-opportunity";
 import type { ListingAnalysisRow } from "@/lib/engine-v2/load-analysis-map";
-import { applyPublicFeedDisplayPolicy } from "@/lib/engine-v2/feed-ranking";
-import type { FeedCard } from "@/lib/engine-v2/feed-ranking";
+import { applyPublicFeedDisplayPolicy, type FeedCard } from "@/lib/engine-v2/feed-ranking";
 import { buildListingSummary } from "@/lib/listing/build-summary";
 import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveListingOpportunityForUi } from "@/lib/listing/resolve-listing-opportunity-ui";
@@ -13,13 +12,66 @@ import { hasTrustworthyRentBasis } from "@/lib/listing/trustworthy-rent";
 import {
   listingRowForFeedFromDb,
   listingRowToFeedCard,
-  type ListingRowForFeedCard,
+  type OpportunityFeedListingCard,
 } from "@/lib/opportunities/listing-row-to-feed-card";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 
+function mergePolicyOntoFeedCard(
+  full: OpportunityFeedListingCard,
+  policy: FeedCard | null
+): OpportunityFeedListingCard {
+  if (!policy) return full;
+  return {
+    ...full,
+    score: policy.score,
+    discountPct: policy.discountPct,
+    valuationMid: policy.valuationMid,
+    roi: policy.roi ?? full.roi,
+    rentConfidence: policy.rentConfidence ?? full.rentConfidence,
+    scoreVersion: policy.scoreVersion ?? full.scoreVersion,
+    discountVerified: policy.discountVerified ?? full.discountVerified,
+    needsReview: policy.needsReview ?? full.needsReview,
+    dataConfidence: policy.dataConfidence ?? full.dataConfidence,
+    engineV2: policy.scoreVersion?.startsWith("v2-") ?? full.engineV2,
+  };
+}
+
+function summaryListingRow(
+  row: ReturnType<typeof listingRowForFeedFromDb>,
+  listing: Record<string, unknown>
+) {
+  const inv = invFromListing(listing) as {
+    rent_est: number | null;
+    roi_gross: number | null;
+    rent_confidence: string | null;
+    comparables_count: number;
+  } | null;
+  return {
+    id: row.id,
+    price: Number(row.price),
+    sqm: row.sqm,
+    postal_code: row.postal_code ?? null,
+    ccaa: listing.ccaa as string | null,
+    source_portal: row.source_portal,
+    title: row.title,
+    property_kind: row.property_kind,
+    source_url: row.source_url,
+    scraped_at: row.scraped_at,
+    listing_investment: inv,
+    opportunity_score: row.opportunity_score,
+    opportunity_discount_pct: row.opportunity_discount_pct,
+    opportunity_valuation_mid: row.opportunity_valuation_mid,
+    opportunity_computed_at: row.opportunity_computed_at,
+    opportunity_engine_version: row.opportunity_engine_version,
+    opportunity_discount_verified: row.opportunity_discount_verified,
+    opportunity_needs_review: row.opportunity_needs_review,
+    opportunity_data_confidence: row.opportunity_data_confidence,
+  };
+}
+
 export type ListingPublicView = {
   id: string;
-  card: FeedCard;
+  card: OpportunityFeedListingCard;
   opportunity: OpportunityMetrics | null;
   roi: number | null;
   rentEst: number | null;
@@ -70,9 +122,9 @@ export function getListingPublicViewFromRow(
     return null;
   }
   const row = listingRowForFeedFromDb(listing);
+  const full = listingRowToFeedCard(row);
   const { feedCard: rawCard, summaryOpportunity } = feedOpportunityTriple(row, analysis);
-  if (!rawCard) return null;
-  const card = applyPublicFeedDisplayPolicy(rawCard);
+  const card = applyPublicFeedDisplayPolicy(mergePolicyOntoFeedCard(full, rawCard));
   return {
     id: row.id,
     card,
@@ -104,12 +156,18 @@ export function getListingPublicViewForFicha(
 } | null {
   const row = listingRowForFeedFromDb(listing);
   const view = getListingPublicViewFromRow(listing, analysis, { requireTrustworthyRent: false });
-  const baseCard = view?.card ?? listingRowToFeedCard(row);
-  const displayCard = applyPublicFeedDisplayPolicy(baseCard);
+  const displayCard =
+    view?.card ??
+    applyPublicFeedDisplayPolicy(
+      mergePolicyOntoFeedCard(
+        listingRowToFeedCard(row),
+        feedOpportunityTriple(row, analysis).feedCard
+      )
+    );
 
   const summary = applyCanonicalOpportunityToSummary(
     buildListingSummary(
-      row as ListingRowForFeedCard,
+      summaryListingRow(row, listing),
       summaryCtx?.comps ?? [],
       summaryCtx?.notary ?? null,
       summaryCtx?.official ?? []

@@ -570,7 +570,7 @@ export async function GET(req: NextRequest) {
         }
         const cards = page.rows
           .map((r) => getListingPublicViewFromRow(r)?.card ?? null)
-          .filter((c): c is ReturnType<typeof rowToCard> => c != null);
+          .filter((c): c is NonNullable<typeof c> => c != null);
         rankedPool = dedupeByCityPriceSqm(dedupeFeedCards([...rankedPool, ...cards]));
         if (feedCursor) {
           rankedPool = rankedPool.filter((c) =>
