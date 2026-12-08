@@ -39,10 +39,12 @@ import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
 import { listingRowForFeedFromDb } from "@/lib/opportunities/listing-row-to-feed-card";
 import { ACTIVE_ENGINE_VERSION, isEngineV2Active, isEngineV2Preview } from "@/lib/engine-v2/constants";
 import {
+  applySyncedV2FeedPolicy,
   applyV2FeedPolicy,
   cardHasSyncedEngineV2,
   rankEscaparateCards,
 } from "@/lib/engine-v2/feed-ranking";
+import { loadListableShowcaseFeed } from "@/lib/listing/listable-feed.server";
 import {
   capFeedByCityAndPortal,
   dedupeFeedCards,
@@ -527,97 +529,121 @@ export async function GET(req: NextRequest) {
     const listableReady = await shouldFilterFeedByListable();
 
     let items: ReturnType<typeof rowToCard>[];
-    let source: "stored" | "fallback" | "escaparate" | "national" = "national";
-
-    const fetchWindow = Math.min(500, max * 8 + (feedCursor ? 120 : offset + max));
-    const storedRows = !cp
-      ? await cachedNationalStoredCards(fetchWindow)
-      : await mergeEscaparateRows(supabase, cp, fetchWindow, listableReady);
-    items = storedRows.map((r) => rowToCard(r));
-    const scanned = storedRows.length;
-
-    const seen = new Set(items.map((r) => r.id));
-  const need = fetchWindow - items.length;
-    if (need > 0) {
-      const browseRows = await loadNationalBrowseRows(supabase, {
-        cp,
-        limit: need + 80,
-        offset: 0,
-        preferThumbnail: true,
-        listableColumnReady: listableReady,
-      });
-      const browseCards = browseRows
-        .map((r) => ({ row: r, card: rowToCard(r), sort: scoreBrowseRow(r) }))
-        .sort((a, b) => b.sort - a.sort)
-        .map((x) => x.card);
-      const diversified = diversifyByPostalPrefix(browseCards, need + 40);
-      for (const card of diversified) {
-        if (seen.has(card.id)) continue;
-        items.push(card);
-        seen.add(card.id);
-        if (items.length >= fetchWindow) break;
-      }
-      if (items.length > storedRows.length) source = "national";
-    }
-
-    if (items.length < Math.min(40, fetchWindow)) {
-      const esc = await loadNationalEscaparate(supabase, cp, fetchWindow, listableReady);
-      for (const e of esc) {
-        if (seen.has(e.id)) continue;
-        items.push(e);
-        seen.add(e.id);
-        if (items.length >= fetchWindow) break;
-      }
-      if (esc.length) source = "escaparate";
-    }
-
-    if (items.length < Math.min(20, fetchWindow)) {
-      const fb = await loadFallback(supabase, cp, fetchWindow, listableReady);
-      for (const e of fb) {
-        if (seen.has(e.id)) continue;
-        items.push(e);
-        seen.add(e.id);
-        if (items.length >= fetchWindow) break;
-      }
-      source = "fallback";
-    }
-
-    if (storedRows.length >= ESCAPARATE_MIN_STORED && source === "national") {
-      source = "stored";
-    }
+    let source: "stored" | "fallback" | "escaparate" | "national" | "showcase_listable" =
+      "national";
+    let scanned = 0;
 
     const ent = await entPromise;
-    {
-      const needPolicy = items.some(
-        (c) => cardHasSyncedEngineV2(c) || isEngineV2Active()
-      );
-      const analysisMap =
-        needPolicy && items.length
-          ? await loadAnalysisByListingIds(
-              items
-                .filter((c) => isEngineV2Active() && !cardHasSyncedEngineV2(c))
-                .map((c) => c.id)
-            )
-          : new Map();
-      items = rankEscaparateCards(
-        items.map((c) => {
-          if (!needPolicy) return c;
-          if (!cardHasSyncedEngineV2(c) && !isEngineV2Active()) return c;
-          return applyV2FeedPolicy(c, analysisMap.get(c.id));
-        })
-      );
-    }
 
-    let rankedPool = dedupeFeedCards(items);
-    rankedPool.sort(compareFeedRank);
-    if (feedCursor) {
-      rankedPool = rankedPool.filter((c) =>
-        rowAfterFeedCursor({ score: c.score, id: c.id }, feedCursor)
+    if (listableReady) {
+      const loadLimit = Math.min(480, max * 4);
+      const { rows } = await loadListableShowcaseFeed(supabase, {
+        cp,
+        limit: loadLimit,
+        cursor: feedCursor,
+        listableReady: true,
+      });
+      scanned = rows.length;
+      const cards = rankEscaparateCards(
+        rows
+          .map((r) => rowToCard(r))
+          .map((c) => applySyncedV2FeedPolicy(c) ?? c)
       );
-    } else if (offset > 0) {
-      rankedPool = rankedPool.slice(offset);
+      let rankedPool = dedupeFeedCards(cards);
+      rankedPool.sort(compareFeedRank);
+      if (!feedCursor && offset > 0) rankedPool = rankedPool.slice(offset);
+      items = capFeedByCityAndPortal(rankedPool, max);
+      source = "showcase_listable";
+    } else {
+      const fetchWindow = Math.min(500, max * 8 + (feedCursor ? 120 : offset + max));
+      const storedRows = !cp
+        ? await cachedNationalStoredCards(fetchWindow)
+        : await mergeEscaparateRows(supabase, cp, fetchWindow, listableReady);
+      items = storedRows.map((r) => rowToCard(r));
+      scanned = storedRows.length;
+
+      const seen = new Set(items.map((r) => r.id));
+      const need = fetchWindow - items.length;
+      if (need > 0) {
+        const browseRows = await loadNationalBrowseRows(supabase, {
+          cp,
+          limit: need + 80,
+          offset: 0,
+          preferThumbnail: true,
+          listableColumnReady: listableReady,
+        });
+        const browseCards = browseRows
+          .map((r) => ({ row: r, card: rowToCard(r), sort: scoreBrowseRow(r) }))
+          .sort((a, b) => b.sort - a.sort)
+          .map((x) => x.card);
+        const diversified = diversifyByPostalPrefix(browseCards, need + 40);
+        for (const card of diversified) {
+          if (seen.has(card.id)) continue;
+          items.push(card);
+          seen.add(card.id);
+          if (items.length >= fetchWindow) break;
+        }
+        if (items.length > storedRows.length) source = "national";
+      }
+
+      if (items.length < Math.min(40, fetchWindow)) {
+        const esc = await loadNationalEscaparate(supabase, cp, fetchWindow, listableReady);
+        for (const e of esc) {
+          if (seen.has(e.id)) continue;
+          items.push(e);
+          seen.add(e.id);
+          if (items.length >= fetchWindow) break;
+        }
+        if (esc.length) source = "escaparate";
+      }
+
+      if (items.length < Math.min(20, fetchWindow)) {
+        const fb = await loadFallback(supabase, cp, fetchWindow, listableReady);
+        for (const e of fb) {
+          if (seen.has(e.id)) continue;
+          items.push(e);
+          seen.add(e.id);
+          if (items.length >= fetchWindow) break;
+        }
+        source = "fallback";
+      }
+
+      if (storedRows.length >= ESCAPARATE_MIN_STORED && source === "national") {
+        source = "stored";
+      }
+
+      {
+        const needPolicy = items.some(
+          (c) => cardHasSyncedEngineV2(c) || isEngineV2Active()
+        );
+        const analysisMap =
+          needPolicy && items.length
+            ? await loadAnalysisByListingIds(
+                items
+                  .filter((c) => isEngineV2Active() && !cardHasSyncedEngineV2(c))
+                  .map((c) => c.id)
+              )
+            : new Map();
+        items = rankEscaparateCards(
+          items.map((c) => {
+            if (!needPolicy) return c;
+            if (!cardHasSyncedEngineV2(c) && !isEngineV2Active()) return c;
+            return applyV2FeedPolicy(c, analysisMap.get(c.id));
+          })
+        );
+      }
+
+      let rankedPool = dedupeFeedCards(items);
+      rankedPool.sort(compareFeedRank);
+      if (feedCursor) {
+        rankedPool = rankedPool.filter((c) =>
+          rowAfterFeedCursor({ score: c.score, id: c.id }, feedCursor)
+        );
+      } else if (offset > 0) {
+        rankedPool = rankedPool.slice(offset);
+      }
+      items = capFeedByCityAndPortal(rankedPool, max);
     }
-    items = capFeedByCityAndPortal(rankedPool, max);
 
     const packaged = packageItems(items, ent);
     if (withPins) await attachPins(supabase, packaged.items);

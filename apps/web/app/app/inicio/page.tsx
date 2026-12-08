@@ -50,7 +50,48 @@ type CatalogStats = {
   opportunitiesQualified?: number;
   municipalities?: number;
   primaryCount?: number;
+  total?: number;
 };
+
+const CATALOG_CACHE_KEY = "ri-inicio-catalog-stats-v2";
+
+function readCatalogCache(): CatalogStats | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CATALOG_CACHE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as CatalogStats;
+  } catch {
+    return null;
+  }
+}
+
+function writeCatalogCache(stats: CatalogStats) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(stats));
+  } catch {
+    /* quota / privado */
+  }
+}
+
+function mergeCountIntoCatalog(body: Record<string, unknown>): CatalogStats {
+  const catalog = (body.catalog as CatalogStats | undefined) ?? {};
+  return {
+    ...catalog,
+    primaryCount:
+      (typeof body.total === "number" ? body.total : null) ??
+      catalog.primaryCount ??
+      catalog.withAnalysis,
+    opportunitiesQualified:
+      (typeof body.opportunitiesQualified === "number" ? body.opportunitiesQualified : null) ??
+      catalog.opportunitiesQualified,
+    municipalities: catalog.municipalities,
+    new7d: catalog.new7d,
+    withAnalysis: catalog.withAnalysis,
+    verifiedDiscount: catalog.verifiedDiscount,
+  };
+}
 
 type FeedResponse = {
   items?: FeedItem[];
@@ -165,7 +206,7 @@ export default function InicioPage() {
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState(false);
   const [marquee, setMarquee] = useState<HeroDeal[]>([]);
-  const [catalogStats, setCatalogStats] = useState<CatalogStats | null>(null);
+  const [catalogStats, setCatalogStats] = useState<CatalogStats | null>(() => readCatalogCache());
 
   useEffect(() => {
     let cancelled = false;
@@ -173,8 +214,9 @@ export default function InicioPage() {
     const timeout = window.setTimeout(() => controller.abort(), 45_000);
     (async () => {
       try {
-        const [feedRes, catalogRes] = await Promise.all([
+        const [feedRes, countRes, catalogRes] = await Promise.all([
           fetch("/api/opportunities?limit=100", { signal: controller.signal }),
+          fetch("/api/opportunities/count", { signal: controller.signal }),
           fetch("/api/public/catalog-stats", { signal: controller.signal }),
         ]);
         if (cancelled) return;
@@ -185,9 +227,19 @@ export default function InicioPage() {
         setLoading(false);
         if (!feedRes.ok) setFeedError(true);
 
-        if (catalogRes.ok) {
-          const c = (await catalogRes.json()) as CatalogStats;
-          if (!cancelled) setCatalogStats(c);
+        let nextStats: CatalogStats | null = null;
+        if (countRes.ok) {
+          nextStats = mergeCountIntoCatalog((await countRes.json()) as Record<string, unknown>);
+        } else if (catalogRes.ok) {
+          nextStats = (await catalogRes.json()) as CatalogStats;
+        }
+        if (!nextStats) {
+          const cached = readCatalogCache();
+          if (cached) nextStats = cached;
+        }
+        if (nextStats && !cancelled) {
+          writeCatalogCache(nextStats);
+          setCatalogStats(nextStats);
         }
 
         void fetch("/api/public/hero-deals", { signal: controller.signal })
@@ -211,18 +263,13 @@ export default function InicioPage() {
     };
   }, []);
 
-  const { top, cheapest, maxDiscount, avgNet } = useMemo(() => {
+  const { top, maxDiscount, avgNet } = useMemo(() => {
     const withScore = [...items].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-    const cheap = [...items]
-      .filter((i) => i.price > 0)
-      .sort((a, b) => a.price - b.price)
-      .slice(0, 20);
     const verified = items.filter((i) => i.discountVerified && i.discountPct != null);
     const discounts = verified.map((i) => i.discountPct).filter((d): d is number => d != null);
     const nets = items.map((i) => i.roi).filter((d): d is number => d != null);
     return {
       top: withScore.slice(0, 10),
-      cheapest: cheap,
       maxDiscount: discounts.length ? Math.max(...discounts) : null,
       avgNet: nets.length ? nets.reduce((a, b) => a + b, 0) / nets.length : null,
     };
@@ -236,12 +283,32 @@ export default function InicioPage() {
       return d > bd ? it : best;
     }, null);
 
-  const catalogReady = catalogStats != null;
+  const catalogReady =
+    catalogStats != null &&
+    ((catalogStats.primaryCount ?? catalogStats.withAnalysis ?? 0) > 0 ||
+      (catalogStats.opportunitiesQualified ?? 0) > 0 ||
+      (catalogStats.municipalities ?? 0) > 0);
   const catalogTotal =
     catalogStats?.primaryCount ?? catalogStats?.withAnalysis ?? 0;
   const activeOpportunities = catalogStats?.opportunitiesQualified ?? 0;
   const municipalityCount = catalogStats?.municipalities ?? 0;
   const newWeekCount = catalogStats?.new7d ?? 0;
+
+  const verifiedCarousel = useMemo(
+    () =>
+      [...items]
+        .filter(
+          (it) =>
+            it.discountVerified &&
+            (it.score ?? 0) >= 60 &&
+            it.discountPct != null &&
+            (it.roi ?? 0) > 0 &&
+            Boolean(it.thumbnailUrl)
+        )
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+        .slice(0, 20),
+    [items]
+  );
 
   const scoreTop = (n: number) =>
     [...items]
@@ -282,7 +349,10 @@ export default function InicioPage() {
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
               <span className="brasa-live-dot inline-block h-1.5 w-1.5 rounded-full bg-lime" />
               Catálogo en vivo ·{" "}
-              {catalogReady ? municipalityCount.toLocaleString("es-ES") : "—"} municipios
+              {catalogReady
+                ? municipalityCount.toLocaleString("es-ES")
+                : "Actualizando"}{" "}
+              municipios
             </div>
             <h1 className="mt-3 max-w-3xl text-[32px] font-extrabold leading-[1.06] tracking-[-1.2px] text-ink sm:text-[42px]">
               {catalogReady && catalogTotal > 0 ? (
@@ -328,7 +398,7 @@ export default function InicioPage() {
                 label: "Oportunidades activas",
                 value: activeOpportunities,
                 suffix: "",
-                empty: !catalogReady,
+                hidden: !catalogReady,
               },
               {
                 label: "Mejor descuento verificado",
@@ -336,22 +406,24 @@ export default function InicioPage() {
                 suffix: " %",
                 prefix: maxDiscount != null ? "−" : "",
                 accent: true,
-                empty: maxDiscount == null,
+                hidden: maxDiscount == null,
               },
               {
                 label: "ROI bruto medio",
                 value: avgNet ?? 0,
                 suffix: " %",
                 decimals: 1,
-                empty: avgNet == null,
+                hidden: avgNet == null,
               },
               {
                 label: "Nuevas esta semana",
                 value: newWeekCount,
                 suffix: "",
-                empty: !catalogReady,
+                hidden: !catalogReady,
               },
-            ].map((k, i) => (
+            ]
+              .filter((k) => !(k as { hidden?: boolean }).hidden)
+              .map((k, i) => (
               <div
                 key={k.label}
                 className="brasa-card brasa-rise p-4"
@@ -363,25 +435,21 @@ export default function InicioPage() {
                     k.accent ? "text-lime" : "text-ink"
                   }`}
                 >
-                  {(k as { empty?: boolean }).empty ? (
-                    <span className="text-ink-muted/50">—</span>
-                  ) : (
-                    <>
-                      {k.prefix ?? ""}
-                      <AnimatedNumber
-                        value={k.value}
-                        format={(n) =>
-                          k.decimals
-                            ? n.toLocaleString("es-ES", {
-                                maximumFractionDigits: k.decimals,
-                                minimumFractionDigits: k.decimals,
-                              })
-                            : Math.round(n).toLocaleString("es-ES")
-                        }
-                      />
-                      {k.suffix}
-                    </>
-                  )}
+                  <>
+                    {k.prefix ?? ""}
+                    <AnimatedNumber
+                      value={k.value}
+                      format={(n) =>
+                        k.decimals
+                          ? n.toLocaleString("es-ES", {
+                              maximumFractionDigits: k.decimals,
+                              minimumFractionDigits: k.decimals,
+                            })
+                          : Math.round(n).toLocaleString("es-ES")
+                      }
+                    />
+                    {k.suffix}
+                  </>
                 </p>
               </div>
             ))}
@@ -411,15 +479,19 @@ export default function InicioPage() {
 
           {!loading && items.length > 0 && (
             <>
-              <Carousel
-                title="Los inmuebles más baratos"
-                hint="Precios de entrada bajos, con descuento frente a valoración cuando existe."
-                href="/app/oportunidades?sort=price_asc"
-              >
-                {withShowcaseTeasers(cheapest, ent.previewMode && !ent.loading).map((it, i) => (
-                  <CarouselCard key={it.id} item={it} index={i} teaserLocked={it.teaserLocked} />
-                ))}
-              </Carousel>
+              {verifiedCarousel.length > 0 && (
+                <Carousel
+                  title="Mejores oportunidades verificadas"
+                  hint="Score ≥ 60, descuento verificado y datos completos (máx. 2 por ciudad)."
+                  href="/app/oportunidades"
+                >
+                  {withShowcaseTeasers(verifiedCarousel, ent.previewMode && !ent.loading).map(
+                    (it, i) => (
+                      <CarouselCard key={it.id} item={it} index={i} teaserLocked={it.teaserLocked} />
+                    )
+                  )}
+                </Carousel>
+              )}
 
               <Carousel title="Top 5 por score" hint="Los que mejor puntúan en descuento, rentabilidad y frescura." href="/app/oportunidades">
                 {withShowcaseTeasers(scoreTop(5), ent.previewMode && !ent.loading).map((it, i) => (

@@ -1,3 +1,4 @@
+import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
 import { describe, expect, it } from "vitest";
 import { computeListable } from "@/lib/listing/compute-listable";
 
@@ -12,6 +13,12 @@ describe("computeListable", () => {
       opportunityScore: 72,
       opportunityValuationMid: 210_000,
       opportunityDiscountPct: 14,
+      thumbnailUrl: "https://cdn.example/photo.jpg",
+      sourcePortal: "idealista",
+      engineVersion: ACTIVE_ENGINE_VERSION,
+      discountVerified: true,
+      dataConfidence: "A",
+      needsReview: false,
     });
     expect(r.isListable).toBe(true);
     expect(r.reason).toBeNull();

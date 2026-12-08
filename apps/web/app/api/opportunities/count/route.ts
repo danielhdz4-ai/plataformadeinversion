@@ -7,7 +7,9 @@ import {
   unreachableSupabasePayload,
 } from "@/lib/ops/db-api-errors";
 import { probeSupabase } from "@/lib/ops/verify-supabase";
+import { countListableTrue } from "@/lib/listing/backfill-listable.server";
 import { isListableColumnReady } from "@/lib/listing/listable-column-ready";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -30,6 +32,15 @@ export async function GET(req: NextRequest) {
     const catalog = await fetchCatalogStats(supabase, cp?.length === 5 ? cp : null);
     if (!catalog) throw new Error("catalog_stats");
 
+    let listableVisible: number | null = null;
+    if (listableColumnReady) {
+      try {
+        listableVisible = (await countListableTrue(createAdminClient())) ?? null;
+      } catch {
+        listableVisible = null;
+      }
+    }
+
     const primary = primaryCatalogCount(catalog);
     const res = NextResponse.json({
       total: primary,
@@ -39,10 +50,15 @@ export async function GET(req: NextRequest) {
       saleActiveTotal: catalog.saleActiveTotal,
       verifiedDiscount: catalog.verifiedDiscount,
       new7d: catalog.new7d,
+      listableVisible,
       catalog,
       cp,
       source: "catalog_stats",
       listableColumnReady,
+      opportunitiesQualifiedNote:
+        listableVisible != null
+          ? "opportunitiesQualified cuenta is_opportunity=true; listableVisible aplica is_listable estricto (ROI, renta, foto, portal, verificado)."
+          : null,
       generatedAt: new Date().toISOString(),
     });
     res.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
