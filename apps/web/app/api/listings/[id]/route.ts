@@ -9,6 +9,7 @@ import { getDbClient } from "@/lib/supabase/request-client";
 import { NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
 import { shouldFilterFeedByListable } from "@/lib/listing/listable-column-ready";
+import { getListingPublicViewForFicha } from "@/lib/listing/get-listing-public-view";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -105,6 +106,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     title
   );
 
+  const canonical = getListingPublicViewForFicha(
+    data as Record<string, unknown>,
+    undefined,
+    { comps: [], notary, official: official ?? [] }
+  );
+
   const payload = {
     ...data,
     property_kind,
@@ -112,6 +119,19 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     enrichment: enrich,
     notary,
     officialMarket: official,
+    publicView: canonical
+      ? {
+          score: canonical.view.score,
+          roi: canonical.view.roi,
+          rentEst: canonical.view.rentEst,
+          discountPct: canonical.view.discountPct,
+          valuationMid: canonical.view.valuationMid,
+          discountVerified: canonical.view.discountVerified,
+          engineVersion: canonical.view.engineVersion,
+          dataConfidence: canonical.view.dataConfidence,
+          opportunity: canonical.fichaOpportunity,
+        }
+      : null,
   };
   return NextResponse.json(
     redactSourceUrl(payload as { source_url?: string | null }, ent)

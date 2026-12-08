@@ -39,7 +39,7 @@ function isSyntheticYieldRoi(price, rent, roiGross) {
   return false;
 }
 
-function hasTrustworthyRentBasis(input) {
+export function hasTrustworthyRentBasis(input) {
   const price = Number(input.price);
   const rent = resolveRentEstMonthly(price, input.rentEst);
   if (rent == null) return false;

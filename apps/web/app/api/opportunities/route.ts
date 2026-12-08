@@ -50,6 +50,7 @@ import {
 } from "@/lib/listing/feed-dedupe";
 import { countListableTrue } from "@/lib/listing/backfill-listable.server";
 import { loadListableShowcasePage } from "@/lib/listing/listable-feed.server";
+import { getListingPublicViewFromRow } from "@/lib/listing/get-listing-public-view";
 import { applyPublicFeedDisplayPolicy } from "@/lib/engine-v2/feed-ranking";
 import {
   compareFeedRank,
@@ -567,9 +568,9 @@ export async function GET(req: NextRequest) {
         for (const r of page.rows) {
           oppScoreById.set(String(r.id), Number(r.opportunity_score ?? -1));
         }
-        const cards = page.rows.map((r) =>
-          applyPublicFeedDisplayPolicy(rowToCard(r))
-        );
+        const cards = page.rows
+          .map((r) => getListingPublicViewFromRow(r)?.card ?? null)
+          .filter((c): c is ReturnType<typeof rowToCard> => c != null);
         rankedPool = dedupeByCityPriceSqm(dedupeFeedCards([...rankedPool, ...cards]));
         if (feedCursor) {
           rankedPool = rankedPool.filter((c) =>

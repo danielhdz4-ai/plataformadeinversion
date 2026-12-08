@@ -1,0 +1,183 @@
+import {
+  applyCanonicalOpportunityToSummary,
+  feedOpportunityTriple,
+  opportunityMetricsFromCanonicalCard,
+} from "@/lib/engine-v2/canonical-opportunity";
+import type { ListingAnalysisRow } from "@/lib/engine-v2/load-analysis-map";
+import { applyPublicFeedDisplayPolicy } from "@/lib/engine-v2/feed-ranking";
+import type { FeedCard } from "@/lib/engine-v2/feed-ranking";
+import { buildListingSummary } from "@/lib/listing/build-summary";
+import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
+import { resolveListingOpportunityForUi } from "@/lib/listing/resolve-listing-opportunity-ui";
+import { hasTrustworthyRentBasis } from "@/lib/listing/trustworthy-rent";
+import {
+  listingRowForFeedFromDb,
+  listingRowToFeedCard,
+  type ListingRowForFeedCard,
+} from "@/lib/opportunities/listing-row-to-feed-card";
+import type { ListingSummary } from "@/lib/listing/summary-types";
+
+export type ListingPublicView = {
+  id: string;
+  card: FeedCard;
+  opportunity: OpportunityMetrics | null;
+  roi: number | null;
+  rentEst: number | null;
+  score: number | null;
+  discountPct: number | null;
+  valuationMid: number | null;
+  discountVerified: boolean;
+  engineVersion: string | null;
+  dataConfidence: string | null;
+  summaryOpportunity: OpportunityMetrics | null;
+};
+
+function invFromListing(listing: Record<string, unknown>) {
+  const raw = listing.listing_investment;
+  if (Array.isArray(raw)) return raw[0] ?? null;
+  return raw ?? null;
+}
+
+/** Renta real obligatoria para escaparate (misma regla que listable-feed). */
+export function listingRowPassesPublicRentGate(listing: Record<string, unknown>): boolean {
+  const inv = invFromListing(listing) as {
+    rent_est?: number | null;
+    roi_gross?: number | null;
+    rent_confidence?: string | null;
+    comparables_count?: number | null;
+  } | null;
+  const price = Number(listing.price);
+  if (!Number.isFinite(price)) return false;
+  return hasTrustworthyRentBasis({
+    price,
+    rentEst: inv?.rent_est != null ? Number(inv.rent_est) : null,
+    roiGross: inv?.roi_gross != null ? Number(inv.roi_gross) : null,
+    rentConfidence: inv?.rent_confidence ?? null,
+    comparablesCount: inv?.comparables_count ?? null,
+  });
+}
+
+/**
+ * Vista pública canónica: score, ROI, renta, descuento, valoración y verificado.
+ * Usar en feed, ficha, modal, Inicio, Chollos y comparador (Bloque 1).
+ */
+export function getListingPublicViewFromRow(
+  listing: Record<string, unknown>,
+  analysis?: ListingAnalysisRow,
+  opts?: { requireTrustworthyRent?: boolean }
+): ListingPublicView | null {
+  if (opts?.requireTrustworthyRent !== false && !listingRowPassesPublicRentGate(listing)) {
+    return null;
+  }
+  const row = listingRowForFeedFromDb(listing);
+  const { feedCard: rawCard, summaryOpportunity } = feedOpportunityTriple(row, analysis);
+  if (!rawCard) return null;
+  const card = applyPublicFeedDisplayPolicy(rawCard);
+  return {
+    id: row.id,
+    card,
+    opportunity: summaryOpportunity,
+    roi: card.roi,
+    rentEst: card.rentEst,
+    score: card.score,
+    discountPct: card.discountPct,
+    valuationMid: card.valuationMid,
+    discountVerified: Boolean(card.discountVerified),
+    engineVersion: card.scoreVersion ?? null,
+    dataConfidence: card.dataConfidence ?? null,
+    summaryOpportunity,
+  };
+}
+
+export function getListingPublicViewForFicha(
+  listing: Record<string, unknown>,
+  analysis?: ListingAnalysisRow,
+  summaryCtx?: {
+    comps?: Parameters<typeof buildListingSummary>[1];
+    notary?: Parameters<typeof buildListingSummary>[2];
+    official?: Parameters<typeof buildListingSummary>[3];
+  }
+): {
+  view: ListingPublicView;
+  summary: ListingSummary;
+  fichaOpportunity: OpportunityMetrics;
+} | null {
+  const row = listingRowForFeedFromDb(listing);
+  const view = getListingPublicViewFromRow(listing, analysis, { requireTrustworthyRent: false });
+  const baseCard = view?.card ?? listingRowToFeedCard(row);
+  const displayCard = applyPublicFeedDisplayPolicy(baseCard);
+
+  const summary = applyCanonicalOpportunityToSummary(
+    buildListingSummary(
+      row as ListingRowForFeedCard,
+      summaryCtx?.comps ?? [],
+      summaryCtx?.notary ?? null,
+      summaryCtx?.official ?? []
+    ),
+    row,
+    analysis
+  );
+
+  const inv = invFromListing(listing) as {
+    rent_confidence?: string | null;
+  } | null;
+
+  const fichaOpportunity = resolveListingOpportunityForUi({
+    price: Number(listing.price),
+    sqm: row.sqm,
+    title: row.title,
+    sourcePortal: row.source_portal,
+    sourceUrl: row.source_url,
+    scrapedAt: row.scraped_at,
+    rentConfidence: inv?.rent_confidence ?? null,
+    displayRoi: displayCard.roi,
+    summary,
+    feed: {
+      feedOpportunityScore: displayCard.score,
+      feedDiscountPct: displayCard.discountPct,
+      feedValuationMid: displayCard.valuationMid,
+      feedEngineV2: displayCard.engineV2,
+      feedDiscountVerified: displayCard.discountVerified,
+      feedNeedsReview: displayCard.needsReview,
+      feedDataConfidence: displayCard.dataConfidence,
+    },
+  });
+
+  const mergedView: ListingPublicView = {
+    id: row.id,
+    card: displayCard,
+    opportunity: opportunityMetricsFromCanonicalCard(displayCard, {
+      title: row.title,
+      sourcePortal: row.source_portal,
+      sourceUrl: row.source_url,
+      scrapedAt: row.scraped_at,
+      sqm: row.sqm,
+      roi: displayCard.roi,
+      rentConfidence: inv?.rent_confidence ?? null,
+    }),
+    roi: displayCard.roi,
+    rentEst: displayCard.rentEst,
+    score: displayCard.score,
+    discountPct: displayCard.discountPct,
+    valuationMid: displayCard.valuationMid,
+    discountVerified: Boolean(displayCard.discountVerified),
+    engineVersion: displayCard.scoreVersion ?? null,
+    dataConfidence: displayCard.dataConfidence ?? null,
+    summaryOpportunity: view?.summaryOpportunity ?? null,
+  };
+
+  return { view: mergedView, summary, fichaOpportunity };
+}
+
+/** Métricas comparables para tests de paridad (tolerancia 0). */
+export function publicViewParityTuple(view: ListingPublicView | null) {
+  if (!view) return null;
+  return {
+    score: view.score,
+    roi: view.roi,
+    discountPct: view.discountPct,
+    valuationMid: view.valuationMid,
+    discountVerified: view.discountVerified,
+    rentEst: view.rentEst,
+  };
+}
