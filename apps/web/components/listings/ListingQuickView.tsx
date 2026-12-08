@@ -134,7 +134,19 @@ export function ListingQuickView({
     return () => window.removeEventListener("keydown", onKey);
   }, [listingId, full, onClose, onPrev, onNext, ent.canViewFullListing]);
 
-  const resolved = fetched ?? listing;
+  const resolved =
+    fetched && listing
+      ? {
+          ...fetched,
+          feedOpportunityScore: listing.feedOpportunityScore,
+          feedDiscountPct: listing.feedDiscountPct,
+          feedValuationMid: listing.feedValuationMid,
+          feedEngineV2: listing.feedEngineV2,
+          feedDiscountVerified: listing.feedDiscountVerified,
+          feedNeedsReview: listing.feedNeedsReview,
+          feedDataConfidence: listing.feedDataConfidence,
+        }
+      : (fetched ?? listing);
   if (!resolved || typeof document === "undefined") return null;
 
   const portal = portalBadge(resolved.sourcePortal);
@@ -214,6 +226,14 @@ export function ListingQuickView({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <SellerKindBadge kind={opp.sellerKind} />
+                    {!opp.discountVerified &&
+                      opp.discountPct != null &&
+                      opp.discountPct >= 5 && (
+                        <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                          Descuento estimado
+                        </span>
+                      )}
+                    <span data-testid="ficha-score" data-score={opp.opportunityScore ?? ""}>
                     <OpportunityScoreBadge
                       score={opp.opportunityScore}
                       breakdown={scoreBreakdownFromMetrics(opp, {
@@ -223,6 +243,7 @@ export function ListingQuickView({
                         rentConfidence: summary?.roi.rentConfidence ?? null,
                       })}
                     />
+                    </span>
                   </div>
                   <h2 className="mt-2 line-clamp-2 text-lg font-extrabold capitalize leading-tight text-ink">
                     {title}

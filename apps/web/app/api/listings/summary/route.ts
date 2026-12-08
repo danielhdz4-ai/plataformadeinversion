@@ -24,6 +24,7 @@ import {
   mergePublishedOpportunityFields,
 } from "@/lib/engine-v2/load-published-listing-opportunity";
 import { traceSummaryOpportunity } from "@/lib/engine-v2/summary-opportunity-trace";
+import { syncSummaryOpportunityFromPublicView } from "@/lib/listing/get-listing-public-view";
 import { listingRowForFeedFromDb } from "@/lib/opportunities/listing-row-to-feed-card";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -162,18 +163,19 @@ export async function POST(req: NextRequest) {
     const previewPolicyRows = listingsWithPublished.filter((row) =>
       isPublishedEngineVersion(row.opportunity_engine_version as string | null)
     );
-    if (previewPolicyRows.length > 0) {
-      const analysisMap = await loadAnalysisByListingIds(previewPolicyRows.map((r) => r.id as string));
-      for (const listing of previewPolicyRows) {
-        const id = listing.id as string;
-        const s = summaries[id];
-        if (!s) continue;
-        summaries[id] = applyCanonicalOpportunityToSummary(
-          s,
-          listingRowForFeedFromDb(listing as Record<string, unknown>),
-          analysisMap.get(id)
-        );
-      }
+    const previewAnalysis =
+      previewPolicyRows.length > 0
+        ? await loadAnalysisByListingIds(previewPolicyRows.map((r) => r.id as string))
+        : new Map();
+    for (const listing of listingsWithPublished) {
+      const id = listing.id as string;
+      const s = summaries[id];
+      if (!s) continue;
+      summaries[id] = syncSummaryOpportunityFromPublicView(
+        listing as Record<string, unknown>,
+        s,
+        previewAnalysis.get(id)
+      );
     }
     return NextResponse.json({ summaries, preview: true });
   }
@@ -369,8 +371,6 @@ export async function POST(req: NextRequest) {
   }
 
   for (const listing of listingsWithPublished) {
-    const feedRow = listingRowForFeedFromDb(listing as Record<string, unknown>);
-    if (!shouldApplyPublishedOpportunityPolicy(feedRow)) continue;
     const id = listing.id as string;
     const s = summaries[id];
     if (!s) continue;
@@ -383,7 +383,11 @@ export async function POST(req: NextRequest) {
         analysis: analysisMap.get(id),
       });
     }
-    summaries[id] = applyCanonicalOpportunityToSummary(s, feedRow, analysisMap.get(id));
+    summaries[id] = syncSummaryOpportunityFromPublicView(
+      listing as Record<string, unknown>,
+      s,
+      analysisMap.get(id)
+    );
     if (debugOpportunity && opportunityTraces[id]) {
       opportunityTraces[id].finalOpportunity = {
         opportunityScore: summaries[id]!.opportunity.opportunityScore ?? null,

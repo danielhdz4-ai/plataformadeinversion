@@ -50,6 +50,9 @@ export type RadarOpportunityCardProps = {
   feedDiscountVerified?: boolean;
   feedNeedsReview?: boolean;
   feedDataConfidence?: string | null;
+  /** Oportunidades (score inversión) vs Chollos (score precio/reforma). */
+  scoreMode?: "opportunity" | "chollos";
+  cholloScore?: number | null;
 };
 
 export function RadarOpportunityCard({
@@ -80,6 +83,8 @@ export function RadarOpportunityCard({
   feedDiscountVerified,
   feedNeedsReview,
   feedDataConfidence,
+  scoreMode = "opportunity",
+  cholloScore = null,
 }: RadarOpportunityCardProps) {
   const ent = useEntitlements();
   const { openPaywall } = usePaywallModal();
@@ -123,15 +128,37 @@ export function RadarOpportunityCard({
   );
 
   const score = opportunity.opportunityScore;
-  const engineBadge = opportunity.engineV2
-    ? opportunity.discountVerified
-      ? "Ganga verificada"
-      : opportunity.needsReview
-        ? "Por revisar"
-        : opportunity.dataConfidence === "A" || opportunity.dataConfidence === "B"
-          ? "Dato fiable"
-          : null
-    : null;
+  const ringScore =
+    scoreMode === "chollos"
+      ? cholloScore != null &&
+        cholloScore > 12 &&
+        feedDiscountPct != null &&
+        feedDiscountPct >= 5
+        ? cholloScore
+        : null
+      : score != null && score !== 12
+        ? score
+        : null;
+  const scoreRingLabel = scoreMode === "chollos" ? "Score chollo" : "score";
+  let engineBadge: string | null = null;
+  if (scoreMode === "opportunity") {
+    if (opportunity.engineV2 && opportunity.discountVerified) {
+      engineBadge = "Ganga verificada";
+    } else if (opportunity.needsReview) {
+      engineBadge = "Por revisar";
+    } else if (
+      opportunity.discountPct != null &&
+      opportunity.discountPct >= 5 &&
+      !opportunity.discountVerified
+    ) {
+      engineBadge = "Descuento estimado";
+    } else if (
+      opportunity.engineV2 &&
+      (opportunity.dataConfidence === "A" || opportunity.dataConfidence === "B")
+    ) {
+      engineBadge = "Dato fiable";
+    }
+  }
   const displayRent = summary?.roi.rentEstMonthly ?? null;
   const isNew = opportunity.scrapedAgeDays != null && opportunity.scrapedAgeDays <= 7;
   const isRecent = !isNew && opportunity.scrapedAgeDays != null && opportunity.scrapedAgeDays <= 21;
@@ -155,16 +182,24 @@ export function RadarOpportunityCard({
   if (bathrooms != null) specParts.push(`${bathrooms} baño${bathrooms === 1 ? "" : "s"}`);
 
   const scoreRing =
-    score == null
+    ringScore == null
       ? ""
-      : score >= 75
+      : ringScore >= 75
         ? "from-emerald-500 to-emerald-700"
-        : score >= 55
+        : ringScore >= 55
           ? "from-amber-400 to-amber-600"
           : "from-neutral-500 to-neutral-700";
 
+  const cardDiscountRounded =
+    opportunity.discountPct != null &&
+    opportunity.discountPct > 3 &&
+    !(opportunity.valuationConfidence === "low" && opportunity.discountPct > 12)
+      ? Math.round(opportunity.discountPct)
+      : null;
+
   return (
     <article
+      data-listing-id={listingId}
       onClick={onSelect}
       role={onSelect ? "button" : undefined}
       tabIndex={onSelect ? 0 : undefined}
@@ -221,12 +256,20 @@ export function RadarOpportunityCard({
           </div>
         </div>
 
-        {score != null && (
+        {ringScore != null && scoreRing && (
           <div
             className={`pointer-events-none absolute -right-0.5 top-3 flex h-[3.25rem] w-[3.25rem] flex-col items-center justify-center rounded-full bg-gradient-to-br ${scoreRing} text-white shadow-lg ring-[3px] ring-white`}
           >
-            <span className="text-[15px] font-bold leading-none tabular-nums tracking-tight">{score}</span>
-            <span className="text-[8px] font-medium uppercase leading-none opacity-90">score</span>
+            <span
+              data-testid="card-score"
+              data-score-mode={scoreMode}
+              className="text-[15px] font-bold leading-none tabular-nums tracking-tight"
+            >
+              {ringScore}
+            </span>
+            <span className="text-[8px] font-medium uppercase leading-none opacity-90 text-center px-0.5">
+              {scoreRingLabel}
+            </span>
           </div>
         )}
 
@@ -346,11 +389,13 @@ export function RadarOpportunityCard({
                 </p>
               )}
             </div>
-            {opportunity.discountPct != null &&
-              opportunity.discountPct > 3 &&
-              !(opportunity.valuationConfidence === "low" && opportunity.discountPct > 12) && (
-              <span className="shrink-0 rounded-md bg-lime px-2 py-1 text-[11px] font-extrabold tabular-nums text-lime-ink">
-                −{Math.round(opportunity.discountPct)} %
+            {cardDiscountRounded != null && (
+              <span
+                data-testid="card-discount-pct"
+                data-discount-pct={cardDiscountRounded}
+                className="shrink-0 rounded-md bg-lime px-2 py-1 text-[11px] font-extrabold tabular-nums text-lime-ink"
+              >
+                −{cardDiscountRounded} %
               </span>
             )}
           </div>

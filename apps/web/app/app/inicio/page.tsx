@@ -218,7 +218,7 @@ export default function InicioPage() {
     (async () => {
       try {
         const [feedRes, countRes, catalogRes] = await Promise.all([
-          fetch("/api/opportunities?limit=100", { signal: controller.signal }),
+          fetch("/api/opportunities?limit=100&showcase=1", { signal: controller.signal }),
           fetch("/api/opportunities/count", { signal: controller.signal }),
           fetch("/api/public/catalog-stats", { signal: controller.signal }),
         ]);

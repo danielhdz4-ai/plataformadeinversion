@@ -1,0 +1,175 @@
+/**
+ * Paridad visible (tolerancia 0): tarjeta en /app/oportunidades vs modal (ListingQuickView).
+ * Incluye regresión Cáceres (Pacheco 16) y Selva de Mar 202.
+ *
+ * node --env-file=apps/web/.env.local scripts/ops/probe-parity-visible-50.mjs
+ */
+import { chromium } from "playwright";
+import { createClient } from "@supabase/supabase-js";
+import { loadJobEnv } from "../jobs/lib/load-env.mjs";
+
+loadJobEnv();
+const BASE = (process.env.QA_BASE_URL ?? "https://radarinversion.com").replace(/\/$/, "");
+
+/** Cáceres — Calle Profesor Hernández Pacheco 16 (CP 10002, evidencia auditoría). */
+const MANDATORY = {
+  caceresPacheco: "fb83fbac-28e0-484f-8142-e1caa5c9e045",
+  selva202: "93a9e2b5-03bb-40f9-9b87-ef1d724dbbe1",
+};
+
+const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+async function cpForListing(id) {
+  const { data } = await admin.from("listings").select("postal_code").eq("id", id).maybeSingle();
+  const cp = data?.postal_code;
+  return typeof cp === "string" && cp.length === 5 ? cp : null;
+}
+
+async function collectFeedIds(page, target) {
+  const ids = [];
+  const seen = new Set();
+  let cursor = null;
+  let pages = 0;
+  let catalogListableTotal = null;
+  while (ids.length < target && pages < 90) {
+    pages += 1;
+    const url = cursor
+      ? `${BASE}/api/opportunities?limit=100&cursor=${encodeURIComponent(cursor)}`
+      : `${BASE}/api/opportunities?limit=100`;
+    const r = await page.request.get(url);
+    if (!r.ok()) break;
+    const b = await r.json();
+    catalogListableTotal = b.catalogListableTotal ?? catalogListableTotal;
+    for (const it of b.items ?? []) {
+      if (seen.has(it.id)) continue;
+      seen.add(it.id);
+      ids.push(it.id);
+      if (ids.length >= target) break;
+    }
+    cursor = b.nextCursor;
+    if (!cursor) break;
+  }
+  return { ids, pages, catalogListableTotal };
+}
+
+function readCardMetrics(article) {
+  const scoreEl = article.querySelector('[data-testid="card-score"]');
+  const scoreText = scoreEl?.textContent?.trim() ?? "";
+  const score = scoreText ? Number(scoreText) : null;
+  const discEl = article.querySelector('[data-testid="card-discount-pct"]');
+  const discountPct = discEl
+    ? Number(discEl.getAttribute("data-discount-pct") ?? "")
+    : null;
+  return { score, discountPct: Number.isFinite(discountPct) ? discountPct : null };
+}
+
+const email = `visparity-${Date.now()}@radarinversion.com`;
+const password = `Qa!${Date.now().toString(36)}9Aa`;
+const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+await admin.from("subscriptions").upsert(
+  { user_id: created.user.id, plan: "plus", status: "active", provider: "vis-parity" },
+  { onConflict: "user_id" }
+);
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext();
+const page = await ctx.newPage();
+await page.goto(`${BASE}/iniciar-sesion?next=/app/oportunidades`, {
+  waitUntil: "domcontentloaded",
+  timeout: 90_000,
+});
+await page.locator('input[type="email"]').first().fill(email);
+await page.locator('input[type="password"]').first().fill(password);
+await page.locator('button[type="submit"]').first().click();
+await page.waitForURL(/\/app\//, { timeout: 90_000 });
+await page.waitForTimeout(2000);
+
+const ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json();
+if (ent.planId !== "plus") throw new Error(`entitlements plan=${ent.planId}`);
+
+const feedCollect = await collectFeedIds(page, 48);
+let ids = [...new Set([...Object.values(MANDATORY), ...feedCollect.ids])].slice(0, 50);
+if (!ids.includes(MANDATORY.caceresPacheco)) ids.unshift(MANDATORY.caceresPacheco);
+if (!ids.includes(MANDATORY.selva202)) ids.push(MANDATORY.selva202);
+ids = [...new Set(ids)].slice(0, 50);
+
+const results = [];
+let failures = 0;
+
+for (const id of ids) {
+  const cp = (await cpForListing(id)) ?? "28013";
+  const url = `${BASE}/app/oportunidades?cp=${cp}`;
+  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90_000 });
+  await page.waitForTimeout(1500);
+
+  const article = page.locator(`article[data-listing-id="${id}"]`).first();
+  const waitCard = await article.waitFor({ state: "visible", timeout: 45_000 }).catch(() => null);
+  if (!waitCard) {
+    failures += 1;
+    results.push({ id, ok: false, reason: "card_not_visible", cp });
+    continue;
+  }
+
+  const card = await article.evaluate(readCardMetrics);
+  await article.click();
+  const fichaScore = page.locator('[data-testid="ficha-score"]').first();
+  await fichaScore.waitFor({ state: "visible", timeout: 45_000 });
+  const modal = await fichaScore.evaluate((scoreEl) => {
+    const root = scoreEl.closest('[role="dialog"]') ?? document.body;
+    const scoreAttr = scoreEl.getAttribute("data-score");
+    const scoreFromAttr = scoreAttr ? Number(scoreAttr) : null;
+    const score =
+      scoreFromAttr != null && Number.isFinite(scoreFromAttr)
+        ? scoreFromAttr
+        : Number(scoreEl.textContent?.trim());
+    const discEl = root.querySelector('[data-testid="ficha-discount-pct"]');
+    const discountPct = discEl
+      ? Number(discEl.getAttribute("data-discount-pct") ?? "")
+      : null;
+    return {
+      score: Number.isFinite(score) ? score : null,
+      discountPct: Number.isFinite(discountPct) ? discountPct : null,
+    };
+  });
+
+  const scoreOk = card.score === modal.score;
+  const discOk = card.discountPct === modal.discountPct;
+  const ok = scoreOk && discOk;
+  if (!ok) failures += 1;
+  results.push({
+    id,
+    cp,
+    ok,
+    card,
+    modal,
+    scoreOk,
+    discOk,
+    mandatory: id === MANDATORY.caceresPacheco || id === MANDATORY.selva202,
+  });
+
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+}
+
+const out = {
+  base: BASE,
+  checked: results.length,
+  failures,
+  mandatory: {
+    caceresPacheco: results.find((r) => r.id === MANDATORY.caceresPacheco) ?? null,
+    selva202: results.find((r) => r.id === MANDATORY.selva202) ?? null,
+  },
+  failed: results.filter((r) => !r.ok).slice(0, 12),
+  feedMeta: feedCollect,
+  at: new Date().toISOString(),
+};
+
+console.log(JSON.stringify(out, null, 2));
+await browser.close();
+await admin.auth.admin.deleteUser(created.user.id).catch(() => {});
+
+const mandatoryOk =
+  out.mandatory.caceresPacheco?.ok === true && out.mandatory.selva202?.ok === true;
+process.exit(failures > 0 || !mandatoryOk || results.length < 50 ? 1 : 0);

@@ -240,7 +240,7 @@ async function checkG6() {
   );
 }
 
-/** G8 — Cobro + catálogo listable mínimo (P0 comercial). */
+/** G8 — Cobro + catálogo listable mínimo. */
 async function checkG8() {
   const examples = [];
   try {
@@ -265,6 +265,27 @@ async function checkG8() {
   );
 }
 
+/**
+ * G11 — Paridad visible tarjeta ↔ modal (50 fichas, tolerancia 0).
+ * Sustituye el antiguo «PASS comercial» basado solo en APIs.
+ */
+async function checkG11() {
+  const hasSupabase =
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  if (!hasSupabase) {
+    record("G11", false, "falta service role para Playwright Plus", ["SUPABASE_SERVICE_ROLE_KEY"]);
+    return;
+  }
+  const { code, out } = await runNode("scripts/ops/probe-parity-visible-50.mjs");
+  const tail = out.split("\n").filter((l) => l.trim()).slice(-8);
+  record(
+    "G11",
+    code === 0,
+    code === 0 ? "paridad visible 50 fichas (score + descuento)" : "probe-parity-visible-50 falló",
+    code !== 0 ? tail : []
+  );
+}
+
 async function main() {
   console.log("launch-gate", BASE, new Date().toISOString());
   await checkG1();
@@ -274,6 +295,7 @@ async function main() {
   await checkG8();
   await checkG10();
   await checkG9();
+  await checkG11();
 
   const rows = Object.entries(gates).map(([id, g]) => ({
     criterio: id,
@@ -281,15 +303,19 @@ async function main() {
     detalle: g.detail,
     ejemplos: g.examples.join(" | ") || "—",
   }));
-  console.log("\n--- Tabla G1–G10 ---");
+  console.log("\n--- Tabla G1–G11 ---");
   console.table(rows);
 
   const anyFail = rows.some((r) => r.estado === "FAIL");
-  if (anyFail) {
-    console.error("\nlaunch-gate: FAIL — no autorizado lanzamiento comercial");
+  const g11 = gates.G11;
+  const visibleOk = g11?.pass === true;
+  if (anyFail || !visibleOk) {
+    console.error(
+      "\nlaunch-gate: FAIL — requiere G1–G10 + G11 (paridad visible 50 fichas en producción)"
+    );
     process.exitCode = 1;
   } else {
-    console.log("\nlaunch-gate: PASS en checks ejecutados");
+    console.log("\nlaunch-gate: PASS — APIs + paridad visible (50 fichas)");
   }
 }
 

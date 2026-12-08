@@ -156,6 +156,13 @@ export function ListingDetailFullView({
               {!contentLocked && summary?.opportunity && (
                 <>
                   <SellerKindBadge kind={summary.opportunity.sellerKind} />
+                  {!summary.opportunity.discountVerified &&
+                    summary.opportunity.discountPct != null &&
+                    summary.opportunity.discountPct >= 5 && (
+                      <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                        Descuento estimado
+                      </span>
+                    )}
                   <OpportunityScoreBadge score={summary.opportunity.opportunityScore} />
                 </>
               )}

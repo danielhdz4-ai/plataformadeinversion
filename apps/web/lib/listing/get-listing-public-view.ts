@@ -232,7 +232,47 @@ export function getListingPublicViewForFicha(
     summaryOpportunity: view?.summaryOpportunity ?? null,
   };
 
-  return { view: mergedView, summary, fichaOpportunity };
+  const summarySynced: ListingSummary = {
+    ...summary,
+    opportunity: fichaOpportunity,
+  };
+
+  return { view: mergedView, summary: summarySynced, fichaOpportunity };
+}
+
+/** Una sola fuente de score/descuento para ficha, modal y POST summary. */
+export function syncSummaryOpportunityFromPublicView(
+  listing: Record<string, unknown>,
+  summary: ListingSummary,
+  analysis?: ListingAnalysisRow
+): ListingSummary {
+  const view = getListingPublicViewFromRow(listing, analysis, {
+    requireTrustworthyRent: false,
+  });
+  if (!view) return summary;
+  const card = view.card;
+  const inv = invFromListing(listing) as { rent_confidence?: string | null } | null;
+  const fichaOpportunity = resolveListingOpportunityForUi({
+    price: Number(listing.price),
+    sqm: card.sqm ?? null,
+    title: card.title ?? null,
+    sourcePortal: card.sourcePortal ?? null,
+    sourceUrl: card.sourceUrl ?? null,
+    scrapedAt: card.scrapedAt ?? null,
+    rentConfidence: inv?.rent_confidence ?? null,
+    displayRoi: card.roi,
+    summary,
+    feed: {
+      feedOpportunityScore: card.score,
+      feedDiscountPct: card.discountPct,
+      feedValuationMid: card.valuationMid,
+      feedEngineV2: card.engineV2,
+      feedDiscountVerified: card.discountVerified,
+      feedNeedsReview: card.needsReview,
+      feedDataConfidence: card.dataConfidence,
+    },
+  });
+  return { ...summary, opportunity: fichaOpportunity };
 }
 
 /** Métricas comparables para tests de paridad (tolerancia 0). */

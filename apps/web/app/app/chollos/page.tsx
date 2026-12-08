@@ -571,6 +571,9 @@ function ChollosPageContent() {
                     onSelect={() => setSelected(row.id)}
                     returnTo={returnTo}
                     teaserLocked={"teaserLocked" in row ? Boolean(row.teaserLocked) : false}
+                    scoreMode="chollos"
+                    cholloScore={row.cholloScore ?? row.score ?? null}
+                    feedDiscountPct={row.discountPct ?? null}
                   />
                 )
               )}

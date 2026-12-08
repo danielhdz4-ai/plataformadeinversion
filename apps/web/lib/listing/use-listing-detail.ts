@@ -36,7 +36,14 @@ export function useListingDetail(id: string | null) {
         setLoadError(String(body.error));
         return;
       }
-      setData(body as unknown as ListingDetailData);
+      const detail = body as unknown as ListingDetailData & {
+        publicView?: { opportunity?: ListingSummary["opportunity"] };
+      };
+      setData(detail);
+      const pubOpp = detail.publicView?.opportunity;
+      if (pubOpp) {
+        setSummary((prev) => (prev ? { ...prev, opportunity: pubOpp } : prev));
+      }
     } catch {
       setData(null);
       setLoadError("No se pudo cargar la ficha. Revisa tu conexión e inténtalo de nuevo.");
@@ -83,6 +90,24 @@ export function useListingDetail(id: string | null) {
       cancelled = true;
     };
   }, [id, summaryLight]);
+
+  useEffect(() => {
+    const pubOpp = (
+      data as { publicView?: { opportunity?: ListingSummary["opportunity"] } } | null
+    )?.publicView?.opportunity;
+    if (!pubOpp) return;
+    setSummary((s) => {
+      if (!s) return s;
+      if (
+        s.opportunity.opportunityScore === pubOpp.opportunityScore &&
+        s.opportunity.discountPct === pubOpp.discountPct &&
+        Boolean(s.opportunity.discountVerified) === Boolean(pubOpp.discountVerified)
+      ) {
+        return s;
+      }
+      return { ...s, opportunity: pubOpp };
+    });
+  }, [data]);
 
   const enrichCatastro = useCallback(async () => {
     if (!ent.canViewFullListing) return;

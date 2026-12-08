@@ -124,7 +124,11 @@ export function ValuationSnippet({
         ≈ <span className="font-semibold text-ink">{valuationMid.toLocaleString("es-ES")} €</span> valoración
       </span>
       {discountPct != null && discountPct > 3 && (
-        <span className={`${pill} bg-lime/15 tabular-nums text-lime normal-case`}>
+        <span
+          data-testid="ficha-discount-pct"
+          data-discount-pct={Math.round(discountPct)}
+          className={`${pill} bg-lime/15 tabular-nums text-lime normal-case`}
+        >
           −{discountPct.toFixed(0)} % bajo valor
         </span>
       )}

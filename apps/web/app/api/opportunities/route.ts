@@ -50,7 +50,10 @@ import {
 } from "@/lib/listing/feed-dedupe";
 import { countListableTrue } from "@/lib/listing/backfill-listable.server";
 import { loadListableShowcasePage } from "@/lib/listing/listable-feed.server";
-import { getListingPublicViewFromRow } from "@/lib/listing/get-listing-public-view";
+import {
+  getListingPublicViewFromRow,
+  syncSummaryOpportunityFromPublicView,
+} from "@/lib/listing/get-listing-public-view";
 import { applyPublicFeedDisplayPolicy } from "@/lib/engine-v2/feed-ranking";
 import {
   compareFeedRank,
@@ -416,7 +419,9 @@ async function summarizeOne(
       listing_investment: inv,
     },
   ]);
-  return summary[row.id as string] ?? null;
+  const raw = summary[row.id as string] ?? null;
+  if (!raw) return null;
+  return syncSummaryOpportunityFromPublicView(row as Row, raw);
 }
 
 export async function GET(req: NextRequest) {
@@ -442,6 +447,8 @@ export async function GET(req: NextRequest) {
   const withSummaryId = p.get("summary");
   const debugOpportunity = p.get("debugOpportunity") === "1";
   const withPins = p.get("pins") !== "0";
+  /** Portada / Inicio: diversidad 2·ciudad. Oportunidades: catálogo listable completo. */
+  const showcaseDiversify = p.get("showcase") === "1";
 
   let feedCursor: { score: number; id: string } | null = null;
   if (cursorRaw) {
@@ -553,7 +560,7 @@ export async function GET(req: NextRequest) {
       let rawScanned = 0;
       let pageItems: ReturnType<typeof rowToCard>[] = [];
       let loops = 0;
-      const loopCap = feedCursor ? 36 : 28;
+      const loopCap = showcaseDiversify ? 28 : feedCursor ? 80 : 80;
 
       while (!feedExhausted && loops < loopCap) {
         loops += 1;
@@ -591,10 +598,14 @@ export async function GET(req: NextRequest) {
             rowAfterFeedCursor({ score: c.score ?? -1, id: c.id }, feedCursor)
           );
           pageItems = afterCursor.slice(0, max);
-        } else {
+        } else if (showcaseDiversify) {
           pageItems = capFeedByCityAndPortal(rankedPool, max, { maxPerCity: 2, maxPerPortal: 24 });
+        } else {
+          pageItems = rankedPool.slice(0, max);
         }
-        if (pageItems.length >= max || feedExhausted) break;
+        const pageReady = pageItems.length >= max || feedExhausted;
+        if (pageReady) break;
+        if (feedCursor && pageItems.length === 0 && !feedExhausted) continue;
       }
 
       scanned = rawScanned;
@@ -692,7 +703,11 @@ export async function GET(req: NextRequest) {
       items = capFeedByCityAndPortal(rankedPool, max);
     }
 
-    const packaged = packageItems(items, ent);
+    const itemsWithThumbs = items.map((c) => ({
+      ...c,
+      thumbnail_url: c.thumbnailUrl ?? null,
+    }));
+    const packaged = packageItems(itemsWithThumbs, ent);
     if (withPins) await attachPins(supabase, packaged.items);
 
     const last = packaged.items.at(-1);
