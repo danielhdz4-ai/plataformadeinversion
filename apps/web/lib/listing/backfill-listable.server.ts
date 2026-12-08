@@ -22,8 +22,18 @@ type ListingRow = {
   opportunity_data_confidence: string | null;
   opportunity_needs_review: boolean | null;
   listing_investment:
-    | { rent_est: number | null; roi_gross: number | null }
-    | { rent_est: number | null; roi_gross: number | null }[]
+    | {
+        rent_est: number | null;
+        roi_gross: number | null;
+        rent_confidence: string | null;
+        comparables_count: number | null;
+      }
+    | {
+        rent_est: number | null;
+        roi_gross: number | null;
+        rent_confidence: string | null;
+        comparables_count: number | null;
+      }[]
     | null;
 };
 
@@ -38,6 +48,8 @@ async function updateRow(admin: Admin, row: ListingRow): Promise<boolean> {
     propertyKind: row.property_kind,
     rentEst: inv?.rent_est ?? null,
     roiGross: inv?.roi_gross ?? null,
+    rentConfidence: inv?.rent_confidence ?? null,
+    comparablesCount: inv?.comparables_count ?? null,
     opportunityScore: row.opportunity_score,
     opportunityValuationMid: row.opportunity_valuation_mid,
     opportunityDiscountPct: row.opportunity_discount_pct,
@@ -62,7 +74,7 @@ export async function backfillListablePage(
   const { data: rows, error } = await admin
     .from("listings")
     .select(
-      "id, price, sqm, title, property_kind, thumbnail_url, source_portal, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid, opportunity_engine_version, opportunity_discount_verified, opportunity_data_confidence, opportunity_needs_review, listing_investment(rent_est, roi_gross)"
+      "id, price, sqm, title, property_kind, thumbnail_url, source_portal, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid, opportunity_engine_version, opportunity_discount_verified, opportunity_data_confidence, opportunity_needs_review, listing_investment(rent_est, roi_gross, rent_confidence, comparables_count)"
     )
     .eq("status", "active")
     .eq("operation", "sale")

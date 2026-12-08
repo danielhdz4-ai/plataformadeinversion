@@ -1,4 +1,6 @@
+import { applyPublicFeedDisplayPolicy } from "@/lib/engine-v2/feed-ranking";
 import { cleanListingTitle } from "@/lib/listing/display-title";
+import { shouldFilterFeedByListable, withListableFilter } from "@/lib/listing/listable-column-ready";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
@@ -23,6 +25,7 @@ const SELECT = `
   id, title, price, sqm, city, postal_code, source_portal, source_url,
   thumbnail_url, bedrooms, bathrooms, scraped_at, created_at, property_kind,
   is_opportunity, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid,
+  opportunity_engine_version, opportunity_discount_verified, opportunity_data_confidence, opportunity_needs_review,
   listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count )
 `;
 
@@ -50,14 +53,17 @@ export async function GET(req: NextRequest) {
   const supabase = await getDbClient();
 
   try {
+    const listableReady = await shouldFilterFeedByListable();
     let q = supabase
       .from("listings")
       .select(SELECT)
       .eq("status", "active")
-      .eq("operation", "sale")
+      .eq("operation", "sale");
+    q = withListableFilter(q, listableReady);
+    q = q
       .neq("source_portal", "demo")
       .order(order, { ascending: false })
-      .limit(limit);
+      .limit(limit * 2);
 
     if (since) {
       const t = Date.parse(since);
@@ -76,43 +82,59 @@ export async function GET(req: NextRequest) {
     const { planId, user, isAdmin } = await getRequestPlanContext();
     const ent = entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
 
-    const items = rows.map((r) => {
-      const inv = invRow(r.listing_investment);
-      const price = Number(r.price);
-      const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
-      const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-      const roi = grossRoiForDisplay(
-        resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null),
-        inv?.rent_confidence ?? null,
-        inv?.comparables_count ?? null,
-        { salePrice: price, rentEstMonthly: rent }
-      );
-      return redactSourceUrl(
-        {
+    const items = rows
+      .map((r) => {
+        const inv = invRow(r.listing_investment);
+        const price = Number(r.price);
+        const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
+        const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
+        const rawRoi = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
+        const policy = applyPublicFeedDisplayPolicy({
           id: r.id as string,
-          title: cleanListingTitle(r.title as string, r.property_kind as string | null),
-          city: r.city as string | null,
-          postalCode: r.postal_code as string | null,
           price,
-          sqm,
-          bedrooms: r.bedrooms as number | null,
-          bathrooms: r.bathrooms as number | null,
-          sourcePortal: r.source_portal as string | null,
-          sourceUrl: r.source_url as string | null,
-          thumbnailUrl: r.thumbnail_url as string | null,
-          scrapedAt: r.scraped_at as string | null,
-          ingestedAt: (r.created_at as string) ?? (r.scraped_at as string | null),
-          roi,
-          rentEst: rent,
+          score: r.opportunity_score != null ? Number(r.opportunity_score) : null,
           discountPct:
             r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null,
-          score: r.opportunity_score != null ? Number(r.opportunity_score) : null,
           valuationMid:
             r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null,
-        },
-        ent
-      );
-    });
+          roi: rawRoi,
+          rentConfidence: inv?.rent_confidence ?? null,
+          scoreVersion: (r.opportunity_engine_version as string | null) ?? null,
+          discountVerified: Boolean(r.opportunity_discount_verified),
+          dataConfidence: (r.opportunity_data_confidence as string | null) ?? null,
+          needsReview: Boolean(r.opportunity_needs_review),
+        });
+        const roi = grossRoiForDisplay(
+          policy.roi,
+          inv?.rent_confidence ?? null,
+          inv?.comparables_count ?? null,
+          { salePrice: price, rentEstMonthly: rent }
+        );
+        return redactSourceUrl(
+          {
+            id: r.id as string,
+            title: cleanListingTitle(r.title as string, r.property_kind as string | null),
+            city: r.city as string | null,
+            postalCode: r.postal_code as string | null,
+            price,
+            sqm,
+            bedrooms: r.bedrooms as number | null,
+            bathrooms: r.bathrooms as number | null,
+            sourcePortal: r.source_portal as string | null,
+            sourceUrl: r.source_url as string | null,
+            thumbnailUrl: r.thumbnail_url as string | null,
+            scrapedAt: r.scraped_at as string | null,
+            ingestedAt: (r.created_at as string) ?? (r.scraped_at as string | null),
+            roi,
+            rentEst: rent,
+            discountPct: policy.discountPct,
+            score: policy.score,
+            valuationMid: policy.valuationMid,
+          },
+          ent
+        );
+      })
+      .slice(0, limit);
 
     const packaged = applyShowcaseLimit(items, ent);
 

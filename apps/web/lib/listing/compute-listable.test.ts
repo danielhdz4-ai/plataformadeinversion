@@ -9,6 +9,8 @@ describe("computeListable", () => {
       propertyKind: "flat",
       rentEst: 850,
       roiGross: 5.7,
+      rentConfidence: "medium",
+      comparablesCount: 6,
       opportunityScore: 72,
       opportunityValuationMid: 210_000,
       opportunityDiscountPct: 14,

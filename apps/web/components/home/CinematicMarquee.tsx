@@ -1,6 +1,7 @@
 "use client";
 
 import { decodeListingTitle } from "@/lib/decode-html";
+import { cleanListingTitle } from "@/lib/listing/display-title";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
@@ -45,7 +46,7 @@ function MarqueItem({ deal }: { deal: HeroDeal }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] font-semibold text-ink">
-          {decodeListingTitle(deal.title ?? deal.city ?? "Inmueble")}
+          {cleanListingTitle(deal.title ?? deal.city ?? "Inmueble", null)}
         </p>
         <p className="truncate text-[11px] tabular-nums text-ink-muted">
           {deal.price.toLocaleString("es-ES")} €

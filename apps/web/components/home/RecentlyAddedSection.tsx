@@ -167,19 +167,23 @@ export function RecentlyAddedSection({ returnTo = "/app/inicio" }: { returnTo?: 
                       </span>
                     </span>
                   </span>
-                  <span className="text-right text-xs tabular-nums text-ink-muted md:block">{r.sqm ?? "—"}</span>
-                  <span className="text-right text-xs tabular-nums text-ink-muted md:block">{r.bedrooms ?? "—"}</span>
+                  <span className="text-right text-xs tabular-nums text-ink-muted md:block">
+                    {r.sqm ?? "s/d"}
+                  </span>
+                  <span className="text-right text-xs tabular-nums text-ink-muted md:block">
+                    {r.bedrooms ?? "s/d"}
+                  </span>
                   <span className="text-right text-sm font-bold tabular-nums text-ink md:block">
                     {fmtEuro(r.price)} €
                   </span>
                   <span className="text-right text-xs tabular-nums text-lime md:block">
-                    {r.discountPct != null ? `−${Math.round(r.discountPct)} %` : "—"}
+                    {r.discountPct != null ? `−${Math.round(r.discountPct)} %` : "s/d"}
                   </span>
                   <span className="text-right text-xs font-semibold tabular-nums text-lime md:block">
-                    {r.roi != null ? `${r.roi.toFixed(1)} %` : "—"}
+                    {r.roi != null ? `${r.roi.toFixed(1)} %` : "s/d"}
                   </span>
                   <span className="text-right text-xs tabular-nums text-ink md:block">
-                    {r.score != null ? Math.round(r.score) : "—"}
+                    {r.score != null ? Math.round(r.score) : "s/d"}
                   </span>
                   <span className="text-right text-[11px] font-medium text-lime md:block">Nueva · {when}</span>
                 </Link>

@@ -1,3 +1,4 @@
+import { cleanListingTitle } from "@/lib/listing/display-title";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { listingWithinFreshWindow } from "@/lib/listing/opportunity-qualify";
 import { shouldFilterFeedByListable, withListableFilter } from "@/lib/listing/listable-column-ready";
@@ -57,7 +58,7 @@ export async function GET() {
     .slice(0, 24)
     .map((r) => ({
       id: r.id as string,
-      title: (r.title as string) ?? null,
+      title: cleanListingTitle((r.title as string) ?? "", r.property_kind as string | null),
       price: Number(r.price),
       city: (r.city as string) ?? null,
       postalCode: (r.postal_code as string) ?? null,

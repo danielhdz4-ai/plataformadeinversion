@@ -18,7 +18,7 @@ const supabase = createClient(url, key);
 const pageSize = 400;
 
 const SELECT =
-  "id, price, sqm, title, property_kind, thumbnail_url, source_portal, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid, opportunity_engine_version, opportunity_discount_verified, opportunity_data_confidence, opportunity_needs_review, is_listable, listing_investment(rent_est, roi_gross)";
+  "id, price, sqm, title, property_kind, thumbnail_url, source_portal, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid, opportunity_engine_version, opportunity_discount_verified, opportunity_data_confidence, opportunity_needs_review, is_listable, listing_investment(rent_est, roi_gross, rent_confidence, comparables_count)";
 
 const stats = {
   mode,
@@ -65,6 +65,8 @@ for (let from = 0; ; from += pageSize) {
       propertyKind: row.property_kind,
       rentEst: inv?.rent_est,
       roiGross: inv?.roi_gross,
+      rentConfidence: inv?.rent_confidence,
+      comparablesCount: inv?.comparables_count,
       opportunityScore: row.opportunity_score,
       opportunityValuationMid: row.opportunity_valuation_mid,
       opportunityDiscountPct: row.opportunity_discount_pct,

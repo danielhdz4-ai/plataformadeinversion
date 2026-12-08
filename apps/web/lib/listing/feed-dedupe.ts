@@ -30,6 +30,21 @@ function dedupeKey(card: FeedDedupeCard): string {
   return `${city}|${pb}|${sqm}|${addr}|${img}`;
 }
 
+/** Duplicados: misma ciudad + precio + m² (mismo anuncio republicado). */
+export function dedupeByCityPriceSqm<T extends FeedDedupeCard>(cards: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const c of cards) {
+    const city = normalizeMunicipalityLabel(c.city ?? "");
+    const sqm = c.sqm != null ? Math.round(c.sqm) : 0;
+    const key = `${city}|${Math.round(c.price)}|${sqm}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(c);
+  }
+  return out;
+}
+
 /** Quita duplicados ciudad+precio±1 %+m²+dirección+foto. */
 export function dedupeFeedCards<T extends FeedDedupeCard>(cards: T[]): T[] {
   const seen = new Set<string>();

@@ -25,6 +25,34 @@ function grossRoiPct(price, rentMonthly) {
   return (rentMonthly * 12 * 100) / price;
 }
 
+function isRentAtYieldCeiling(salePrice, rentMonthly) {
+  const cap = Math.round(Number(salePrice) * 0.0065);
+  if (!Number.isFinite(cap) || rentMonthly == null) return false;
+  return Math.abs(Math.round(Number(rentMonthly)) - cap) <= 2;
+}
+
+function isSyntheticYieldRoi(price, rent, roiGross) {
+  if (isRentAtYieldCeiling(price, rent)) return true;
+  if (roiGross != null && Math.abs(Number(roiGross) - 7.8) <= 0.15 && isRentAtYieldCeiling(price, rent)) {
+    return true;
+  }
+  return false;
+}
+
+function hasTrustworthyRentBasis(input) {
+  const price = Number(input.price);
+  const rent = resolveRentEstMonthly(price, input.rentEst);
+  if (rent == null) return false;
+  if (isSyntheticYieldRoi(price, rent, input.roiGross)) return false;
+  const comps = Number(input.comparablesCount ?? 0);
+  const conf = String(input.rentConfidence ?? "").toLowerCase();
+  if (comps >= 3) return true;
+  if (conf === "high" && comps >= 1) return true;
+  return false;
+}
+
+const MIN_PRICE_PER_SQM = 700;
+
 export function computeListable(input) {
   const fails = [];
   const price = Number(input.price);
@@ -38,6 +66,8 @@ export function computeListable(input) {
 
   const rent = resolveRentEstMonthly(price, input.rentEst);
   if (rent == null) fails.push("rent");
+  if (!hasTrustworthyRentBasis(input)) fails.push("rent_basis");
+  if (sqm != null && sqm > 0 && price / sqm < MIN_PRICE_PER_SQM) fails.push("price_m2");
 
   let roi =
     input.roiGross != null && input.roiGross > 0 && input.roiGross <= 50
@@ -47,7 +77,7 @@ export function computeListable(input) {
     const pct = grossRoiPct(price, rent);
     if (pct > 0 && pct <= 50) roi = pct;
   }
-  if (roi == null || roi <= 0) fails.push("roi");
+  if (roi == null || roi <= 0 || isSyntheticYieldRoi(price, rent, roi)) fails.push("roi");
 
   if (input.opportunityScore == null || input.opportunityScore <= 0) fails.push("score");
 

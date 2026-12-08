@@ -43,11 +43,14 @@ import {
   cardHasSyncedEngineV2,
   rankEscaparateCards,
 } from "@/lib/engine-v2/feed-ranking";
-import { loadListableShowcaseFeed } from "@/lib/listing/listable-feed.server";
 import {
   capFeedByCityAndPortal,
+  dedupeByCityPriceSqm,
   dedupeFeedCards,
 } from "@/lib/listing/feed-dedupe";
+import { countListableTrue } from "@/lib/listing/backfill-listable.server";
+import { loadListableShowcasePage } from "@/lib/listing/listable-feed.server";
+import { applyPublicFeedDisplayPolicy } from "@/lib/engine-v2/feed-ranking";
 import {
   compareFeedRank,
   decodeFeedCursor,
@@ -534,20 +537,48 @@ export async function GET(req: NextRequest) {
 
     const ent = await entPromise;
 
+    let catalogListableTotal: number | null = null;
+    let feedExhausted = false;
+
     if (listableReady) {
-      const loadLimit = Math.min(480, max * 4);
-      const { rows } = await loadListableShowcaseFeed(supabase, {
-        cp,
-        limit: loadLimit,
-        cursor: feedCursor,
-        listableReady: true,
-      });
-      scanned = rows.length;
-      const cards = rankEscaparateCards(rows.map((r) => rowToCard(r)));
-      let rankedPool = dedupeFeedCards(cards);
-      rankedPool.sort(compareFeedRank);
+      try {
+        catalogListableTotal = (await countListableTrue(createAdminClient())) ?? null;
+      } catch {
+        catalogListableTotal = null;
+      }
+
+      let dbCursor = feedCursor;
+      let pool: ReturnType<typeof rowToCard>[] = [];
+      const targetPool = max + 120;
+
+      while (pool.length < targetPool && !feedExhausted) {
+        const page = await loadListableShowcasePage(supabase, {
+          cp,
+          limit: 220,
+          cursor: dbCursor,
+          listableReady: true,
+        });
+        if (!page.rows.length) {
+          feedExhausted = true;
+          break;
+        }
+        const cards = page.rows.map((r) =>
+          applyPublicFeedDisplayPolicy(rowToCard(r))
+        );
+        pool = dedupeByCityPriceSqm(dedupeFeedCards([...pool, ...cards]));
+        pool.sort(compareFeedRank);
+        const lastRow = page.rows.at(-1)!;
+        dbCursor = {
+          score: Number(lastRow.opportunity_score ?? -1),
+          id: String(lastRow.id),
+        };
+        if (page.exhausted) feedExhausted = true;
+      }
+
+      scanned = pool.length;
+      let rankedPool = pool;
       if (!feedCursor && offset > 0) rankedPool = rankedPool.slice(offset);
-      items = capFeedByCityAndPortal(rankedPool, max);
+      items = capFeedByCityAndPortal(rankedPool, max, { maxPerCity: 2, maxPerPortal: 24 });
       source = "showcase_listable";
     } else {
       const fetchWindow = Math.min(500, max * 8 + (feedCursor ? 120 : offset + max));
@@ -644,15 +675,18 @@ export async function GET(req: NextRequest) {
     if (withPins) await attachPins(supabase, packaged.items);
 
     const last = packaged.items.at(-1);
+    const pageFull = packaged.items.length >= max;
     const nextCursor =
-      packaged.items.length >= max && last
+      pageFull && last && (listableReady ? !feedExhausted : true)
         ? encodeFeedCursor({ score: last.score ?? 0, id: last.id })
         : null;
 
     return NextResponse.json({
       items: packaged.items,
-      totalQualified: Math.max(items.length, scanned),
+      totalQualified:
+        catalogListableTotal != null ? catalogListableTotal : Math.max(items.length, scanned),
       scanned,
+      catalogListableTotal,
       source,
       cp: cp ?? null,
       offset: feedCursor ? 0 : offset,

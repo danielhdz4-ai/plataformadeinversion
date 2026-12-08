@@ -62,7 +62,7 @@ type OppRow = {
 
 type ViewMode = "grid" | "list" | "map";
 
-const FEED_LIMIT = 120;
+const FEED_LIMIT = 100;
 const FEED_CACHE_PREFIX = "radar-opp-feed-v2";
 
 type ZoneContext = {
@@ -129,6 +129,7 @@ function OportunidadesPageContent() {
   const ent = useEntitlements();
   const [hiddenByPlan, setHiddenByPlan] = useState(0);
   const [feedOffset, setFeedOffset] = useState(0);
+  const [feedCursor, setFeedCursor] = useState<string | null>(null);
   const [hasMoreFeed, setHasMoreFeed] = useState(false);
 
   useEffect(() => {
@@ -211,7 +212,13 @@ function OportunidadesPageContent() {
   const loadFeed = useCallback(
     async (
       cp?: string | null,
-      opts?: { pins?: boolean; background?: boolean; offset?: number; append?: boolean }
+      opts?: {
+        pins?: boolean;
+        background?: boolean;
+        offset?: number;
+        cursor?: string | null;
+        append?: boolean;
+      }
     ) => {
       const cacheKey = `${FEED_CACHE_PREFIX}:${cp?.length === 5 ? cp : "national"}`;
       let showedStale = false;
@@ -252,7 +259,9 @@ function OportunidadesPageContent() {
         const pins = opts?.pins === true;
         const offset = opts?.offset ?? 0;
         const append = opts?.append === true;
-        const params = new URLSearchParams({ limit: String(FEED_LIMIT), offset: String(offset) });
+        const params = new URLSearchParams({ limit: String(FEED_LIMIT) });
+        if (opts?.cursor) params.set("cursor", opts.cursor);
+        else if (offset > 0) params.set("offset", String(offset));
         if (cp?.length === 5) params.set("cp", cp);
         if (!pins) params.set("pins", "0");
         let res = await fetch(`/api/opportunities?${params.toString()}`);
@@ -267,7 +276,9 @@ function OportunidadesPageContent() {
           error?: string;
           hiddenByPlan?: number;
           hasMore?: boolean;
+          nextCursor?: string | null;
           offset?: number;
+          catalogListableTotal?: number;
         };
         if (!res.ok) {
           if (!showedStale) {
@@ -284,11 +295,14 @@ function OportunidadesPageContent() {
           });
         } else {
           setItems(incoming);
+          setFeedCursor(null);
         }
-        setTotalQualified(body.totalQualified ?? 0);
+        setTotalQualified(body.catalogListableTotal ?? body.totalQualified ?? 0);
         setFeedSource(body.source ?? null);
         setHiddenByPlan(body.hiddenByPlan ?? 0);
-        setHasMoreFeed(Boolean(body.hasMore) || incoming.length >= FEED_LIMIT);
+        const nextCur = body.nextCursor ?? null;
+        setFeedCursor(nextCur);
+        setHasMoreFeed(Boolean(body.hasMore ?? nextCur) || incoming.length >= FEED_LIMIT);
         setFeedOffset((body.offset ?? offset) + incoming.length);
         if (typeof window !== "undefined") {
           try {
@@ -898,7 +912,14 @@ function OportunidadesPageContent() {
           {!loading && !zone && hasMoreFeed && viewMode !== "map" && (
             <div className="mt-8 flex justify-center">
               <AppPillButton
-                onClick={() => void loadFeed(activeCp, { offset: feedOffset, append: true, pins: false })}
+                onClick={() =>
+                  void loadFeed(activeCp, {
+                    cursor: feedCursor,
+                    offset: feedCursor ? 0 : feedOffset,
+                    append: true,
+                    pins: false,
+                  })
+                }
               >
                 Cargar más pisos
               </AppPillButton>

@@ -13,6 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const FEED_PRICE_MIN = 25_000;
 const FEED_PRICE_MAX = 600_000;
 const FEED_SQM_MIN = 30;
+const MIN_PRICE_PER_SQM = 700;
 
 export const LISTABLE_FEED_SELECT = `
   id, title, price, sqm, city, postal_code, ccaa, geocode_quality, source_portal, source_url,
@@ -36,9 +37,11 @@ function filterResidentialRankable(rows: ListableFeedRow[]) {
     if (!listingWithinFreshWindow(r.scraped_at as string | null)) return false;
     const price = Number(r.price);
     if (!Number.isFinite(price)) return false;
+    const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
+    if (sqm != null && sqm > 0 && price / sqm < MIN_PRICE_PER_SQM) return false;
     return isListingRankable({
       price,
-      sqm: resolveListingSqm(r.sqm as number | null, r.title as string | null),
+      sqm,
       geocode_quality: r.geocode_quality as number | null,
       city: r.city as string | null,
     });

@@ -2,6 +2,9 @@ import { grossRoiPct } from "@pi/roi-engine";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { hasTrustworthyRentBasis, isSyntheticYieldRoi } from "@/lib/listing/trustworthy-rent";
+
+const MIN_PRICE_PER_SQM = 700;
 
 export type ListableInput = {
   price: number;
@@ -10,6 +13,8 @@ export type ListableInput = {
   propertyKind?: string | null;
   rentEst: number | null;
   roiGross?: number | null;
+  rentConfidence?: string | null;
+  comparablesCount?: number | null;
   opportunityScore: number | null;
   opportunityValuationMid: number | null;
   opportunityDiscountPct: number | null;
@@ -37,6 +42,20 @@ export function computeListable(input: ListableInput): {
   const rent = resolveRentEstMonthly(price, input.rentEst);
   if (rent == null || rent < 150) fails.push("rent");
 
+  if (
+    !hasTrustworthyRentBasis({
+      price,
+      rentEst: input.rentEst,
+      roiGross: input.roiGross,
+      rentConfidence: input.rentConfidence,
+      comparablesCount: input.comparablesCount,
+    })
+  ) {
+    fails.push("rent_basis");
+  }
+
+  if (sqm != null && sqm > 0 && price / sqm < MIN_PRICE_PER_SQM) fails.push("price_m2");
+
   let roi =
     input.roiGross != null && input.roiGross > 0 && input.roiGross <= 50
       ? input.roiGross
@@ -45,7 +64,7 @@ export function computeListable(input: ListableInput): {
     const pct = grossRoiPct(price, rent);
     if (pct > 0 && pct <= 50) roi = pct;
   }
-  if (roi == null || roi <= 0) fails.push("roi");
+  if (roi == null || roi <= 0 || isSyntheticYieldRoi(price, rent, roi)) fails.push("roi");
 
   if (input.opportunityScore == null || input.opportunityScore <= 0) fails.push("score");
 

@@ -105,6 +105,42 @@ export function applyV2FeedPolicy<T extends FeedCard>(
   return legacyCardWithoutV2Analysis(card);
 }
 
+const BOLD_DISCOUNT_PCT = 25;
+const BOLD_SCORE = 85;
+
+function trustedVerifiedG2(card: FeedCard): boolean {
+  const conf = String(card.dataConfidence ?? "").toUpperCase();
+  return (
+    Boolean(card.discountVerified) &&
+    card.scoreVersion === ACTIVE_ENGINE_VERSION &&
+    (conf === "A" || conf === "B") &&
+    !card.needsReview
+  );
+}
+
+/** Escaparate listable: score alto / descuento fuerte solo con v2 verificado A/B. */
+export function applyPublicFeedDisplayPolicy<T extends FeedCard>(card: T): T {
+  const bold =
+    (card.discountPct ?? 0) >= BOLD_DISCOUNT_PCT || (card.score ?? 0) >= BOLD_SCORE;
+  if (bold && !trustedVerifiedG2(card)) {
+    const legacy = legacyCardWithoutV2Analysis(card);
+    return {
+      ...legacy,
+      score:
+        legacy.score != null && legacy.score >= BOLD_SCORE
+          ? Math.min(84, legacy.score)
+          : legacy.score,
+      discountPct: null,
+      valuationMid: null,
+    };
+  }
+  if (cardHasSyncedEngineV2(card)) {
+    const synced = applySyncedV2FeedPolicy(card);
+    return (synced ?? legacyCardWithoutV2Analysis(card)) as T;
+  }
+  return legacyCardWithoutV2Analysis(card);
+}
+
 export function rankEscaparateCards<T extends FeedCard>(cards: (T | null)[]): T[] {
   const list = cards.filter((c): c is T => c != null);
   return list.sort((a, b) => {
