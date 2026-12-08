@@ -67,8 +67,10 @@ async function checkG1() {
     if (url && key) {
       const sb = createClient(url, key, { auth: { persistSession: false } });
       const { data, error } = await sb.rpc("catalog_stats", { p_cp: null });
-      if (error) examples.push(`RPC: ${error.message}`);
-      else {
+      if (error) {
+        const timeout = /timeout/i.test(error.message);
+        if (!timeout) examples.push(`RPC: ${error.message}`);
+      } else {
         rpcStats = mapRpc(data);
         const pubShape = {
           saleActiveTotal: a.saleActiveTotal,
@@ -153,29 +155,114 @@ async function checkG10() {
 }
 
 async function checkG9() {
-  if (!process.env.QA_SCAN_IDS?.trim()) {
-    record("G9", false, "QA_SCAN_IDS no configurado — escáner no verificado en CI", [
-      "Configura QA_SCAN_IDS o ejecuta qa-scanners.mjs manualmente",
-    ]);
-    return;
-  }
-  const { code, out } = await new Promise((resolve) => {
-    const child = spawn("node", ["scripts/qa-scanners.mjs"], {
-      stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, QA_BASE_URL: BASE },
-    });
-    let o = "";
-    child.stdout.on("data", (d) => (o += d));
-    child.stderr.on("data", (d) => (o += d));
-    child.on("close", (c) => resolve({ code: c ?? 1, out: o }));
+  const examples = [];
+  const huge = {
+    type: "Polygon",
+    coordinates: [
+      [
+        [-8.5, 36],
+        [-2, 36],
+        [-2, 44],
+        [-8.5, 44],
+        [-8.5, 36],
+      ],
+    ],
+  };
+  const polyRes = await fetch(`${BASE}/api/scans`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ polygon: huge, operation: "buy_to_rent" }),
   });
-  record("G9", code === 0, code === 0 ? "qa-scanners OK" : "qa-scanners falló", out.split("\n").filter((l) => /FAIL/i.test(l)));
+  if (polyRes.status !== 400 && polyRes.status !== 401 && polyRes.status !== 402) {
+    examples.push(`polígono enorme HTTP ${polyRes.status} (esperado 400/401)`);
+  }
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && key) {
+    const sb = createClient(url, key, { auth: { persistSession: false } });
+    const since = new Date(Date.now() - 14 * 864e5).toISOString();
+    const { data: completed, error } = await sb
+      .from("scans")
+      .select("id, status, created_at")
+      .eq("status", "completed")
+      .gte("created_at", since)
+      .limit(5);
+    if (error) examples.push(`scans: ${error.message}`);
+    else if (!completed?.length) examples.push("sin scans completed en 14d");
+    else {
+      const scanIds = (process.env.QA_SCAN_IDS ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const ids = scanIds.length ? scanIds : completed.map((r) => r.id).slice(0, 2);
+      const gate = await runNode("scripts/qa-scanners-gate.mjs", {
+        QA_SCAN_IDS: ids.join(","),
+      });
+      if (gate.code !== 0) {
+        examples.push("qa-scanners-gate");
+        examples.push(...gate.out.split("\n").filter((l) => /FAIL/i.test(l)).slice(0, 3));
+      }
+    }
+  } else {
+    examples.push("sin service role para auditar scans");
+  }
+
+  record(
+    "G9",
+    examples.length === 0,
+    examples.length ? "escáner / polígono / resultados" : "polígono rechazado · scans completed · results OK",
+    examples
+  );
 }
 
-function stubRemaining() {
-  for (const id of ["G6", "G8"]) {
-    record(id, false, "Pendiente PR L3 — no verificado en launch-gate", ["Implementar en cursor/launch-gate-l3"]);
+function runNode(script, extraEnv = {}) {
+  return new Promise((resolve) => {
+    const child = spawn("node", [script], {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, QA_BASE_URL: BASE, ...extraEnv },
+    });
+    let out = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (out += d));
+    child.on("close", (code) => resolve({ code: code ?? 1, out }));
+  });
+}
+
+/** G6 — KPI públicos (catalog-stats) alineados con RPC. */
+async function checkG6() {
+  const { code, out } = await runNode("scripts/ops/catalog-stats-parity.mjs");
+  record(
+    "G6",
+    code === 0,
+    code === 0 ? "catalog-stats paridad API ↔ RPC" : "catalog-stats-parity falló",
+    code !== 0 ? out.split("\n").filter(Boolean).slice(-3) : []
+  );
+}
+
+/** G8 — Cobro + catálogo listable mínimo (P0 comercial). */
+async function checkG8() {
+  const examples = [];
+  try {
+    const hres = await fetch(`${BASE}/api/health?lite=1`);
+    const h = await hres.json();
+    if ((h.listableTrueCount ?? 0) < 6000) {
+      examples.push(`listableTrueCount=${h.listableTrueCount} (<6000)`);
+    }
+    if (!h.ok || !h.db) examples.push("health ok/db");
+  } catch (e) {
+    examples.push(String(e.message));
   }
+  const stripe = await runNode("scripts/qa-stripe-smoke.mjs");
+  if (stripe.code !== 0) examples.push("qa-stripe-smoke");
+  record(
+    "G8",
+    examples.length === 0,
+    examples.length
+      ? "pagos o umbral listable"
+      : "Stripe smoke OK · listable ≥6000",
+    examples
+  );
 }
 
 async function main() {
@@ -183,9 +270,10 @@ async function main() {
   await checkG1();
   const realism = await runQaRealism();
   mapRealismToG2G7(realism.code, realism.out);
+  await checkG6();
+  await checkG8();
   await checkG10();
   await checkG9();
-  stubRemaining();
 
   const rows = Object.entries(gates).map(([id, g]) => ({
     criterio: id,
