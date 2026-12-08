@@ -548,16 +548,20 @@ export async function GET(req: NextRequest) {
       }
 
       let dbCursor = feedCursor;
-      let pool: ReturnType<typeof rowToCard>[] = [];
-      const targetPool = max + 120;
+      let rankedPool: ReturnType<typeof rowToCard>[] = [];
+      let rawScanned = 0;
+      let pageItems: ReturnType<typeof rowToCard>[] = [];
+      let loops = 0;
 
-      while (pool.length < targetPool && !feedExhausted) {
+      while (!feedExhausted && loops < 12) {
+        loops += 1;
         const page = await loadListableShowcasePage(supabase, {
           cp,
-          limit: 220,
+          limit: 280,
           cursor: dbCursor,
           listableReady: true,
         });
+        rawScanned += page.rows.length;
         if (!page.rows.length) {
           feedExhausted = true;
           break;
@@ -565,20 +569,21 @@ export async function GET(req: NextRequest) {
         const cards = page.rows.map((r) =>
           applyPublicFeedDisplayPolicy(rowToCard(r))
         );
-        pool = dedupeByCityPriceSqm(dedupeFeedCards([...pool, ...cards]));
-        pool.sort(compareFeedRank);
+        rankedPool = dedupeByCityPriceSqm(dedupeFeedCards([...rankedPool, ...cards]));
+        rankedPool.sort(compareFeedRank);
         const lastRow = page.rows.at(-1)!;
         dbCursor = {
           score: Number(lastRow.opportunity_score ?? -1),
           id: String(lastRow.id),
         };
         if (page.exhausted) feedExhausted = true;
+        pageItems = capFeedByCityAndPortal(rankedPool, max, { maxPerCity: 2, maxPerPortal: 24 });
+        if (pageItems.length >= max || feedExhausted) break;
       }
 
-      scanned = pool.length;
-      let rankedPool = pool;
-      if (!feedCursor && offset > 0) rankedPool = rankedPool.slice(offset);
-      items = capFeedByCityAndPortal(rankedPool, max, { maxPerCity: 2, maxPerPortal: 24 });
+      scanned = rawScanned;
+      if (!feedCursor && offset > 0) pageItems = pageItems.slice(offset);
+      items = pageItems;
       source = "showcase_listable";
     } else {
       const fetchWindow = Math.min(500, max * 8 + (feedCursor ? 120 : offset + max));
@@ -676,8 +681,14 @@ export async function GET(req: NextRequest) {
 
     const last = packaged.items.at(-1);
     const pageFull = packaged.items.length >= max;
+    const moreInCatalog =
+      listableReady &&
+      catalogListableTotal != null &&
+      catalogListableTotal > packaged.items.length;
     const nextCursor =
-      pageFull && last && (listableReady ? !feedExhausted : true)
+      last &&
+      (listableReady ? !feedExhausted || moreInCatalog : pageFull) &&
+      (pageFull || (listableReady && packaged.items.length > 0 && (moreInCatalog || !feedExhausted)))
         ? encodeFeedCursor({ score: last.score ?? 0, id: last.id })
         : null;
 
