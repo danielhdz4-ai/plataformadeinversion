@@ -105,8 +105,9 @@ export function applyV2FeedPolicy<T extends FeedCard>(
   return legacyCardWithoutV2Analysis(card);
 }
 
-const BOLD_DISCOUNT_PCT = 25;
-const BOLD_SCORE = 85;
+const BOLD_DISCOUNT_PCT = 20;
+/** Score > 69 solo con descuento verificado v2 A/B. */
+export const UNVERIFIED_SCORE_CAP = 69;
 
 function trustedVerifiedG2(card: FeedCard): boolean {
   const conf = String(card.dataConfidence ?? "").toUpperCase();
@@ -118,27 +119,33 @@ function trustedVerifiedG2(card: FeedCard): boolean {
   );
 }
 
-/** Escaparate listable: score alto / descuento fuerte solo con v2 verificado A/B. */
+/** Descuento/valoración visibles; «verificado» solo G2; si no, estimado y score ≤ 69. */
 export function applyPublicFeedDisplayPolicy<T extends FeedCard>(card: T): T {
-  const bold =
-    (card.discountPct ?? 0) >= BOLD_DISCOUNT_PCT || (card.score ?? 0) >= BOLD_SCORE;
-  if (bold && !trustedVerifiedG2(card)) {
-    const legacy = legacyCardWithoutV2Analysis(card);
-    return {
-      ...legacy,
-      score:
-        legacy.score != null && legacy.score >= BOLD_SCORE
-          ? Math.min(84, legacy.score)
-          : legacy.score,
-      discountPct: null,
-      valuationMid: null,
-    };
+  if (trustedVerifiedG2(card)) {
+    if (cardHasSyncedEngineV2(card)) {
+      const synced = applySyncedV2FeedPolicy(card);
+      return (synced ?? card) as T;
+    }
+    return card;
   }
-  if (cardHasSyncedEngineV2(card)) {
-    const synced = applySyncedV2FeedPolicy(card);
-    return (synced ?? legacyCardWithoutV2Analysis(card)) as T;
+
+  const boldDiscount = (card.discountPct ?? 0) >= BOLD_DISCOUNT_PCT;
+  const boldScore = (card.score ?? 0) > UNVERIFIED_SCORE_CAP;
+  let score = card.score;
+  if (boldScore || boldDiscount) {
+    if (score != null && score > UNVERIFIED_SCORE_CAP) {
+      score = UNVERIFIED_SCORE_CAP;
+    }
   }
-  return legacyCardWithoutV2Analysis(card);
+
+  return {
+    ...card,
+    score,
+    discountPct: card.discountPct,
+    valuationMid: card.valuationMid,
+    discountVerified: false,
+    needsReview: Boolean(card.needsReview),
+  };
 }
 
 export function rankEscaparateCards<T extends FeedCard>(cards: (T | null)[]): T[] {

@@ -15,10 +15,17 @@ if (!url || !key) {
 
 const mode = process.argv.includes("--apply") ? "apply" : "audit";
 const supabase = createClient(url, key);
-const pageSize = 400;
+const pageSize = Number(process.env.LISTABLE_BACKFILL_PAGE ?? 150);
 
 const SELECT =
   "id, price, sqm, title, property_kind, thumbnail_url, source_portal, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid, opportunity_engine_version, opportunity_discount_verified, opportunity_data_confidence, opportunity_needs_review, is_listable, listing_investment(rent_est, roi_gross, rent_confidence, comparables_count)";
+
+const { count: listableBeforeCount } = await supabase
+  .from("listings")
+  .select("id", { count: "exact", head: true })
+  .eq("status", "active")
+  .eq("operation", "sale")
+  .eq("is_listable", true);
 
 const stats = {
   mode,
@@ -29,7 +36,7 @@ const stats = {
   failCounts: {},
   updated: 0,
   unchanged: 0,
-  listableTrueBeforeDb: null,
+  listableTrueBeforeDb: listableBeforeCount ?? null,
   listableTrueAfterDb: null,
 };
 

@@ -54,7 +54,11 @@ describe("regresión Selva de Mar 202 — feed = ficha", () => {
     const feedTuple = publicViewParityTuple(feedView);
     const fichaTuple = publicViewParityTuple(ficha!.view);
 
+    expect(feedView!.score).toBeLessThanOrEqual(69);
     expect(feedTuple?.score).toBe(fichaTuple?.score);
+    expect(feedView!.discountPct).not.toBeNull();
+    expect(feedView!.valuationMid).not.toBeNull();
+    expect(feedView!.discountVerified).toBe(false);
     expect(feedTuple?.roi).toBe(fichaTuple?.roi);
     expect(feedTuple?.discountPct).toBe(fichaTuple?.discountPct);
     expect(feedTuple?.valuationMid).toBe(fichaTuple?.valuationMid);
