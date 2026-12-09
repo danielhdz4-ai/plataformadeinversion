@@ -49,6 +49,7 @@ export function rowToCholloCard(
 ) {
   const price = Number(r.price);
   const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
+  const inv = invRow(r.listing_investment);
   const { roi, rentEst: rent } = publicRentRoiFromListingRecord(r);
   const discount =
     r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;

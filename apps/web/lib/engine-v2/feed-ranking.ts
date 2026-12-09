@@ -9,6 +9,7 @@ export type FeedCard = {
   discountPct: number | null;
   valuationMid: number | null;
   roi: number | null;
+  rentEst?: number | null;
   rentConfidence: string | null;
   scoreVersion?: string | null;
   discountVerified?: boolean;
@@ -140,9 +141,11 @@ export function applyPublicFeedDisplayPolicy<T extends FeedCard>(card: T): T {
 
   const discountPct = card.discountPct;
   const valuationMid = card.valuationMid;
+  const engineScore = card.engineScore ?? card.score;
   return {
     ...card,
     score,
+    engineScore,
     discountPct,
     valuationMid,
     discountVerified: false,

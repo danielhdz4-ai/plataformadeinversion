@@ -196,7 +196,7 @@ export function ListingQuickView({
     title: resolved.title,
     sourcePortal: resolved.sourcePortal,
     sourceUrl: resolved.sourceUrl,
-    displayRoi,
+    displayRoi: roi,
     summary,
     feed: resolved,
   });

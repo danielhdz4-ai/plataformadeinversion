@@ -42,6 +42,7 @@ export type ListingDetailData = {
     rent_confidence: string;
     comparables_count: number;
   };
+  publicView?: { roi?: number | null; rentEst?: number | null };
   enrichment?: { rc: string | null; catastral_surface: number | null; year_built: number | null };
   scraped_at?: string | null;
   premiumRequired?: boolean;
