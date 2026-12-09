@@ -8,7 +8,8 @@ import { computeListable } from "./lib/compute-listable.mjs";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const version = process.env.ENGINE_VERSION ?? "v2-shadow-0.4.2";
-const pageSize = Number(process.env.ENGINE_SYNC_LIMIT ?? "500");
+const pageSize = Number(process.env.ENGINE_SYNC_LIMIT ?? "100");
+const startOffset = Number(process.env.ENGINE_SYNC_OFFSET ?? "0");
 
 if (!url || !key) {
   console.error("Faltan credenciales Supabase");
@@ -17,7 +18,7 @@ if (!url || !key) {
 
 const supabase = createClient(url, key);
 
-let offset = 0;
+let offset = startOffset;
 let grandTotal = 0;
 let grandOk = 0;
 const batchStart = new Date().toISOString();
