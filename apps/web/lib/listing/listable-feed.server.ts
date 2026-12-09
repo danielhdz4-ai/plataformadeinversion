@@ -111,6 +111,7 @@ export async function loadListableShowcasePage(
     .not("thumbnail_url", "is", null)
     .neq("source_portal", "demo")
     .not("source_portal", "is", null)
+    .order("opportunity_discount_verified", { ascending: false, nullsFirst: false })
     .order("opportunity_score", { ascending: false, nullsFirst: false })
     .order("id", { ascending: false })
     .limit(batch);

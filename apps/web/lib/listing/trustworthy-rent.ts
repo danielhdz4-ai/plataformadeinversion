@@ -51,3 +51,21 @@ export function hasTrustworthyRentBasis(input: {
   if (conf === "high" && comps >= 1) return true;
   return false;
 }
+
+/** `is_listable`: comps o confianza; sin filtro techo 7,8 % / 0,0065×precio (Prompt 22). */
+export function hasListableRentBasis(input: {
+  price: number;
+  rentEst: number | null | undefined;
+  rentConfidence?: string | null;
+  comparablesCount?: number | null;
+}): boolean {
+  const price = Number(input.price);
+  const rent = resolveRentEstMonthly(price, input.rentEst);
+  if (rent == null || rent < 150) return false;
+  const comps = Number(input.comparablesCount ?? 0);
+  const conf = String(input.rentConfidence ?? "").toLowerCase();
+  if (comps >= MIN_REAL_COMPARABLES) return true;
+  if (conf === "high" && comps >= 1) return true;
+  if (comps >= 1 && conf !== "" && conf !== "low") return true;
+  return false;
+}

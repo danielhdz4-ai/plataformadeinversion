@@ -11,13 +11,11 @@ function isResidentialPropertyKind(kind) {
   return true;
 }
 
-function resolveRentEstMonthly(salePrice, rentEst) {
+function resolveListableRent(salePrice, rentEst) {
   const price = Number(salePrice);
   const rent = rentEst != null ? Math.round(Number(rentEst)) : null;
-  if (!Number.isFinite(price) || price < 25_000 || rent == null) return null;
+  if (!Number.isFinite(price) || price < 28_000 || rent == null) return null;
   if (rent < 150 || rent > 15_000) return null;
-  const maxByPrice = Math.min(15_000, Math.max(150, Math.round(price * 0.0065)));
-  if (rent > maxByPrice) return null;
   return rent;
 }
 
@@ -39,19 +37,28 @@ function isSyntheticYieldRoi(price, rent, roiGross) {
   return false;
 }
 
-export function hasTrustworthyRentBasis(input) {
+export function hasListableRentBasis(input) {
   const price = Number(input.price);
-  const rent = resolveRentEstMonthly(price, input.rentEst);
+  const rent = resolveListableRent(price, input.rentEst);
   if (rent == null) return false;
-  if (isSyntheticYieldRoi(price, rent, input.roiGross)) return false;
   const comps = Number(input.comparablesCount ?? 0);
   const conf = String(input.rentConfidence ?? "").toLowerCase();
   if (comps >= 3) return true;
   if (conf === "high" && comps >= 1) return true;
+  if (comps >= 1 && conf !== "" && conf !== "low") return true;
   return false;
 }
 
 const MIN_PRICE_PER_SQM = 700;
+const ACTIVE_ENGINE_VERSION = "v2-shadow-0.4.2";
+
+export function isG2VerifiedListableTier(row) {
+  if (row.opportunityNeedsReview) return false;
+  if (!row.opportunityDiscountVerified) return false;
+  if (row.opportunityEngineVersion !== ACTIVE_ENGINE_VERSION) return false;
+  const conf = String(row.opportunityDataConfidence ?? "").toUpperCase();
+  return conf === "A" || conf === "B";
+}
 
 export function computeListable(input) {
   const fails = [];
@@ -64,9 +71,10 @@ export function computeListable(input) {
 
   if (!isResidentialPropertyKind(input.propertyKind)) fails.push("kind");
 
-  const rent = resolveRentEstMonthly(price, input.rentEst);
+  const rent = resolveListableRent(price, input.rentEst);
   if (rent == null) fails.push("rent");
-  if (!hasTrustworthyRentBasis(input)) fails.push("rent_basis");
+  const g2Verified = isG2VerifiedListableTier(input);
+  if (!hasListableRentBasis(input) && !(g2Verified && rent != null)) fails.push("rent_basis");
   if (sqm != null && sqm > 0 && price / sqm < MIN_PRICE_PER_SQM) fails.push("price_m2");
 
   let roi =
@@ -77,7 +85,7 @@ export function computeListable(input) {
     const pct = grossRoiPct(price, rent);
     if (pct > 0 && pct <= 50) roi = pct;
   }
-  if (roi == null || roi <= 0 || isSyntheticYieldRoi(price, rent, roi)) fails.push("roi");
+  if (roi == null || roi <= 0) fails.push("roi");
 
   if (input.opportunityScore == null || input.opportunityScore <= 0) fails.push("score");
 

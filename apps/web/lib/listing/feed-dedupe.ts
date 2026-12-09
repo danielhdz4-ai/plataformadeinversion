@@ -60,15 +60,19 @@ export function dedupeFeedCards<T extends FeedDedupeCard>(cards: T[]): T[] {
 
 const CITY_CAP_DEFAULT = 12;
 const PORTAL_CAP_DEFAULT = 28;
+/** Máximo ~40 % del lote por portal (Prompt 22 — diversidad portadas). */
+export const PORTAL_CAP_FRACTION = 0.4;
 
 /** Tope por ciudad y portal en escaparate nacional. */
 export function capFeedByCityAndPortal<T extends FeedDedupeCard>(
   cards: T[],
   limit: number,
-  opts?: { maxPerCity?: number; maxPerPortal?: number }
+  opts?: { maxPerCity?: number; maxPerPortal?: number; maxPortalFraction?: number }
 ): T[] {
   const maxCity = opts?.maxPerCity ?? CITY_CAP_DEFAULT;
-  const maxPortal = opts?.maxPerPortal ?? PORTAL_CAP_DEFAULT;
+  const frac = opts?.maxPortalFraction ?? PORTAL_CAP_FRACTION;
+  const maxPortal =
+    opts?.maxPerPortal ?? Math.max(8, Math.floor(limit * frac));
   const cityCount = new Map<string, number>();
   const portalCount = new Map<string, number>();
   const out: T[] = [];

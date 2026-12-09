@@ -1,8 +1,9 @@
 import { grossRoiPct } from "@pi/roi-engine";
+import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
-import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
-import { hasTrustworthyRentBasis, isSyntheticYieldRoi } from "@/lib/listing/trustworthy-rent";
+import { RENT_MAX, RENT_MIN } from "@/lib/listing/rent-est";
+import { hasListableRentBasis } from "@/lib/listing/trustworthy-rent";
 
 const MIN_PRICE_PER_SQM = 700;
 
@@ -23,7 +24,25 @@ export type ListableInput = {
   scrapedAt?: string | null;
   geocodeQuality?: number | null;
   city?: string | null;
+  opportunityDiscountVerified?: boolean | null;
+  opportunityEngineVersion?: string | null;
+  opportunityDataConfidence?: string | null;
+  opportunityNeedsReview?: boolean | null;
 };
+
+/** G2 publicado: descuento verificado con confianza A/B (valor del escaparate). */
+export function isG2VerifiedListableTier(input: {
+  opportunityDiscountVerified?: boolean | null;
+  opportunityEngineVersion?: string | null;
+  opportunityDataConfidence?: string | null;
+  opportunityNeedsReview?: boolean | null;
+}): boolean {
+  if (input.opportunityNeedsReview) return false;
+  if (!input.opportunityDiscountVerified) return false;
+  if (input.opportunityEngineVersion !== ACTIVE_ENGINE_VERSION) return false;
+  const conf = String(input.opportunityDataConfidence ?? "").toUpperCase();
+  return conf === "A" || conf === "B";
+}
 
 /** Campos obligatorios para escaparate público (sin "—" ni null en métricas clave). */
 export function computeListable(input: ListableInput): {
@@ -39,18 +58,20 @@ export function computeListable(input: ListableInput): {
 
   if (!isResidentialPropertyKind(input.propertyKind ?? null)) fails.push("kind");
 
-  const rent = resolveRentEstMonthly(price, input.rentEst);
-  if (rent == null || rent < 150) fails.push("rent");
+  const rentRaw = input.rentEst != null ? Math.round(Number(input.rentEst)) : null;
+  const rent =
+    rentRaw != null && rentRaw >= RENT_MIN && rentRaw <= RENT_MAX ? rentRaw : null;
+  if (rent == null) fails.push("rent");
 
-  if (
-    !hasTrustworthyRentBasis({
+  const g2Verified = isG2VerifiedListableTier(input);
+  const listableRent =
+    hasListableRentBasis({
       price,
       rentEst: input.rentEst,
-      roiGross: input.roiGross,
       rentConfidence: input.rentConfidence,
       comparablesCount: input.comparablesCount,
-    })
-  ) {
+    }) || (g2Verified && rent != null);
+  if (!listableRent) {
     fails.push("rent_basis");
   }
 
@@ -64,7 +85,7 @@ export function computeListable(input: ListableInput): {
     const pct = grossRoiPct(price, rent);
     if (pct > 0 && pct <= 50) roi = pct;
   }
-  if (roi == null || roi <= 0 || isSyntheticYieldRoi(price, rent, roi)) fails.push("roi");
+  if (roi == null || roi <= 0) fails.push("roi");
 
   if (input.opportunityScore == null || input.opportunityScore <= 0) fails.push("score");
 

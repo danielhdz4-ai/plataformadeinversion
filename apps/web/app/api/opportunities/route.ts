@@ -50,6 +50,7 @@ import {
 } from "@/lib/listing/feed-dedupe";
 import { countListableTrue } from "@/lib/listing/backfill-listable.server";
 import { loadListableShowcasePage } from "@/lib/listing/listable-feed.server";
+import { loadVerifiedAnalysisFeedBoost } from "@/lib/listing/verified-analysis-feed-boost.server";
 import {
   getListingPublicViewFromRow,
   syncSummaryOpportunityFromPublicView,
@@ -562,6 +563,36 @@ export async function GET(req: NextRequest) {
       let loops = 0;
       const loopCap = showcaseDiversify ? 28 : feedCursor ? 80 : 80;
 
+      if (!feedCursor && offset === 0) {
+        const boostRows = await loadVerifiedAnalysisFeedBoost(max * 2, listableReady);
+        if (boostRows.length) {
+          const boostIds = boostRows.map((r) => String(r.id));
+          const boostAnalysis = await loadAnalysisByListingIds(boostIds);
+          const boostCards = boostRows
+            .map((r) => {
+              const analysis = boostAnalysis.get(String(r.id));
+              const view = getListingPublicViewFromRow(r, analysis);
+              if (!view) return null;
+              const engineScore: number | null =
+                analysis?.score_for_ranking ??
+                analysis?.score_adjusted ??
+                analysis?.score ??
+                view.card.engineScore ??
+                view.card.score ??
+                null;
+              return {
+                ...view.card,
+                engineScore,
+                lng: null as number | null,
+                lat: null as number | null,
+              };
+            })
+            .filter((c): c is ReturnType<typeof rowToCard> => c != null);
+          rankedPool = dedupeByCityPriceSqm(dedupeFeedCards(boostCards));
+          rankedPool.sort(compareFeedRank);
+        }
+      }
+
       while (!feedExhausted && loops < loopCap) {
         loops += 1;
         const page = await loadListableShowcasePage(supabase, {
@@ -575,14 +606,36 @@ export async function GET(req: NextRequest) {
           feedExhausted = true;
           break;
         }
+        const pageIds = page.rows.map((r) => String(r.id));
+        const analysisMap = await loadAnalysisByListingIds(pageIds);
         for (const r of page.rows) {
-          oppScoreById.set(String(r.id), Number(r.opportunity_score ?? -1));
+          const id = String(r.id);
+          const analysis = analysisMap.get(id);
+          const engineScore =
+            analysis?.score_for_ranking ??
+            analysis?.score_adjusted ??
+            analysis?.score ??
+            Number(r.opportunity_score ?? -1);
+          oppScoreById.set(id, engineScore);
         }
         const cards = page.rows
           .map((r) => {
-            const view = getListingPublicViewFromRow(r);
+            const analysis = analysisMap.get(String(r.id));
+            const view = getListingPublicViewFromRow(r, analysis);
             if (!view) return null;
-            return { ...view.card, lng: null as number | null, lat: null as number | null };
+            const engineScore: number | null =
+              analysis?.score_for_ranking ??
+              analysis?.score_adjusted ??
+              analysis?.score ??
+              view.card.engineScore ??
+              view.card.score ??
+              null;
+            return {
+              ...view.card,
+              engineScore,
+              lng: null as number | null,
+              lat: null as number | null,
+            };
           })
           .filter((c): c is ReturnType<typeof rowToCard> => c != null);
         rankedPool = dedupeByCityPriceSqm(dedupeFeedCards([...rankedPool, ...cards]));
@@ -599,7 +652,10 @@ export async function GET(req: NextRequest) {
           );
           pageItems = afterCursor.slice(0, max);
         } else if (showcaseDiversify) {
-          pageItems = capFeedByCityAndPortal(rankedPool, max, { maxPerCity: 2, maxPerPortal: 24 });
+          pageItems = capFeedByCityAndPortal(rankedPool, max, {
+            maxPerCity: 2,
+            maxPortalFraction: 0.4,
+          });
         } else {
           pageItems = rankedPool.slice(0, max);
         }

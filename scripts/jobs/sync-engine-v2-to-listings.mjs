@@ -44,7 +44,7 @@ for (;;) {
       (a.data_confidence === "A" || a.data_confidence === "B") &&
       disc != null &&
       disc > 0 &&
-      disc <= 30;
+      disc <= 60;
     const isOpp =
       verified &&
       !a.needs_review &&
@@ -54,7 +54,7 @@ for (;;) {
     const { data: listingRow } = await supabase
       .from("listings")
       .select(
-        "price, sqm, title, property_kind, listing_investment(rent_est, roi_gross)"
+        "price, sqm, title, property_kind, thumbnail_url, source_portal, listing_investment(rent_est, roi_gross, rent_confidence, comparables_count)"
       )
       .eq("id", a.listing_id)
       .maybeSingle();
@@ -64,11 +64,20 @@ for (;;) {
     const listable = computeListable({
       price: Number(listingRow?.price ?? 0),
       sqm: listingRow?.sqm != null ? Number(listingRow.sqm) : null,
+      propertyKind: listingRow?.property_kind ?? null,
       rentEst: inv?.rent_est != null ? Number(inv.rent_est) : null,
       roiGross: inv?.roi_gross != null ? Number(inv.roi_gross) : null,
+      rentConfidence: inv?.rent_confidence ?? null,
+      comparablesCount: inv?.comparables_count ?? null,
       opportunityScore: score,
       opportunityValuationMid: a.valuation_mid,
       opportunityDiscountPct: disc,
+      thumbnailUrl: listingRow?.thumbnail_url ?? null,
+      sourcePortal: listingRow?.source_portal ?? null,
+      opportunityDiscountVerified: verified,
+      opportunityEngineVersion: version,
+      opportunityDataConfidence: a.data_confidence ?? null,
+      opportunityNeedsReview: Boolean(a.needs_review),
     });
 
     const { error: up } = await supabase

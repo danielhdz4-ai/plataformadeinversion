@@ -79,6 +79,10 @@ for (let from = 0; ; from += pageSize) {
       opportunityDiscountPct: row.opportunity_discount_pct,
       thumbnailUrl: row.thumbnail_url,
       sourcePortal: row.source_portal,
+      opportunityDiscountVerified: row.opportunity_discount_verified,
+      opportunityEngineVersion: row.opportunity_engine_version,
+      opportunityDataConfidence: row.opportunity_data_confidence,
+      opportunityNeedsReview: row.opportunity_needs_review,
     });
 
     if (listable.isListable) stats.listableTrue++;

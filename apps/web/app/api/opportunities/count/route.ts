@@ -1,4 +1,7 @@
-import { fetchCatalogStats } from "@/lib/catalog/fetch-catalog-stats.server";
+import {
+  fetchCatalogStatsReliable,
+  peekLastGoodCatalogStats,
+} from "@/lib/catalog/fetch-catalog-stats.server";
 import { primaryCatalogCount } from "@/lib/catalog/canonical-stats";
 import {
   dbErrorFromUnknown,
@@ -32,7 +35,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const listableColumnReady = await isListableColumnReady();
-    const catalog = await fetchCatalogStats(supabase, cp?.length === 5 ? cp : null);
+    const catalog = await fetchCatalogStatsReliable(cp?.length === 5 ? cp : null);
     if (!catalog) throw new Error("catalog_stats");
 
     let listableVisible: number | null = null;
@@ -72,8 +75,26 @@ export async function GET(req: NextRequest) {
   } catch (e) {
     const message = dbErrorFromUnknown(e);
     const stale = countBodyCache.get();
+    const lastCatalog = peekLastGoodCatalogStats();
     if (stale) {
       const res = NextResponse.json({ ...stale, stale: true });
+      res.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=600");
+      return res;
+    }
+    if (lastCatalog) {
+      const res = NextResponse.json({
+        total: primaryCatalogCount(lastCatalog),
+        withAnalysis: lastCatalog.withAnalysis,
+        opportunitiesQualified: lastCatalog.opportunitiesQualified,
+        municipalities: lastCatalog.municipalities,
+        saleActiveTotal: lastCatalog.saleActiveTotal,
+        verifiedDiscount: lastCatalog.verifiedDiscount,
+        new7d: lastCatalog.new7d,
+        catalog: lastCatalog,
+        source: "catalog_stats",
+        stale: true,
+        generatedAt: new Date().toISOString(),
+      });
       res.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=600");
       return res;
     }

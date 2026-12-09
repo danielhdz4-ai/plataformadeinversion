@@ -144,6 +144,7 @@ export function listingRowToFeedCard(r: ListingRowForFeedCard): OpportunityFeedL
     discountPct: discount,
     valuationMid: r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null,
     score: storedScore,
+    engineScore: storedScore,
     scoreVersion: (r.opportunity_engine_version as string | null) ?? null,
     discountVerified: Boolean(r.opportunity_discount_verified),
     needsReview: Boolean(r.opportunity_needs_review),

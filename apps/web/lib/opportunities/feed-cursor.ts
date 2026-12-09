@@ -1,3 +1,5 @@
+import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
+
 export type FeedCursor = { score: number; id: string };
 
 export function encodeFeedCursor(c: FeedCursor): string {
@@ -18,14 +20,34 @@ export function decodeFeedCursor(raw: string | null): FeedCursor | { error: stri
   }
 }
 
-/** Orden escaparate: score desc, id desc. */
-export function compareFeedRank(
-  a: { score?: number | null; id: string },
-  b: { score?: number | null; id: string }
-): number {
-  const sa = a.score ?? -1;
-  const sb = b.score ?? -1;
-  if (sb !== sa) return sb - sa;
+export type FeedRankCard = {
+  id: string;
+  score?: number | null;
+  engineScore?: number | null;
+  discountVerified?: boolean;
+  scoreVersion?: string | null;
+  discountPct?: number | null;
+  roi?: number | null;
+};
+
+function verifiedRank(c: FeedRankCard): number {
+  return c.discountVerified && c.scoreVersion === ACTIVE_ENGINE_VERSION ? 1 : 0;
+}
+
+/** Orden escaparate: verificados → score motor (sin cap UI) → descuento → ROI → id. */
+export function compareFeedRank(a: FeedRankCard, b: FeedRankCard): number {
+  const av = verifiedRank(a);
+  const bv = verifiedRank(b);
+  if (bv !== av) return bv - av;
+  const ea = a.engineScore ?? a.score ?? -1;
+  const eb = b.engineScore ?? b.score ?? -1;
+  if (eb !== ea) return eb - ea;
+  const da = a.discountPct ?? -1;
+  const db = b.discountPct ?? -1;
+  if (db !== da) return db - da;
+  const ra = a.roi ?? -1;
+  const rb = b.roi ?? -1;
+  if (rb !== ra) return rb - ra;
   return b.id.localeCompare(a.id);
 }
 
