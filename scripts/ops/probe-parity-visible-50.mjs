@@ -62,7 +62,16 @@ function readCardMetrics(article) {
   const discountPct = discEl
     ? Number(discEl.getAttribute("data-discount-pct") ?? "")
     : null;
-  return { score, discountPct: Number.isFinite(discountPct) ? discountPct : null };
+  const roiEl = article.querySelector('[data-testid="card-roi-pct"]');
+  const roiPct = roiEl ? Number(roiEl.getAttribute("data-roi-pct") ?? "") : null;
+  const rentEl = article.querySelector('[data-testid="card-rent-eur"]');
+  const rentEur = rentEl ? Number(rentEl.getAttribute("data-rent-eur") ?? "") : null;
+  return {
+    score,
+    discountPct: Number.isFinite(discountPct) ? discountPct : null,
+    roiPct: Number.isFinite(roiPct) ? roiPct : null,
+    rentEur: Number.isFinite(rentEur) ? rentEur : null,
+  };
 }
 
 const email = `visparity-${Date.now()}@radarinversion.com`;
@@ -200,15 +209,25 @@ async function checkOne(id, { mandatory = false, postalCp = null } = {}) {
       ? Number(discEl.getAttribute("data-discount-pct") ?? "")
       : null;
     if (!Number.isFinite(discountPct)) discountPct = null;
+    const roiEl = root.querySelector('[data-testid="ficha-roi-pct"]');
+    const roiPct = roiEl ? Number(roiEl.getAttribute("data-roi-pct") ?? "") : null;
+    const rentEl = root.querySelector('[data-testid="ficha-rent-eur"]');
+    const rentEur = rentEl ? Number(rentEl.getAttribute("data-rent-eur") ?? "") : null;
     return {
       score: Number.isFinite(score) ? score : null,
       discountPct,
+      roiPct: Number.isFinite(roiPct) ? roiPct : null,
+      rentEur: Number.isFinite(rentEur) ? rentEur : null,
     };
   });
 
   const scoreOk = card.score === modal.score;
   const discOk = card.discountPct === modal.discountPct;
-  const ok = scoreOk && discOk;
+  const roiOk =
+    card.roiPct == null && modal.roiPct == null ? true : card.roiPct === modal.roiPct;
+  const rentOk =
+    card.rentEur == null && modal.rentEur == null ? true : card.rentEur === modal.rentEur;
+  const ok = scoreOk && discOk && roiOk && rentOk;
   if (!ok) failures += 1;
   results.push({
     id,
@@ -218,6 +237,8 @@ async function checkOne(id, { mandatory = false, postalCp = null } = {}) {
     modal,
     scoreOk,
     discOk,
+    roiOk,
+    rentOk,
     mandatory,
   });
 

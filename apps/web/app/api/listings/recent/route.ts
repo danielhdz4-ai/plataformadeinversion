@@ -1,9 +1,7 @@
 import { applyPublicFeedDisplayPolicy } from "@/lib/engine-v2/feed-ranking";
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import { shouldFilterFeedByListable, withListableFilter } from "@/lib/listing/listable-column-ready";
-import { grossRoiForDisplay } from "@/lib/listing/display-roi";
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
-import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { publicRentRoiFromListingRecord } from "@/lib/listing/get-listing-public-view";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { hasSaneSalePrice } from "@/lib/listing/price-sanity";
@@ -87,8 +85,7 @@ export async function GET(req: NextRequest) {
         const inv = invRow(r.listing_investment);
         const price = Number(r.price);
         const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
-        const rent = resolveRentEstMonthly(price, inv?.rent_est ?? null);
-        const rawRoi = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
+        const { roi, rentEst: rent } = publicRentRoiFromListingRecord(r as Record<string, unknown>);
         const policy = applyPublicFeedDisplayPolicy({
           id: r.id as string,
           price,
@@ -97,19 +94,13 @@ export async function GET(req: NextRequest) {
             r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null,
           valuationMid:
             r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null,
-          roi: rawRoi,
+          roi,
           rentConfidence: inv?.rent_confidence ?? null,
           scoreVersion: (r.opportunity_engine_version as string | null) ?? null,
           discountVerified: Boolean(r.opportunity_discount_verified),
           dataConfidence: (r.opportunity_data_confidence as string | null) ?? null,
           needsReview: Boolean(r.opportunity_needs_review),
         });
-        const roi = grossRoiForDisplay(
-          policy.roi,
-          inv?.rent_confidence ?? null,
-          inv?.comparables_count ?? null,
-          { salePrice: price, rentEstMonthly: rent }
-        );
         return redactSourceUrl(
           {
             id: r.id as string,

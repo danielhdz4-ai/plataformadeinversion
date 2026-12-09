@@ -1,6 +1,6 @@
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import { cpRadiusSteps, ZONE_STOCK_TARGET } from "@/lib/map/cp-zone-stock";
-import { grossRoiForDisplay } from "@/lib/listing/display-roi";
+import { publicRentRoiFromListingRecord } from "@/lib/listing/get-listing-public-view";
 import { buildSummariesBatch } from "@/lib/listing/build-summaries-batch";
 import { computeOpportunityMetrics } from "@/lib/listing/opportunity-metrics";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
@@ -263,14 +263,8 @@ export async function loadZoneOpportunityFeed(
     for (const row of forSummary) {
       const r = residential.find((x) => x.id === row.id)!;
       const inv = invRow(r.listing_investment);
-      const rent = resolveRentEstMonthly(row.price, inv?.rent_est != null ? Number(inv.rent_est) : null);
-      const roiRaw = resolveListingGrossRoiPct(row.price, rent, inv?.roi_gross != null ? Number(inv.roi_gross) : null);
-      const roi = grossRoiForDisplay(
-        roiRaw,
-        inv?.rent_confidence ?? null,
-        inv?.comparables_count ?? null,
-        { salePrice: row.price, rentEstMonthly: rent }
-      );
+      const { roi, rentEst: rent } = publicRentRoiFromListingRecord(r as Record<string, unknown>);
+      const roiRaw = roi;
       const metrics = computeOpportunityMetrics(
         {
           price: row.price,
@@ -349,16 +343,10 @@ export async function loadZoneOpportunityFeed(
   for (const row of forSummary) {
     const r = residential.find((x) => x.id === row.id)!;
     const inv = invRow(r.listing_investment);
-    const rent = resolveRentEstMonthly(row.price, inv?.rent_est ?? null);
     const summary = summaries[row.id];
     if (!summary) continue;
-    const roiRaw = resolveListingGrossRoiPct(row.price, rent, inv?.roi_gross ?? null);
-    const roi = grossRoiForDisplay(
-      roiRaw,
-      summary.roi.rentConfidence ?? inv?.rent_confidence ?? null,
-      summary.roi.comparablesCount ?? inv?.comparables_count ?? null,
-      { salePrice: row.price, rentEstMonthly: rent }
-    );
+    const { roi, rentEst: rent } = publicRentRoiFromListingRecord(r as Record<string, unknown>);
+    const roiRaw = roi;
     const opp = summary.opportunity;
     const isOpp =
       Boolean(r.is_opportunity) ||

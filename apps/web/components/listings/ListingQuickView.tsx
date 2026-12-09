@@ -10,7 +10,6 @@ import { SaveListingButton } from "@/components/listings/SaveListingButton";
 import type { SidePanelListing } from "@/components/listings/ListingDetailSidePanel";
 import { decodeListingTitle } from "@/lib/decode-html";
 import { cleanListingTitle } from "@/lib/listing/display-title";
-import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { resolveListingOpportunityForUi } from "@/lib/listing/resolve-listing-opportunity-ui";
 import { InvestmentPerspectivePanel } from "@/components/listings/InvestmentPerspectivePanel";
 import { scoreBreakdownFromMetrics } from "@/lib/listing/opportunity-score-breakdown";
@@ -26,11 +25,32 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "good" }) {
+function Stat({
+  label,
+  value,
+  hint,
+  tone,
+  dataTestId,
+  dataRoiPct,
+  dataRentEur,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: "good";
+  dataTestId?: string;
+  dataRoiPct?: string;
+  dataRentEur?: string;
+}) {
   return (
     <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
       <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ink-muted">{label}</p>
-      <p className={`mt-0.5 text-lg font-extrabold tabular-nums ${tone === "good" ? "text-lime" : "text-ink"}`}>
+      <p
+        className={`mt-0.5 text-lg font-extrabold tabular-nums ${tone === "good" ? "text-lime" : "text-ink"}`}
+        data-testid={dataTestId}
+        data-roi-pct={dataRoiPct}
+        data-rent-eur={dataRentEur}
+      >
         {value}
       </p>
       {hint && <p className="text-[10px] text-ink-muted">{hint}</p>}
@@ -152,19 +172,23 @@ export function ListingQuickView({
   const portal = portalBadge(resolved.sourcePortal);
   const title = cleanListingTitle(resolved.title ?? "Inmueble", resolved.propertyKind ?? null);
   const sqm = resolveListingSqm(resolved.sqm, resolved.title);
+  const publicView = (resolved as { publicView?: { roi?: number | null; rentEst?: number | null } })
+    .publicView;
   const rent =
-    summary?.roi.rentEstMonthly ??
+    publicView?.rentEst ??
     resolved.rentEst ??
-    resolveRentEstMonthly(resolved.price, resolved.rentEst ?? null);
+    summary?.roi.rentEstMonthly ??
+    resolveRentEstMonthly(
+      resolved.price,
+      (resolved as { investment?: { rent_est?: number } }).investment?.rent_est ?? null
+    );
   const roiFromListing = resolveListingGrossRoiPct(resolved.price, rent, resolved.roi ?? null);
-  const roiRaw = summary?.roi.grossRoiPct ?? roiFromListing ?? resolved.roi ?? null;
-  const displayRoi = grossRoiForDisplay(
-    roiRaw,
-    summary?.roi.rentConfidence ?? null,
-    summary?.roi.comparablesCount ?? 0,
-    { salePrice: resolved.price, rentEstMonthly: rent }
-  );
-  const roi = displayRoi;
+  const roi =
+    publicView?.roi ??
+    resolved.roi ??
+    roiFromListing ??
+    summary?.roi.grossRoiPct ??
+    null;
   const m2 = summary?.pricePerSqm ?? (sqm && sqm > 0 ? resolved.price / sqm : null);
   const opp = resolveListingOpportunityForUi({
     price: resolved.price,
@@ -329,10 +353,14 @@ export function ListingQuickView({
                     label="ROI bruto"
                     value={roi != null ? `${roi.toFixed(2)} %` : summaryLoading ? "…" : "—"}
                     tone={roi != null && roi >= 6 ? "good" : undefined}
+                    dataTestId="ficha-roi-pct"
+                    dataRoiPct={roi != null ? roi.toFixed(2) : undefined}
                   />
                   <Stat
                     label="Renta estimada"
                     value={rent != null ? `${Math.round(rent).toLocaleString("es-ES")} €` : summaryLoading ? "…" : "—"}
+                    dataTestId="ficha-rent-eur"
+                    dataRentEur={rent != null ? String(Math.round(rent)) : undefined}
                     hint="al mes"
                   />
                   <Stat

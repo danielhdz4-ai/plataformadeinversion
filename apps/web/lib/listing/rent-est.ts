@@ -1,5 +1,5 @@
-const RENT_MIN = 150;
-const RENT_MAX = 15_000;
+export const RENT_MIN = 150;
+export const RENT_MAX = 15_000;
 
 /** Techo mensual coherente con venta (~7,8 % bruto). Misma regla que `rent-cap.mjs` en precompute. */
 export function monthlyRentCapForSalePrice(salePrice: number): number | null {

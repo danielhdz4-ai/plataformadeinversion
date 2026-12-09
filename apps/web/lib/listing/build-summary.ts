@@ -91,12 +91,13 @@ export function buildListingSummary(
   const sqmSource: "listing" | "catastro" | null = sqmVerdict?.source ?? null;
   const purchaseTaxAmount = price * (itpPct / 100);
   const totalCashInvested = price + purchaseTaxAmount;
+  /** ROI/renta de escaparate: solo inversión almacenada (misma base que getListingPublicView). SERPAVI va en `summary.serpavi`, no recalcula ROI. */
   const unified = resolveUnifiedRentAndGrossRoi({
     price,
     sqm: sqmResolved,
     storedRent: inv?.rent_est ?? null,
     storedRoiGross: inv?.roi_gross ?? null,
-    serpavi,
+    serpavi: null,
   });
   const rent =
     unified?.rentMonthly ?? resolveRentEstMonthly(price, inv?.rent_est ?? null);

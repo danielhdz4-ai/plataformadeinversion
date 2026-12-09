@@ -1,7 +1,5 @@
 import { cleanListingTitle } from "@/lib/listing/display-title";
-import { grossRoiForDisplay } from "@/lib/listing/display-roi";
-import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
-import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { publicRentRoiFromListingRecord } from "@/lib/listing/get-listing-public-view";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { diversifyByPostalPrefix } from "@/lib/listing/national-browse-feed";
@@ -49,21 +47,9 @@ export function rowToCholloCard(
   r: Row,
   suspectCtx?: { portalPriceRepeatCount?: number }
 ) {
-  const inv = invRow(r.listing_investment);
   const price = Number(r.price);
   const sqm = resolveListingSqm(r.sqm as number | null, r.title as string | null);
-  const rent = resolveRentEstMonthly(price, inv?.rent_est != null ? Number(inv.rent_est) : null);
-  const roiRaw = resolveListingGrossRoiPct(
-    price,
-    rent,
-    inv?.roi_gross != null ? Number(inv.roi_gross) : null
-  );
-  const roi = grossRoiForDisplay(
-    roiRaw,
-    inv?.rent_confidence ?? null,
-    inv?.comparables_count ?? null,
-    { salePrice: price, rentEstMonthly: rent }
-  );
+  const { roi, rentEst: rent } = publicRentRoiFromListingRecord(r);
   const discount =
     r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
 

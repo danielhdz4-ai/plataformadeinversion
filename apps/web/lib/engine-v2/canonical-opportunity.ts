@@ -133,19 +133,27 @@ export function applyCanonicalOpportunityToSummary(
 ): ListingSummary {
   if (!shouldApplyPublishedOpportunityPolicy(row)) return summary;
   const card = canonicalFeedCard(row, analysis);
+  const baseCard = listingRowToFeedCard(row);
+  const displayRoi = card?.roi ?? baseCard.roi ?? summary.roi.grossRoiPct;
+  const displayRent = card?.rentEst ?? baseCard.rentEst ?? summary.roi.rentEstMonthly;
   const opp = opportunityMetricsFromCanonicalCard(card, {
     title: row.title,
     sourcePortal: row.source_portal,
     sourceUrl: row.source_url,
     scrapedAt: row.scraped_at,
     sqm: summary.sqm,
-    roi: summary.roi.grossRoiPct,
+    roi: displayRoi,
     rentConfidence: summary.roi.rentConfidence,
     priceDropPct: summary.priceDrop?.pct ?? null,
   });
   if (!opp) return summary;
   const merged: ListingSummary = {
     ...summary,
+    roi: {
+      ...summary.roi,
+      grossRoiPct: displayRoi ?? summary.roi.grossRoiPct,
+      rentEstMonthly: displayRent ?? summary.roi.rentEstMonthly,
+    },
     opportunity: { ...summary.opportunity, ...opp },
   };
   return {

@@ -99,6 +99,17 @@ function invFromListing(listing: Record<string, unknown>) {
 }
 
 /** Renta real obligatoria para escaparate (misma regla que listable-feed). */
+/** Renta/ROI visibles (misma fuente que escaparate) sin gate de comparables. */
+export function publicRentRoiFromListingRecord(
+  listing: Record<string, unknown>,
+  analysis?: ListingAnalysisRow
+): { roi: number | null; rentEst: number | null } {
+  const view = getListingPublicViewFromRow(listing, analysis, {
+    requireTrustworthyRent: false,
+  });
+  return { roi: view?.roi ?? null, rentEst: view?.rentEst ?? null };
+}
+
 export function listingRowPassesPublicRentGate(listing: Record<string, unknown>): boolean {
   const inv = invFromListing(listing) as {
     rent_est?: number | null;
@@ -232,10 +243,10 @@ export function getListingPublicViewForFicha(
     summaryOpportunity: view?.summaryOpportunity ?? null,
   };
 
-  const summarySynced: ListingSummary = {
-    ...summary,
-    opportunity: fichaOpportunity,
-  };
+  const summarySynced = syncSummaryRentRoiFromPublicCard(
+    { ...summary, opportunity: fichaOpportunity },
+    { roi: displayCard.roi, rentEst: displayCard.rentEst }
+  );
 
   return { view: mergedView, summary: summarySynced, fichaOpportunity };
 }
@@ -272,7 +283,26 @@ export function syncSummaryOpportunityFromPublicView(
       feedDataConfidence: card.dataConfidence,
     },
   });
-  return { ...summary, opportunity: fichaOpportunity };
+  const roiSynced = syncSummaryRentRoiFromPublicCard(summary, {
+    roi: card.roi,
+    rentEst: card.rentEst,
+  });
+  return { ...roiSynced, opportunity: fichaOpportunity };
+}
+
+function syncSummaryRentRoiFromPublicCard(
+  summary: ListingSummary,
+  card: { roi: number | null; rentEst: number | null }
+): ListingSummary {
+  if (card.roi == null && card.rentEst == null) return summary;
+  return {
+    ...summary,
+    roi: {
+      ...summary.roi,
+      grossRoiPct: card.roi ?? summary.roi.grossRoiPct,
+      rentEstMonthly: card.rentEst ?? summary.roi.rentEstMonthly,
+    },
+  };
 }
 
 /** Métricas comparables para tests de paridad (tolerancia 0). */

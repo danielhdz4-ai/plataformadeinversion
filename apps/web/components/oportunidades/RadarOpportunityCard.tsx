@@ -9,7 +9,6 @@ import { listingDetailHref } from "@/lib/listing/return-navigation";
 import { listingOrigin, LISTING_ORIGIN_LABEL, LISTING_ORIGIN_CLASS } from "@/lib/listing/listing-origin";
 import { valuationDiscountCopy } from "@/lib/listing/valuation-copy";
 import { SaveListingButton } from "@/components/listings/SaveListingButton";
-import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { formatScrapedAgeEs } from "@/lib/listing/opportunity-metrics";
 import { computeDealNumbers, fmtEur } from "@/lib/listing/deal-numbers";
 import { usePaywallModal } from "@/components/platform/PaywallModalProvider";
@@ -66,6 +65,7 @@ export function RadarOpportunityCard({
   bathrooms,
   sqm,
   roi,
+  rentEst,
   sourceUrl,
   scrapedAt,
   summary,
@@ -94,13 +94,16 @@ export function RadarOpportunityCard({
   const analyzeAllowed = ent.canViewFullListing;
   const cleanTitle = decodeListingTitle(title);
   const effectiveSqm = resolveListingSqm(sqm, title);
-  const rentEst = summary?.roi.rentEstMonthly ?? null;
-  const displayRoi = grossRoiForDisplay(
-    summary?.roi.grossRoiPct ?? roi ?? null,
-    summary?.roi.rentConfidence ?? null,
-    summary?.roi.comparablesCount ?? 0,
-    { salePrice: price, rentEstMonthly: rentEst }
-  );
+  const feedRent =
+    rentEst != null && Number.isFinite(rentEst) ? rentEst : null;
+  const displayRent =
+    feedRent ?? summary?.roi.rentEstMonthly ?? null;
+  const displayRoi =
+    roi != null && Number.isFinite(roi)
+      ? roi
+      : summary?.roi.grossRoiPct != null && Number.isFinite(summary.roi.grossRoiPct)
+        ? summary.roi.grossRoiPct
+        : null;
   const opportunity = resolveOpportunityMetricsForUi(
     {
       price,
@@ -159,7 +162,6 @@ export function RadarOpportunityCard({
       engineBadge = "Dato fiable";
     }
   }
-  const displayRent = summary?.roi.rentEstMonthly ?? null;
   const isNew = opportunity.scrapedAgeDays != null && opportunity.scrapedAgeDays <= 7;
   const isRecent = !isNew && opportunity.scrapedAgeDays != null && opportunity.scrapedAgeDays <= 21;
   const ageLabel = formatScrapedAgeEs(opportunity.scrapedAgeDays);
@@ -409,9 +411,20 @@ export function RadarOpportunityCard({
           <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
             <span className="h-1.5 w-1.5 rounded-full bg-mint" />
             Rentabilidad{" "}
-            <span className="tabular-nums text-mint">
+            <span
+              className="tabular-nums text-mint"
+              data-testid="card-roi-pct"
+              data-roi-pct={displayRoi.toFixed(2)}
+            >
               {displayRoi.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %
             </span>
+            {displayRent != null && (
+              <span
+                className="sr-only"
+                data-testid="card-rent-eur"
+                data-rent-eur={String(Math.round(displayRent))}
+              />
+            )}
           </p>
         )}
 

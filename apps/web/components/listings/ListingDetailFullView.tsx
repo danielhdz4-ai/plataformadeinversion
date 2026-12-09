@@ -92,7 +92,8 @@ export function ListingDetailFullView({
   const portal = portalBadge(listing.source_portal);
   const imgSrc = proxiedThumb(listing.thumbnail_url);
   const price = Number(listing.price);
-  const roi = summary?.roi.grossRoiPct ?? listing.investment?.roi_gross ?? null;
+  const roi =
+    listing.publicView?.roi ?? summary?.roi.grossRoiPct ?? listing.investment?.roi_gross ?? null;
   const listingM2 = summary?.pricePerSqm ?? (listing.sqm > 0 ? price / listing.sqm : null);
 
   const specs = [
