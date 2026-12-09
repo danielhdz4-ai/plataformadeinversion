@@ -3,6 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+let lastGoodCatalogStats: CanonicalCatalogStats | null = null;
+
 async function rpcCatalogStats(
   supabase: SupabaseClient,
   cp: string | null
@@ -26,12 +28,24 @@ export async function fetchCatalogStatsReliable(
   const pub = createPublicClient();
   if (pub) {
     const fromAnon = await rpcCatalogStats(pub, cp);
-    if (fromAnon) return fromAnon;
+    if (fromAnon) {
+      if (!cp) lastGoodCatalogStats = fromAnon;
+      return fromAnon;
+    }
   }
   try {
     const admin = createAdminClient();
-    return await rpcCatalogStats(admin, cp);
+    const fromAdmin = await rpcCatalogStats(admin, cp);
+    if (fromAdmin) {
+      if (!cp) lastGoodCatalogStats = fromAdmin;
+      return fromAdmin;
+    }
   } catch {
-    return null;
+    // timeout / cold start
   }
+  return cp ? null : lastGoodCatalogStats;
+}
+
+export function peekLastGoodCatalogStats(): CanonicalCatalogStats | null {
+  return lastGoodCatalogStats;
 }

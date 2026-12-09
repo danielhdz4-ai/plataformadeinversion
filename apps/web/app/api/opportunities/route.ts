@@ -587,7 +587,7 @@ export async function GET(req: NextRequest) {
                 lat: null as number | null,
               };
             })
-            .filter((c): c is ReturnType<typeof rowToCard> => c != null);
+            .filter((c) => c != null) as ReturnType<typeof rowToCard>[];
           rankedPool = dedupeByCityPriceSqm(dedupeFeedCards(boostCards));
           rankedPool.sort(compareFeedRank);
         }
@@ -637,7 +637,7 @@ export async function GET(req: NextRequest) {
               lat: null as number | null,
             };
           })
-          .filter((c): c is ReturnType<typeof rowToCard> => c != null);
+          .filter((c) => c != null) as ReturnType<typeof rowToCard>[];
         rankedPool = dedupeByCityPriceSqm(dedupeFeedCards([...rankedPool, ...cards]));
         rankedPool.sort(compareFeedRank);
         const lastRow = page.rows.at(-1)!;
