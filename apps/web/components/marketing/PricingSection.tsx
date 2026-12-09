@@ -4,6 +4,7 @@ import { ImageSlot } from "@/components/ui/ImageSlot";
 import { Pill } from "@/components/ui/Pill";
 import { SectionShell } from "@/components/ui/SectionShell";
 import { PLAN_LIST, PLAN_ROW_LABELS, PLAN_ROW_ORDER, signupHref, type Plan } from "@/lib/plans";
+import { planRowAllowedForMarketing } from "@/lib/plans-implemented";
 import { Reveal } from "./Reveal";
 
 function Cell({ value }: { value: string | boolean }) {
@@ -30,7 +31,9 @@ function PlanCard({ plan, index }: { plan: Plan; index: number }) {
         </p>
         <p className="mt-3 text-sm text-[var(--ds-mute)]">{plan.tagline}</p>
         <ul className="mt-6 flex-1 space-y-3 text-sm">
-          {PLAN_ROW_ORDER.filter((k) => plan.rows[k] !== false).map((k) => (
+          {PLAN_ROW_ORDER.filter(
+            (k) => planRowAllowedForMarketing(k) && plan.rows[k] !== false
+          ).map((k) => (
             <li key={k} className="flex gap-3">
               <span aria-hidden="true" className="mt-2 h-px w-3 shrink-0 bg-[var(--ds-accent-line)]" />
               <span>
@@ -110,7 +113,7 @@ export function PricingSection({
               </tr>
             </thead>
             <tbody>
-              {PLAN_ROW_ORDER.map((k) => (
+              {PLAN_ROW_ORDER.filter((k) => planRowAllowedForMarketing(k)).map((k) => (
                 <tr key={k} className="border-b border-[var(--ds-line)]">
                   <th scope="row" className="py-4 pr-4 font-normal text-[var(--ds-mute)]">
                     {PLAN_ROW_LABELS[k]}

@@ -96,8 +96,14 @@ export function RadarOpportunityCard({
   const effectiveSqm = resolveListingSqm(sqm, title);
   const feedRent =
     rentEst != null && Number.isFinite(rentEst) ? rentEst : null;
+  const displayRoiEarly =
+    roi != null && Number.isFinite(roi) ? roi : summary?.roi.grossRoiPct ?? null;
   const displayRent =
-    feedRent ?? summary?.roi.rentEstMonthly ?? null;
+    feedRent ??
+    summary?.roi.rentEstMonthly ??
+    (displayRoiEarly != null && price >= 28_000
+      ? Math.round((price * displayRoiEarly) / 100 / 12)
+      : null);
   const displayRoi =
     roi != null && Number.isFinite(roi)
       ? roi
@@ -418,12 +424,14 @@ export function RadarOpportunityCard({
             >
               {displayRoi.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %
             </span>
-            {displayRent != null && (
+            {displayRent != null && displayRent >= 150 && (
               <span
-                className="sr-only"
+                className="ml-1 tabular-nums font-semibold text-ink-muted"
                 data-testid="card-rent-eur"
                 data-rent-eur={String(Math.round(displayRent))}
-              />
+              >
+                · {Math.round(displayRent).toLocaleString("es-ES")} €/mes
+              </span>
             )}
           </p>
         )}

@@ -22,7 +22,11 @@ export function formatOfficialMetricValue(source: string, metrics: Record<string
     return `${Math.round(Number(metrics.urban_land_price_m2_eur)).toLocaleString("es-ES")} €/m² suelo`;
   }
   if (metrics.transactions != null && metrics.transaction_value_eur_m != null) {
-    return `${Number(metrics.transactions).toLocaleString("es-ES")} op. · ${Number(metrics.transaction_value_eur_m).toLocaleString("es-ES", { maximumFractionDigits: 1 })} M€`;
+    const volM = Number(metrics.transaction_value_eur_m);
+    if (Number.isFinite(volM) && volM > 0) {
+      return `${Number(metrics.transactions).toLocaleString("es-ES")} op. · ${volM.toLocaleString("es-ES", { maximumFractionDigits: 1 })} M€`;
+    }
+    return `${Number(metrics.transactions).toLocaleString("es-ES")} operaciones`;
   }
   if (metrics.transactions != null) {
     return `${Number(metrics.transactions).toLocaleString("es-ES")} operaciones`;

@@ -432,7 +432,11 @@ export function ListingResumenPanel({
         )}
 
         {/* ── Demografía ── */}
-        {!("note" in summary.demographics) && (
+        {!("note" in summary.demographics) &&
+          (summary.demographics.population != null ||
+            summary.demographics.meanNetIncomeEur != null ||
+            summary.demographics.tertiaryEducationPct != null ||
+            summary.demographics.unemploymentPct != null) && (
         <MetricSection title="Entorno (INE)">
             <>
               <div className="grid grid-cols-2 gap-2 pb-1">

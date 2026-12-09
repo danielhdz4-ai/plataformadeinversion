@@ -10,8 +10,24 @@ export type MapBboxRow = {
   rent_confidence?: string | null;
 };
 
-export const MAP_LISTINGS_LIMIT = 500;
-export const MAP_LISTINGS_FETCH = 1000;
+export const MAP_LISTINGS_LIMIT = 200;
+export const MAP_LISTINGS_FETCH = 400;
+
+/** ~grados²; bbox de toda España supera esto → timeout en RPC. */
+export const MAP_BBOX_MAX_AREA_DEG2 = 85;
+export const MAP_BBOX_MAX_SPAN_DEG = 18;
+
+export function bboxTooLargeForMap(bbox: {
+  minLng: number;
+  minLat: number;
+  maxLng: number;
+  maxLat: number;
+}): boolean {
+  const spanLng = Math.abs(bbox.maxLng - bbox.minLng);
+  const spanLat = Math.abs(bbox.maxLat - bbox.minLat);
+  if (spanLng > MAP_BBOX_MAX_SPAN_DEG || spanLat > MAP_BBOX_MAX_SPAN_DEG) return true;
+  return spanLng * spanLat > MAP_BBOX_MAX_AREA_DEG2;
+}
 
 export const MAP_PORTALS = [
   "kelify",

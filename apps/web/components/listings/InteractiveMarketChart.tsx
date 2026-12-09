@@ -136,17 +136,7 @@ export function InteractiveMarketChart({
   ];
 
   if (!chartRenderable && opsPoints.length < 2) {
-    return (
-      <section className="brasa-card px-5 py-4">
-        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
-          Evolución de mercado
-        </p>
-        <p className="mt-2 text-sm text-ink-muted">
-          {priceEvolution.sourceLabel ??
-            "Sin histórico suficiente en este CP para mostrar evolución mensual."}
-        </p>
-      </section>
-    );
+    return null;
   }
 
   return (
@@ -171,7 +161,10 @@ export function InteractiveMarketChart({
               <span className="ml-1 text-sm font-semibold text-ink-muted">{unit}</span>
             </p>
           )}
-          {changePct != null && series !== "ops" && (
+          {changePct != null &&
+            series !== "ops" &&
+            Number.isFinite(changePct) &&
+            Math.abs(changePct) >= 0.1 && (
             <p
               className={`text-sm font-bold tabular-nums ${
                 changePct >= 0 ? "text-lime" : "text-ink"
@@ -205,11 +198,7 @@ export function InteractiveMarketChart({
         ))}
       </div>
 
-      {coords.length < 2 ? (
-        <p className="px-5 py-12 text-sm text-ink-muted">
-          Sin histórico suficiente. Importa datos del Portal del Notariado para este CP.
-        </p>
-      ) : (
+      {coords.length < 2 ? null : (
         <div
           className="relative px-2 pb-4 pt-2"
           onMouseLeave={() => setHover(null)}

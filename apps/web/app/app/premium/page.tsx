@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { AppScrollPage } from "@/components/app/AppScrollPage";
 import { StripeCheckoutButton } from "@/components/app/StripeCheckoutButton";
 import { PLAN_LIST, PLAN_ROW_LABELS, PLAN_ROW_ORDER, parsePlanParam, type PlanId } from "@/lib/plans";
+import { planRowAllowedForMarketing } from "@/lib/plans-implemented";
 import { useSession } from "@/lib/ui/use-session";
 
 function PlansView() {
@@ -47,7 +48,9 @@ function PlansView() {
                 </p>
                 <p className="mt-2 text-sm text-ink-muted">{p.tagline}</p>
                 <ul className="mt-4 space-y-2 text-sm text-ink">
-                  {PLAN_ROW_ORDER.filter((k) => p.rows[k] !== false).map((k) => (
+                  {PLAN_ROW_ORDER.filter(
+                    (k) => planRowAllowedForMarketing(k) && p.rows[k] !== false
+                  ).map((k) => (
                     <li key={k} className="flex gap-2">
                       <span className="text-lime" aria-hidden>
                         ✓

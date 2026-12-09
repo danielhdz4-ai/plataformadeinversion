@@ -1,5 +1,8 @@
 import { primaryCatalogCount } from "@/lib/catalog/canonical-stats";
-import { fetchCatalogStatsReliable } from "@/lib/catalog/fetch-catalog-stats.server";
+import {
+  fetchCatalogStatsReliable,
+  peekLastGoodCatalogStats,
+} from "@/lib/catalog/fetch-catalog-stats.server";
 import { NextResponse } from "next/server";
 
 export const revalidate = 300;
@@ -25,7 +28,21 @@ export async function GET() {
       stale.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=600");
       return stale;
     }
-    return NextResponse.json({ error: "catalog_stats_failed" }, { status: 500 });
+    const last = peekLastGoodCatalogStats();
+    if (last) {
+      const stale = NextResponse.json({
+        ...last,
+        primaryCount: primaryCatalogCount(last),
+        generatedAt: new Date().toISOString(),
+        stale: true,
+      });
+      stale.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=600");
+      return stale;
+    }
+    return NextResponse.json(
+      { error: "catalog_stats_failed", stale: false },
+      { status: 503 }
+    );
   }
   const body: CatalogStatsBody = {
     ...stats,

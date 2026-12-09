@@ -76,6 +76,7 @@ export async function GET(req: NextRequest) {
             p_listing_id: sample.id,
             max_m: 1200,
             lim: 1,
+            fresh_days: 7,
           });
           spatialRpcReady = !rpcErr;
           if (rpcErr) spatialRpcError = rpcErr.message;

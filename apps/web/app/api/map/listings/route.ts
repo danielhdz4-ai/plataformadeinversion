@@ -8,7 +8,10 @@ import {
   interleaveByPortal,
 } from "@/lib/map/balance-listings-by-portal";
 import {
+  bboxTooLargeForMap,
   loadMapListingsInBbox,
+  MAP_BBOX_MAX_AREA_DEG2,
+  MAP_BBOX_MAX_SPAN_DEG,
   MAP_LISTINGS_FETCH,
   MAP_LISTINGS_LIMIT,
   type MapBboxRow,
@@ -50,6 +53,16 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  if (bboxTooLargeForMap({ minLng, minLat, maxLng, maxLat })) {
+    return NextResponse.json({
+      features: [],
+      hint: "bbox_demasiado_grande",
+      maxSpanDeg: MAP_BBOX_MAX_SPAN_DEG,
+      maxAreaDeg2: MAP_BBOX_MAX_AREA_DEG2,
+      degraded: true,
+    });
+  }
+
   const mapFiltersEarly = parseMapListingFilterParams(p);
 
   const { rows: loadedRows, error: loadError } = await loadMapListingsInBbox(
@@ -72,13 +85,18 @@ export async function GET(req: NextRequest) {
   if (loadError) {
     const stale = mapPayloadCache.get();
     if (stale) {
-      const degraded = NextResponse.json({ ...stale, stale: true });
+      const degraded = NextResponse.json({ ...stale, stale: true, degraded: true });
       degraded.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=300");
       return degraded;
     }
     return NextResponse.json(
-      { error: publicDbError("api/map/listings", loadError), code: "DB" },
-      { status: 500 }
+      {
+        features: [],
+        error: publicDbError("api/map/listings", loadError),
+        code: "DB",
+        degraded: true,
+      },
+      { status: 200 }
     );
   }
 
@@ -127,7 +145,16 @@ export async function GET(req: NextRequest) {
       );
     } catch (e) {
       const message = e instanceof Error ? e.message : "Meta fetch failed";
-      return NextResponse.json({ error: message, code: "DB" }, { status: 500 });
+      const stale = mapPayloadCache.get();
+      if (stale) {
+        const degraded = NextResponse.json({ ...stale, stale: true, degraded: true });
+        degraded.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=300");
+        return degraded;
+      }
+      return NextResponse.json(
+        { features: [], error: message, code: "DB", degraded: true },
+        { status: 200 }
+      );
     }
   }
   const metaMap = new Map(meta.map((m) => [m.id, m]));
