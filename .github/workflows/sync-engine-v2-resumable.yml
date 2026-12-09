@@ -1,0 +1,50 @@
+name: Sync engine v2 resumable
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_offset:
+        description: "ENGINE_SYNC_OFFSET inicial (0 o último nextOffset)"
+        required: false
+        default: "0"
+      skip_backfill:
+        description: "Solo sync, sin listable-audit-backfill"
+        required: false
+        default: "false"
+  schedule:
+    # Reprende datos si alguien disparó a medias; lotes pequeños
+    - cron: "30 4 * * 0"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install @supabase/supabase-js
+      - name: Sync v2 + backfill (reintentos)
+        run: node scripts/jobs/run-engine-v2-publish-pipeline.mjs --apply
+        env:
+          ENGINE_VERSION: v2-shadow-0.4.2
+          ENGINE_SYNC_OFFSET: ${{ github.event.inputs.start_offset || '0' }}
+          ENGINE_SYNC_LIMIT: "40"
+          ENGINE_SYNC_MAX_PAGES: "25"
+          ENGINE_SYNC_ROUNDS: "500"
+          LISTABLE_BACKFILL_PAGE: "100"
+          LISTABLE_BACKFILL_MAX_SCAN: "3000"
+          LISTABLE_BACKFILL_ROUNDS: "400"
+          SKIP_LISTABLE_BACKFILL: ${{ github.event.inputs.skip_backfill == 'true' && '1' || '0' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Conteos listable
+        if: success()
+        run: node scripts/jobs/report-listable-counts.mjs || true
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

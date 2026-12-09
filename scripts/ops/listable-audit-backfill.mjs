@@ -16,6 +16,8 @@ if (!url || !key) {
 const mode = process.argv.includes("--apply") ? "apply" : "audit";
 const supabase = createClient(url, key);
 const pageSize = Number(process.env.LISTABLE_BACKFILL_PAGE ?? 150);
+const backfillStart = Number(process.env.LISTABLE_BACKFILL_OFFSET ?? "0");
+const maxScanThisRun = Number(process.env.LISTABLE_BACKFILL_MAX_SCAN ?? "0");
 
 const SELECT =
   "id, price, sqm, title, property_kind, thumbnail_url, source_portal, opportunity_score, opportunity_discount_pct, opportunity_valuation_mid, opportunity_engine_version, opportunity_discount_verified, opportunity_data_confidence, opportunity_needs_review, is_listable, listing_investment(rent_est, roi_gross, rent_confidence, comparables_count)";
@@ -46,7 +48,12 @@ function bumpFail(fails) {
   }
 }
 
-for (let from = 0; ; from += pageSize) {
+function emitListableCheckpoint(payload) {
+  console.log("LISTABLE_CHECKPOINT", JSON.stringify(payload));
+}
+
+try {
+for (let from = backfillStart; ; from += pageSize) {
   const { data: rows, error } = await supabase
     .from("listings")
     .select(SELECT)
@@ -124,6 +131,11 @@ for (let from = 0; ; from += pageSize) {
   if (from % 4000 === 0 && from > 0) {
     console.error(`… ${stats.scanned} filas`);
   }
+  if (maxScanThisRun > 0 && stats.scanned >= maxScanThisRun) {
+    emitListableCheckpoint({ status: "partial", nextOffset: from + pageSize, ...stats });
+    console.log(JSON.stringify(stats, null, 2));
+    process.exit(0);
+  }
   if (rows.length < pageSize) break;
 }
 
@@ -138,7 +150,14 @@ if (mode === "apply") {
 }
 
 stats.failCountsSorted = Object.entries(stats.failCounts).sort((a, b) => b[1] - a[1]);
+emitListableCheckpoint({ status: "done", nextOffset: null, ...stats });
 console.log(JSON.stringify(stats, null, 2));
+} catch (e) {
+  const message = e instanceof Error ? e.message : String(e);
+  console.error("listable-audit-backfill error:", message);
+  emitListableCheckpoint({ status: "error", message, ...stats });
+  process.exit(1);
+}
 
 function chunks(arr, n) {
   const out = [];
