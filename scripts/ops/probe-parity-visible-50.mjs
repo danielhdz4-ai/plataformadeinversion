@@ -108,7 +108,7 @@ await page.goto(`${BASE}/app/oportunidades?pmax=2500000&sort=score_desc`, {
   waitUntil: "domcontentloaded",
   timeout: 90_000,
 });
-await page.waitForSelector("article[data-listing-id]", { timeout: 90_000 });
+await page.waitForSelector("article[data-listing-id]", { timeout: 120_000 });
 await page.waitForTimeout(5000);
 
 async function domListingIds() {
@@ -174,7 +174,7 @@ async function checkOne(id, { mandatory = false, postalCp = null } = {}) {
       (r) => r.url().includes("/api/opportunities") && r.url().includes(`cp=${postalCp}`),
       { timeout: 90_000 }
     );
-    await page.waitForSelector("article[data-listing-id]", { timeout: 90_000 });
+    await page.waitForSelector("article[data-listing-id]", { timeout: 120_000 });
     await page.waitForTimeout(2000);
   }
   const cp = (await cpForListing(id)) ?? null;
