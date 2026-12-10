@@ -49,3 +49,38 @@ export async function fetchCatalogStatsReliable(
 export function peekLastGoodCatalogStats(): CanonicalCatalogStats | null {
   return lastGoodCatalogStats;
 }
+
+/** Fallback rápido (COUNT) cuando `catalog_stats` RPC hace timeout bajo carga. */
+export async function fetchCatalogStatsLiteFallback(): Promise<CanonicalCatalogStats | null> {
+  try {
+    const admin = createAdminClient();
+    const saleQ = () =>
+      admin
+        .from("listings")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "active")
+        .eq("operation", "sale");
+    const since7d = new Date(Date.now() - 7 * 86400000).toISOString();
+    const [saleRes, analysisRes, verifiedRes, qualifiedRes, newRes] = await Promise.all([
+      saleQ(),
+      saleQ().not("opportunity_score", "is", null).gt("opportunity_score", 0),
+      saleQ().eq("opportunity_discount_verified", true),
+      saleQ().eq("is_listable", true),
+      saleQ().gte("scraped_at", since7d),
+    ]);
+    if (saleRes.error) return null;
+    const prior = peekLastGoodCatalogStats();
+    const body: CanonicalCatalogStats = {
+      saleActiveTotal: saleRes.count ?? 0,
+      withAnalysis: analysisRes.count ?? 0,
+      verifiedDiscount: verifiedRes.count ?? 0,
+      new7d: newRes.count ?? prior?.new7d ?? 0,
+      opportunitiesQualified: qualifiedRes.count ?? 0,
+      municipalities: prior?.municipalities ?? 0,
+    };
+    lastGoodCatalogStats = body;
+    return body;
+  } catch {
+    return null;
+  }
+}

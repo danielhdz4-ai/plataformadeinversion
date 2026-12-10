@@ -104,6 +104,7 @@ const FEED_DISCOUNT_MIN = 4;
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 const LISTING_SELECT = `
   id, title, price, sqm, city, postal_code, ccaa, geocode_quality, source_portal, source_url,

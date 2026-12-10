@@ -1,5 +1,6 @@
 import { primaryCatalogCount } from "@/lib/catalog/canonical-stats";
 import {
+  fetchCatalogStatsLiteFallback,
   fetchCatalogStatsReliable,
   peekLastGoodCatalogStats,
 } from "@/lib/catalog/fetch-catalog-stats.server";
@@ -38,6 +39,20 @@ export async function GET() {
       });
       stale.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=600");
       return stale;
+    }
+    const lite = await fetchCatalogStatsLiteFallback();
+    if (lite) {
+      const body: CatalogStatsBody = {
+        ...lite,
+        primaryCount: primaryCatalogCount(lite),
+        generatedAt: new Date().toISOString(),
+        stale: true,
+        degraded: true,
+      };
+      memCache = { body, at: now };
+      const res = NextResponse.json(body);
+      res.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=600");
+      return res;
     }
     return NextResponse.json(
       { error: "catalog_stats_failed", stale: false },
