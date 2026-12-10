@@ -4,7 +4,12 @@
  * node scripts/launch-gate.mjs
  */
 import { spawn } from "node:child_process";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const envFile = join(repoRoot, "apps/web/.env.local");
 
 const BASE = (process.env.QA_BASE_URL ?? process.env.BASE_URL ?? "https://radarinversion.com").replace(
   /\/$/,
@@ -120,7 +125,8 @@ async function checkG1() {
 
 async function runQaRealism() {
   return new Promise((resolve) => {
-    const child = spawn("node", ["scripts/qa-realism.mjs"], {
+    const child = spawn(process.execPath, ["--env-file", envFile, "scripts/qa-realism.mjs"], {
+      cwd: repoRoot,
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, QA_BASE_URL: BASE },
     });
@@ -228,7 +234,8 @@ async function checkG9() {
 
 function runNode(script, extraEnv = {}) {
   return new Promise((resolve) => {
-    const child = spawn("node", [script], {
+    const child = spawn(process.execPath, ["--env-file", envFile, script], {
+      cwd: repoRoot,
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, QA_BASE_URL: BASE, ...extraEnv },
     });
