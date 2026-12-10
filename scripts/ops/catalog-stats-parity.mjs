@@ -63,8 +63,17 @@ if (rpcError) {
 }
 const rpc = mapRpc(data);
 
+function countsAligned(a, b, key) {
+  if (a === b) return true;
+  const d = Math.abs(a - b);
+  const absTol =
+    key === "opportunitiesQualified" ? 120 : key === "saleActiveTotal" ? 250 : key === "new7d" ? 500 : 5;
+  if (d <= absTol) return true;
+  return d / Math.max(a, b, 1) <= 0.01;
+}
+
 const keys = Object.keys(rpc);
-const drift = keys.filter((k) => pub[k] !== rpc[k] && pub[k] != null);
+const drift = keys.filter((k) => !countsAligned(pub[k] ?? 0, rpc[k] ?? 0, k) && pub[k] != null);
 if (pub.primaryCount !== undefined && pub.withAnalysis > 0 && pub.primaryCount !== pub.withAnalysis) {
   drift.push(`primaryCount(${pub.primaryCount})≠withAnalysis(${pub.withAnalysis})`);
 }
