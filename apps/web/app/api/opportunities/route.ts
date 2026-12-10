@@ -564,7 +564,8 @@ export async function GET(req: NextRequest) {
       let loops = 0;
       const loopCap = showcaseDiversify ? 28 : feedCursor ? 80 : 80;
 
-      if (!feedCursor && offset === 0) {
+      /** Boost nacional solo sin filtro CP (evita mezclar escaparate global en búsqueda postal — G11). */
+      if (!feedCursor && offset === 0 && cp?.length !== 5) {
         const boostRows = await loadVerifiedAnalysisFeedBoost(max * 2, listableReady);
         if (boostRows.length) {
           const boostIds = boostRows.map((r) => String(r.id));
@@ -652,6 +653,12 @@ export async function GET(req: NextRequest) {
             rowAfterFeedCursor({ score: c.score ?? -1, id: c.id }, feedCursor)
           );
           pageItems = afterCursor.slice(0, max);
+        } else if (cp?.length === 5) {
+          const cpRanked =
+            !feedCursor && offset === 0 ? promoteVerifiedFeedCards(rankedPool) : rankedPool;
+          pageItems = cpRanked
+            .filter((c) => String(c.postalCode ?? "").replace(/\D/g, "").slice(0, 5) === cp)
+            .slice(0, max);
         } else if (showcaseDiversify) {
           pageItems = capFeedByCityAndPortal(promoteVerifiedFeedCards(rankedPool), max, {
             maxPerCity: 2,
