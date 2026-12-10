@@ -95,7 +95,11 @@ await page.locator('button[type="submit"]').first().click();
 await page.waitForURL(/\/app\//, { timeout: 90_000 });
 await page.waitForTimeout(2000);
 
-const ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json();
+let ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json();
+for (let i = 0; ent.planId !== "plus" && i < 12; i++) {
+  await page.waitForTimeout(1500);
+  ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json();
+}
 if (ent.planId !== "plus") throw new Error(`entitlements plan=${ent.planId}`);
 
 const feedCollect = await collectFeedIds(page, 48);
