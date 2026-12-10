@@ -22,7 +22,7 @@ export async function loadVerifiedAnalysisFeedBoost(
   if (aErr || !analysisRows?.length) return [];
 
   const ids = analysisRows.map((r) => r.listing_id as string);
-  let q = admin
+  const baseQ = admin
     .from("listings")
     .select(LISTABLE_FEED_SELECT)
     .eq("status", "active")
@@ -30,10 +30,9 @@ export async function loadVerifiedAnalysisFeedBoost(
     .in("id", ids)
     .not("thumbnail_url", "is", null)
     .neq("thumbnail_url", "");
-  if (listableReady) {
-    q = withListableFilter(q, true);
-  }
-  const { data: listings, error: lErr } = await q;
+  const { data: listings, error: lErr } = await (listableReady
+    ? withListableFilter(baseQ, true)
+    : baseQ);
   if (lErr || !listings?.length) return [];
 
   const order = new Map(ids.map((id, i) => [id, i]));
