@@ -1,6 +1,5 @@
 import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
 import { loadAnalysisByListingIds } from "@/lib/engine-v2/load-analysis-map";
-import { withListableFilter } from "@/lib/listing/listable-column-ready";
 import { LISTABLE_FEED_SELECT, type ListableFeedRow } from "@/lib/listing/listable-feed.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -22,17 +21,24 @@ export async function loadVerifiedAnalysisFeedBoost(
   if (aErr || !analysisRows?.length) return [];
 
   const ids = analysisRows.map((r) => r.listing_id as string);
-  const baseQ = admin
-    .from("listings")
-    .select(LISTABLE_FEED_SELECT)
-    .eq("status", "active")
-    .eq("operation", "sale")
-    .in("id", ids)
-    .not("thumbnail_url", "is", null)
-    .neq("thumbnail_url", "");
-  const { data: listings, error: lErr } = await (listableReady
-    ? withListableFilter(baseQ, true)
-    : baseQ);
+  const { data: listings, error: lErr } = listableReady
+    ? await admin
+        .from("listings")
+        .select(LISTABLE_FEED_SELECT)
+        .eq("status", "active")
+        .eq("operation", "sale")
+        .eq("is_listable", true)
+        .in("id", ids)
+        .not("thumbnail_url", "is", null)
+        .neq("thumbnail_url", "")
+    : await admin
+        .from("listings")
+        .select(LISTABLE_FEED_SELECT)
+        .eq("status", "active")
+        .eq("operation", "sale")
+        .in("id", ids)
+        .not("thumbnail_url", "is", null)
+        .neq("thumbnail_url", "");
   if (lErr || !listings?.length) return [];
 
   const order = new Map(ids.map((id, i) => [id, i]));
