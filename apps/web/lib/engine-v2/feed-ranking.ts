@@ -120,14 +120,29 @@ function trustedVerifiedG2(card: FeedCard): boolean {
   );
 }
 
-/** Descuento/valoración visibles; «verificado» solo G2; si no, estimado y score ≤ 69. */
+/** Descuento/valoración visibles; «verificado» solo G2; legacy sin v2 → score ≤ 69 si parece inflado. */
 export function applyPublicFeedDisplayPolicy<T extends FeedCard>(card: T): T {
-  if (trustedVerifiedG2(card)) {
-    if (cardHasSyncedEngineV2(card)) {
-      const synced = applySyncedV2FeedPolicy(card);
-      return (synced ?? card) as T;
+  if (card.scoreVersion === ACTIVE_ENGINE_VERSION) {
+    if (trustedVerifiedG2(card)) {
+      if (cardHasSyncedEngineV2(card)) {
+        const synced = applySyncedV2FeedPolicy(card);
+        return (synced ?? card) as T;
+      }
+      return card;
     }
-    return card;
+    let score = card.engineScore ?? card.score;
+    if (score != null && score > UNVERIFIED_SCORE_CAP) {
+      score = UNVERIFIED_SCORE_CAP;
+    }
+    return {
+      ...card,
+      score,
+      engineScore: card.engineScore ?? score,
+      discountPct: card.discountPct,
+      valuationMid: card.valuationMid,
+      discountVerified: false,
+      needsReview: Boolean(card.needsReview),
+    };
   }
 
   const boldDiscount = (card.discountPct ?? 0) >= BOLD_DISCOUNT_PCT;

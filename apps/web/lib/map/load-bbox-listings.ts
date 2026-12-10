@@ -90,11 +90,12 @@ export async function loadMapListingsInBbox(
       max_lat: bbox.maxLat,
       max_rows: MAP_LISTINGS_FETCH,
     });
-    if (error) return { rows: [], error: error.message };
-    const rows = ((data ?? []) as MapBboxRow[]).filter(
-      (r) => r.price >= priceMin && r.price <= priceMax
-    );
-    return { rows: rows.slice(0, MAP_LISTINGS_LIMIT) };
+    if (!error) {
+      const rows = ((data ?? []) as MapBboxRow[]).filter(
+        (r) => r.price >= priceMin && r.price <= priceMax
+      );
+      return { rows: rows.slice(0, MAP_LISTINGS_LIMIT) };
+    }
   }
 
   const batches = await Promise.all(

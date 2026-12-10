@@ -3,7 +3,7 @@ import {
   feedOpportunityTriple,
   opportunityMetricsFromCanonicalCard,
 } from "@/lib/engine-v2/canonical-opportunity";
-import type { ListingAnalysisRow } from "@/lib/engine-v2/load-analysis-map";
+import { applyAnalysisToCard, type ListingAnalysisRow } from "@/lib/engine-v2/load-analysis-map";
 import { applyPublicFeedDisplayPolicy, type FeedCard } from "@/lib/engine-v2/feed-ranking";
 import { buildListingSummary } from "@/lib/listing/build-summary";
 import type { OpportunityMetrics } from "@/lib/listing/opportunity-metrics";
@@ -143,7 +143,11 @@ export function getListingPublicViewFromRow(
   const row = listingRowForFeedFromDb(listing);
   const full = listingRowToFeedCard(row);
   const { feedCard: rawCard, summaryOpportunity } = feedOpportunityTriple(row, analysis);
-  const card = applyPublicFeedDisplayPolicy(mergePolicyOntoFeedCard(full, rawCard));
+  const merged =
+    analysis != null
+      ? applyAnalysisToCard(full, analysis)
+      : mergePolicyOntoFeedCard(full, rawCard);
+  const card = applyPublicFeedDisplayPolicy(merged);
   return {
     id: row.id,
     card,

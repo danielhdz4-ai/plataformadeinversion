@@ -92,6 +92,7 @@ export type OpportunityFeedListingCard = FeedCard & {
   sourcePortal: string | null;
   sourceUrl: string | null;
   thumbnailUrl: string | null;
+  thumbnail_url?: string | null;
   scrapedAt: string | null;
   propertyKind: string | null;
   rentEst: number | null;
@@ -136,6 +137,7 @@ export function listingRowToFeedCard(r: ListingRowForFeedCard): OpportunityFeedL
     sourcePortal: r.source_portal as string | null,
     sourceUrl: r.source_url as string | null,
     thumbnailUrl: r.thumbnail_url as string | null,
+    thumbnail_url: r.thumbnail_url as string | null,
     scrapedAt: r.scraped_at as string | null,
     propertyKind,
     roi,

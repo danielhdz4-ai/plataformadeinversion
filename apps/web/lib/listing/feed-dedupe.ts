@@ -61,7 +61,9 @@ export function dedupeFeedCards<T extends FeedDedupeCard>(cards: T[]): T[] {
 const CITY_CAP_DEFAULT = 12;
 const PORTAL_CAP_DEFAULT = 28;
 /** Máximo ~40 % del lote por portal (Prompt 22 — diversidad portadas). */
-export const PORTAL_CAP_FRACTION = 0.4;
+export const PORTAL_CAP_FRACTION = 0.28;
+/** Kelify domina ingestion; tope explícito en primera página. */
+export const KELIFY_CAP_FRACTION = 0.22;
 
 /** Tope por ciudad y portal en escaparate nacional. */
 export function capFeedByCityAndPortal<T extends FeedDedupeCard>(
@@ -80,6 +82,8 @@ export function capFeedByCityAndPortal<T extends FeedDedupeCard>(
     const city = normalizeMunicipalityLabel(c.city ?? "unknown");
     const portal = String(c.sourcePortal ?? "unknown").toLowerCase();
     if ((cityCount.get(city) ?? 0) >= maxCity) continue;
+    const kelifyCap = Math.max(6, Math.floor(limit * KELIFY_CAP_FRACTION));
+    if (portal === "kelify" && (portalCount.get(portal) ?? 0) >= kelifyCap) continue;
     if ((portalCount.get(portal) ?? 0) >= maxPortal) continue;
     out.push(c);
     cityCount.set(city, (cityCount.get(city) ?? 0) + 1);

@@ -27,8 +27,12 @@ export async function loadVerifiedAnalysisFeedBoost(
     .select(LISTABLE_FEED_SELECT)
     .eq("status", "active")
     .eq("operation", "sale")
-    .in("id", ids);
-  q = withListableFilter(q, listableReady);
+    .in("id", ids)
+    .not("thumbnail_url", "is", null)
+    .neq("thumbnail_url", "");
+  if (listableReady) {
+    q = withListableFilter(q, true);
+  }
   const { data: listings, error: lErr } = await q;
   if (lErr || !listings?.length) return [];
 

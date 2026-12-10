@@ -35,6 +35,17 @@ function verifiedRank(c: FeedRankCard): number {
 }
 
 /** Orden escaparate: verificados → score motor (sin cap UI) → descuento → ROI → id. */
+/** Verificados v2 al frente sin perder el orden relativo dentro de cada grupo. */
+export function promoteVerifiedFeedCards<T extends FeedRankCard>(cards: T[]): T[] {
+  const verified: T[] = [];
+  const rest: T[] = [];
+  for (const c of cards) {
+    if (c.discountVerified && c.scoreVersion === ACTIVE_ENGINE_VERSION) verified.push(c);
+    else rest.push(c);
+  }
+  return [...verified, ...rest];
+}
+
 export function compareFeedRank(a: FeedRankCard, b: FeedRankCard): number {
   const av = verifiedRank(a);
   const bv = verifiedRank(b);

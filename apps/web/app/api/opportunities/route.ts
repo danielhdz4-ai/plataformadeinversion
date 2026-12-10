@@ -58,6 +58,7 @@ import {
 import { applyPublicFeedDisplayPolicy } from "@/lib/engine-v2/feed-ranking";
 import {
   compareFeedRank,
+  promoteVerifiedFeedCards,
   decodeFeedCursor,
   encodeFeedCursor,
   rowAfterFeedCursor,
@@ -652,12 +653,16 @@ export async function GET(req: NextRequest) {
           );
           pageItems = afterCursor.slice(0, max);
         } else if (showcaseDiversify) {
-          pageItems = capFeedByCityAndPortal(rankedPool, max, {
+          pageItems = capFeedByCityAndPortal(promoteVerifiedFeedCards(rankedPool), max, {
             maxPerCity: 2,
-            maxPortalFraction: 0.4,
+            maxPortalFraction: 0.28,
           });
         } else {
-          pageItems = rankedPool.slice(0, max);
+          pageItems = capFeedByCityAndPortal(
+            !feedCursor && offset === 0 ? promoteVerifiedFeedCards(rankedPool) : rankedPool,
+            max,
+            { maxPortalFraction: 0.28 }
+          );
         }
         const pageReady = pageItems.length >= max || feedExhausted;
         if (pageReady) break;

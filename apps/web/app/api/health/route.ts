@@ -78,8 +78,18 @@ export async function GET(req: NextRequest) {
             lim: 1,
             fresh_days: 7,
           });
-          spatialRpcReady = !rpcErr;
-          if (rpcErr) spatialRpcError = rpcErr.message;
+          if (!rpcErr) {
+            spatialRpcReady = true;
+          } else {
+            const legacy = await admin.rpc("rent_comparables_near", {
+              p_listing_id: sample.id,
+              max_m: 1200,
+              lim: 1,
+            });
+            spatialRpcReady = !legacy.error;
+            if (legacy.error) spatialRpcError = legacy.error.message;
+            else spatialRpcError = `legacy_3arg_ok: ${rpcErr.message}`;
+          }
         } else {
           spatialRpcError = "no_sale_listing_with_geom";
         }
