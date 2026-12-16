@@ -27,6 +27,12 @@ import { publicDbError } from "@/lib/ops/db-api-errors";
 import { createMemoryStaleCache } from "@/lib/ops/memory-stale-cache";
 
 const mapPayloadCache = createMemoryStaleCache<{ features: unknown[]; totalBeforeFilter?: number }>();
+const bboxResponseCache = new Map<
+  string,
+  { at: number; payload: { features: unknown[]; totalBeforeFilter?: number } }
+>();
+const BBOX_CACHE_TTL_MS = 45_000;
+const BBOX_CACHE_MAX = 64;
 
 export async function GET(req: NextRequest) {
   const auth = await requireAppUser();
@@ -45,6 +51,14 @@ export async function GET(req: NextRequest) {
   const cpHint = p.get("cp")?.trim();
   if ([minLng, minLat, maxLng, maxLat].some((n) => Number.isNaN(n))) {
     return NextResponse.json({ error: "Invalid bbox", code: "VALIDATION" }, { status: 400 });
+  }
+
+  const bboxKey = `${minLng.toFixed(3)},${minLat.toFixed(3)},${maxLng.toFixed(3)},${maxLat.toFixed(3)},${zoom ?? ""},${cpHint ?? ""},${p.toString()}`;
+  const cachedBbox = bboxResponseCache.get(bboxKey);
+  if (cachedBbox && Date.now() - cachedBbox.at < BBOX_CACHE_TTL_MS) {
+    const hit = NextResponse.json(cachedBbox.payload);
+    hit.headers.set("Cache-Control", "private, s-maxage=45, stale-while-revalidate=120");
+    return hit;
   }
 
   if (!cpHint && zoom != null && zoom < EXPLORAR_MIN_ZOOM_FOR_BBOX) {
@@ -304,6 +318,11 @@ export async function GET(req: NextRequest) {
     totalBeforeFilter: mapFilters ? features.length : undefined,
   };
   mapPayloadCache.set(payload);
+  if (bboxResponseCache.size >= BBOX_CACHE_MAX) {
+    const oldest = bboxResponseCache.keys().next().value;
+    if (oldest) bboxResponseCache.delete(oldest);
+  }
+  bboxResponseCache.set(bboxKey, { at: Date.now(), payload });
   const res = NextResponse.json(payload);
   res.headers.set("Cache-Control", "private, s-maxage=45, stale-while-revalidate=120");
   return res;

@@ -81,8 +81,11 @@ console.log(JSON.stringify({ base: BASE, at: new Date().toISOString() }));
 await timed("health", () => page.request.get(`${BASE}/api/health`));
 await timed("health-lite", () => page.request.get(`${BASE}/api/health?lite=1`));
 await timed("feed-20", () => page.request.get(`${BASE}/api/opportunities?limit=20`));
+await timed("feed-20-r2", () => page.request.get(`${BASE}/api/opportunities?limit=20`));
 await timed("feed-100", () => page.request.get(`${BASE}/api/opportunities?limit=100`));
+await timed("feed-100-r2", () => page.request.get(`${BASE}/api/opportunities?limit=100`));
 await timed("map-madrid", () => page.request.get(`${BASE}/api/map/listings?${madrid}`));
+await timed("map-madrid-r2", () => page.request.get(`${BASE}/api/map/listings?${madrid}`));
 
 await browser.close();
 await admin.auth.admin.deleteUser(created.user.id).catch(() => {});

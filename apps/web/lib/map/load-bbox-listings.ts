@@ -25,7 +25,8 @@ export type MapBboxRow = {
 };
 
 export const MAP_LISTINGS_LIMIT = 200;
-export const MAP_LISTINGS_FETCH = 200;
+/** 1 sola consulta: 400 cubre el cupo de ciudad + portal sin segunda ronda. */
+export const MAP_LISTINGS_FETCH = 400;
 
 export function mapRowHasCardColumns(row: MapBboxRow): boolean {
   return row.source_portal != null || row.thumbnail_url != null || row.title != null;
@@ -112,7 +113,8 @@ export async function loadMapListingsInBbox(
       const rows = ((data ?? []) as MapBboxRow[]).filter(
         (r) => r.price >= priceMin && r.price <= priceMax
       );
-      return { rows: rows.slice(0, MAP_LISTINGS_LIMIT) };
+      // La RPC ya viene ordenada por ROI; si está truncada, el endpoint rebalancea portales.
+      return { rows };
     }
   }
 
