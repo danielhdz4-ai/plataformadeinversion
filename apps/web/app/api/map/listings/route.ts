@@ -1,5 +1,6 @@
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
+import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
@@ -10,6 +11,7 @@ import {
 import {
   bboxTooLargeForMap,
   loadMapListingsInBbox,
+  mapRowHasCardColumns,
   MAP_BBOX_MAX_AREA_DEG2,
   MAP_BBOX_MAX_SPAN_DEG,
   MAP_LISTINGS_FETCH,
@@ -86,7 +88,7 @@ export async function GET(req: NextRequest) {
     const stale = mapPayloadCache.get();
     if (stale) {
       const degraded = NextResponse.json({ ...stale, stale: true, degraded: true });
-      degraded.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=300");
+      degraded.headers.set("Cache-Control", "private, s-maxage=30, stale-while-revalidate=300");
       return degraded;
     }
     return NextResponse.json(
@@ -105,10 +107,9 @@ export async function GET(req: NextRequest) {
     rows = rows.filter((r) => (r.geocode_quality ?? 1) < 5);
   }
 
-  const ids = rows.map((row) => row.id);
   type ListingMetaRow = {
     id: string;
-    source_portal: string;
+    source_portal: string | null;
     title: string | null;
     source_url: string | null;
     city: string | null;
@@ -120,6 +121,9 @@ export async function GET(req: NextRequest) {
     scraped_at: string | null;
     is_opportunity: boolean | null;
     opportunity_score: number | null;
+    rent_est?: number | null;
+    rent_confidence?: string | null;
+    comparables_count?: number | null;
     listing_investment:
       | {
           rent_est: number | null;
@@ -134,21 +138,48 @@ export async function GET(req: NextRequest) {
       | null;
   };
 
-  let meta: ListingMetaRow[] = [];
-  if (ids.length > 0) {
+  const rpcHasCards = rows.length > 0 && mapRowHasCardColumns(rows[0]!);
+  type MetaLite = Omit<ListingMetaRow, "listing_investment"> & {
+    listing_investment?: ListingMetaRow["listing_investment"];
+  };
+  const metaMap = new Map<string, MetaLite>();
+  if (rpcHasCards) {
+    for (const row of rows) {
+      metaMap.set(row.id, {
+        id: row.id,
+        source_portal: row.source_portal ?? null,
+        title: row.title ?? null,
+        source_url: row.source_url ?? null,
+        city: row.city ?? null,
+        thumbnail_url: row.thumbnail_url ?? null,
+        bedrooms: row.bedrooms ?? null,
+        bathrooms: row.bathrooms ?? null,
+        sqm: row.sqm ?? null,
+        property_kind: row.property_kind ?? null,
+        scraped_at: row.scraped_at ?? null,
+        is_opportunity: row.is_opportunity ?? null,
+        opportunity_score: row.opportunity_score ?? null,
+        rent_est: row.rent_est ?? null,
+        rent_confidence: row.rent_confidence ?? null,
+        comparables_count: row.comparables_count ?? null,
+        listing_investment: null,
+      });
+    }
+  } else if (rows.length > 0) {
     try {
-      meta = await fetchListingRowsInChunks<ListingMetaRow>(
+      const meta = await fetchListingRowsInChunks<ListingMetaRow>(
         supabase,
         "listings",
         "id, source_portal, title, source_url, city, thumbnail_url, bedrooms, bathrooms, sqm, property_kind, scraped_at, is_opportunity, opportunity_score, listing_investment(rent_est, rent_confidence, comparables_count)",
-        ids
+        rows.map((row) => row.id)
       );
+      for (const m of meta) metaMap.set(m.id, m);
     } catch (e) {
       const message = e instanceof Error ? e.message : "Meta fetch failed";
       const stale = mapPayloadCache.get();
       if (stale) {
         const degraded = NextResponse.json({ ...stale, stale: true, degraded: true });
-        degraded.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=300");
+        degraded.headers.set("Cache-Control", "private, s-maxage=30, stale-while-revalidate=300");
         return degraded;
       }
       return NextResponse.json(
@@ -157,16 +188,15 @@ export async function GET(req: NextRequest) {
       );
     }
   }
-  const metaMap = new Map(meta.map((m) => [m.id, m]));
 
   const residentialRows = rows.filter((row) => {
-    const m = metaMap.get(row.id) as { property_kind?: string | null } | undefined;
-    return isResidentialPropertyKind(m?.property_kind);
+    const m = metaMap.get(row.id);
+    return isResidentialPropertyKind(m?.property_kind ?? null);
   });
 
   const balancedRows = balanceListingsByPortal(
     residentialRows,
-    (id) => (metaMap.get(id) as { source_portal?: string } | undefined)?.source_portal,
+    (id) => metaMap.get(id)?.source_portal ?? undefined,
     MAP_LISTINGS_LIMIT,
     MAP_LISTINGS_FETCH
   );
@@ -195,7 +225,7 @@ export async function GET(req: NextRequest) {
 
   const features: MapFeature[] = balancedRows.map(
     (row: MapBboxRow) => {
-      const m = metaMap.get(row.id) as Record<string, unknown> | undefined;
+      const m = metaMap.get(row.id) as ListingMetaRow | undefined;
       const inv = m?.listing_investment as
         | {
             rent_est?: number;
@@ -209,13 +239,27 @@ export async function GET(req: NextRequest) {
           }[]
         | null;
       const invRow = Array.isArray(inv) ? inv[0] : inv;
-      const rentRaw = invRow?.rent_est != null ? Number(invRow.rent_est) : null;
+      const metaRow = m;
+      const rentRaw =
+        row.rent_est != null
+          ? Number(row.rent_est)
+          : metaRow?.rent_est != null
+            ? Number(metaRow.rent_est)
+            : invRow?.rent_est != null
+              ? Number(invRow.rent_est)
+              : null;
       const rent = resolveRentEstMonthly(row.price, rentRaw);
-      const rentConfidence =
-        row.rent_confidence ?? invRow?.rent_confidence ?? null;
-      const roi = resolveDisplayGrossRoiPct(row.price, rent, row.roi_gross, {
+      const rentConfidence: string | null =
+        row.rent_confidence ?? metaRow?.rent_confidence ?? invRow?.rent_confidence ?? null;
+      const comps: number | null =
+        row.comparables_count ?? metaRow?.comparables_count ?? invRow?.comparables_count ?? null;
+      const roiRaw = resolveDisplayGrossRoiPct(row.price, rent, row.roi_gross, {
         rent_confidence: rentConfidence,
-        comparables_count: invRow?.comparables_count ?? null,
+        comparables_count: comps,
+      });
+      const roi = grossRoiForDisplay(roiRaw, rentConfidence, comps, {
+        salePrice: row.price,
+        rentEstMonthly: rent,
       });
       return {
         id: row.id,
@@ -225,22 +269,18 @@ export async function GET(req: NextRequest) {
         price: row.price,
         geocodeQuality: row.geocode_quality ?? null,
         rentConfidence,
-        source: (m?.source_portal as string) ?? null,
-        title: cleanListingTitle(m?.title as string, (m?.property_kind as string) ?? null),
-        sourceUrl: (m?.source_url as string) ?? null,
-        city: (m?.city as string) ?? null,
-        thumbnailUrl: (m?.thumbnail_url as string) ?? null,
-        bedrooms: (m?.bedrooms as number) ?? null,
-        bathrooms: (m?.bathrooms as number) ?? null,
-        sqm: resolveListingSqm(
-          (m?.sqm as number) ?? null,
-          (m?.title as string) ?? null
-        ),
+        source: m?.source_portal ?? null,
+        title: cleanListingTitle(m?.title ?? null, m?.property_kind ?? null),
+        sourceUrl: m?.source_url ?? null,
+        city: m?.city ?? null,
+        thumbnailUrl: m?.thumbnail_url ?? null,
+        bedrooms: m?.bedrooms ?? null,
+        bathrooms: m?.bathrooms ?? null,
+        sqm: resolveListingSqm(m?.sqm ?? null, m?.title ?? null),
         rentEst: rent ?? null,
-        scrapedAt: (m?.scraped_at as string) ?? null,
+        scrapedAt: m?.scraped_at ?? null,
         isOpportunity: Boolean(m?.is_opportunity),
-        opportunityScore:
-          m?.opportunity_score != null ? Number(m.opportunity_score) : null,
+        opportunityScore: m?.opportunity_score != null ? Number(m.opportunity_score) : null,
       };
     }
   );
@@ -265,6 +305,6 @@ export async function GET(req: NextRequest) {
   };
   mapPayloadCache.set(payload);
   const res = NextResponse.json(payload);
-  res.headers.set("Cache-Control", "private, max-age=45, stale-while-revalidate=120");
+  res.headers.set("Cache-Control", "private, s-maxage=45, stale-while-revalidate=120");
   return res;
 }

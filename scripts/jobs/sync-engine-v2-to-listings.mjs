@@ -125,6 +125,13 @@ for (;;) {
 }
 
 console.log("sync-engine-v2-to-listings TOTAL:", grandOk, "/", grandTotal);
+try {
+  const { data: refreshed, error: refreshErr } = await supabase.rpc("refresh_feed_showcase");
+  if (refreshErr) console.warn("refresh_feed_showcase:", refreshErr.message);
+  else console.log("refresh_feed_showcase:", refreshed);
+} catch (e) {
+  console.warn("refresh_feed_showcase skipped:", e instanceof Error ? e.message : e);
+}
 emitCheckpoint({ status: "done", nextOffset: offset, grandOk, grandTotal });
 } catch (e) {
   const message = e instanceof Error ? e.message : String(e);

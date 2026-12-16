@@ -1,13 +1,21 @@
-import { countListableTrue } from "@/lib/listing/backfill-listable.server";
 import { isListableColumnReady } from "@/lib/listing/listable-column-ready";
-import { probeSupabase, probeSupabaseLight, supabaseHostFromEnv } from "@/lib/ops/verify-supabase";
+import {
+  probeSpatialRpc,
+  probeSupabase,
+  probeSupabaseLight,
+  supabaseHostFromEnv,
+} from "@/lib/ops/verify-supabase";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createMemoryStaleCache } from "@/lib/ops/memory-stale-cache";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const liteListableCache = createMemoryStaleCache<number | null>();
+const litePayloadCache = createMemoryStaleCache<{
+  listingsCount: number | null;
+  listableTrueCount: number | null;
+  listableColumnReady: boolean | null;
+}>();
 
 /** Estado plataforma — monitor externo debe esperar HTTP 200 y `ok: true`. */
 export async function GET(req: NextRequest) {
@@ -27,82 +35,52 @@ export async function GET(req: NextRequest) {
   let schemaError: string | null = probe.error;
   let listingsCount = probe.listingsCount;
 
-  if (lite && probe.reachable && probe.listingsOk && listingsCount == null) {
-    const admin = createAdminClient();
-    try {
-      const { data: stats } = await admin.rpc("catalog_stats", { p_cp: null });
-      const row = (stats ?? {}) as { with_analysis?: number; sale_active_total?: number };
-      listingsCount = row.with_analysis ?? row.sale_active_total ?? null;
-    } catch {
-      /* catalog_stats opcional */
-    }
-    if (listingsCount == null) {
-      try {
-        const { count } = await admin
-          .from("listings")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "active")
-          .eq("operation", "sale");
-        if (count != null && count > 0) listingsCount = count;
-      } catch {
-        /* COUNT opcional */
-      }
-    }
-  }
+  const cachedLite = litePayloadCache.get();
 
   if (probe.reachable) {
     try {
-      const admin = createAdminClient();
-      if (!lite) {
-        const { data: runs } = await admin
-          .from("scrape_runs")
-          .select("started_at, status")
-          .order("started_at", { ascending: false })
-          .limit(1);
-        lastScrapeRun = runs?.[0] ?? null;
-      }
+      const spatial = await probeSpatialRpc();
+      spatialRpcReady = spatial.ready;
+      spatialRpcError = spatial.error;
 
-      const countForSpatial = probe.listingsCount ?? listingsCount ?? 0;
-      if (!lite && countForSpatial > 0) {
-        const { data: sample } = await admin
-          .from("listings")
-          .select("id")
-          .eq("operation", "sale")
-          .not("geom", "is", null)
-          .limit(1)
+      if (lite && cachedLite) {
+        listableColumnReady = cachedLite.listableColumnReady;
+        listableTrueCount = cachedLite.listableTrueCount;
+        if (listingsCount == null) listingsCount = cachedLite.listingsCount;
+      } else {
+        const admin = createAdminClient();
+        const { data: meta } = await admin
+          .from("feed_showcase_meta")
+          .select("listable_count, listings_count")
+          .eq("id", 1)
           .maybeSingle();
-        if (sample?.id) {
-          const { error: rpcErr } = await admin.rpc("rent_comparables_near", {
-            p_listing_id: sample.id,
-            max_m: 1200,
-            lim: 1,
-            fresh_days: 7,
-          });
-          if (!rpcErr) {
-            spatialRpcReady = true;
-          } else {
-            const legacy = await admin.rpc("rent_comparables_near", {
-              p_listing_id: sample.id,
-              max_m: 1200,
-              lim: 1,
-            });
-            spatialRpcReady = !legacy.error;
-            if (legacy.error) spatialRpcError = legacy.error.message;
-            else spatialRpcError = `legacy_3arg_ok: ${rpcErr.message}`;
-          }
+        if (meta?.listable_count != null) {
+          listableTrueCount = Number(meta.listable_count);
+          listableColumnReady = true;
         } else {
-          spatialRpcError = "no_sale_listing_with_geom";
+          listableColumnReady = await isListableColumnReady();
         }
-      }
-      listableColumnReady = await isListableColumnReady();
-      if (listableColumnReady) {
-        const cachedListable = liteListableCache.get();
-        if (lite && cachedListable != null) {
-          listableTrueCount = cachedListable;
-        } else {
-          listableTrueCount = await countListableTrue(admin);
-          liteListableCache.set(listableTrueCount);
+        if (listingsCount == null && meta?.listings_count != null) {
+          listingsCount = Number(meta.listings_count);
         }
+        if (listingsCount == null) {
+          const { data: stats } = await admin.rpc("catalog_stats", { p_cp: null });
+          const row = (stats ?? {}) as { with_analysis?: number; sale_active_total?: number };
+          listingsCount = row.with_analysis ?? row.sale_active_total ?? null;
+        }
+        if (!lite) {
+          const { data: runs } = await admin
+            .from("scrape_runs")
+            .select("started_at, status")
+            .order("started_at", { ascending: false })
+            .limit(1);
+          lastScrapeRun = runs?.[0] ?? null;
+        }
+        litePayloadCache.set({
+          listingsCount,
+          listableTrueCount,
+          listableColumnReady,
+        });
       }
     } catch (e) {
       schemaError = e instanceof Error ? e.message : String(e);

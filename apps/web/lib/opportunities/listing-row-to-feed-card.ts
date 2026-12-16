@@ -3,6 +3,7 @@ import {
   resolveListingPropertyKind,
 } from "@/lib/listing/display-title";
 import { resolveUnifiedRentAndGrossRoi } from "@/lib/listing/unified-rent-roi";
+import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import type { FeedCard } from "@/lib/engine-v2/feed-ranking";
 
@@ -116,7 +117,10 @@ export function listingRowToFeedCard(r: ListingRowForFeedCard): OpportunityFeedL
     storedRoiGross: inv?.roi_gross ?? null,
   });
   const rent = unified?.rentMonthly ?? null;
-  const roi = unified?.grossRoiPct ?? null;
+  const roi = grossRoiForDisplay(unified?.grossRoiPct ?? null, inv?.rent_confidence, inv?.comparables_count, {
+    salePrice: price,
+    rentEstMonthly: rent,
+  });
   const discount =
     r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
   const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;

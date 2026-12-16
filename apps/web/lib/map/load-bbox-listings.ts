@@ -8,10 +8,28 @@ export type MapBboxRow = {
   price: number;
   geocode_quality?: number;
   rent_confidence?: string | null;
+  source_portal?: string | null;
+  title?: string | null;
+  source_url?: string | null;
+  city?: string | null;
+  thumbnail_url?: string | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  sqm?: number | null;
+  property_kind?: string | null;
+  scraped_at?: string | null;
+  is_opportunity?: boolean | null;
+  opportunity_score?: number | null;
+  rent_est?: number | null;
+  comparables_count?: number | null;
 };
 
 export const MAP_LISTINGS_LIMIT = 200;
-export const MAP_LISTINGS_FETCH = 400;
+export const MAP_LISTINGS_FETCH = 200;
+
+export function mapRowHasCardColumns(row: MapBboxRow): boolean {
+  return row.source_portal != null || row.thumbnail_url != null || row.title != null;
+}
 
 /** ~grados²; bbox de toda España supera esto → timeout en RPC. */
 export const MAP_BBOX_MAX_AREA_DEG2 = 85;

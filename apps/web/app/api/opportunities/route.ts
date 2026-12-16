@@ -55,7 +55,6 @@ import {
   getListingPublicViewFromRow,
   syncSummaryOpportunityFromPublicView,
 } from "@/lib/listing/get-listing-public-view";
-import { applyPublicFeedDisplayPolicy } from "@/lib/engine-v2/feed-ranking";
 import {
   compareFeedRank,
   promoteVerifiedFeedCards,
@@ -64,8 +63,15 @@ import {
   rowAfterFeedCursor,
   type FeedCursor,
 } from "@/lib/opportunities/feed-cursor";
+import { loadFeedShowcasePage } from "@/lib/opportunities/load-feed-showcase.server";
+import {
+  FEED_CACHE_CONTROL_PRIVATE,
+  FEED_CACHE_CONTROL_PUBLIC,
+} from "@/lib/opportunities/feed-showcase-row";
+import { isOpenAccess } from "@/lib/open-access";
 import {
   isListableColumnReady,
+  listableColumnReadyFast,
   shouldFilterFeedByListable,
   withListableFilter,
 } from "@/lib/listing/listable-column-ready";
@@ -535,6 +541,72 @@ export async function GET(req: NextRequest) {
     }
 
     const entPromise = loadEntitlements();
+    const fastListable = listableColumnReadyFast();
+
+    /** Nacional: tabla precalculada (verificados primero). CP / fallback siguen el camino vivo. */
+    if (!cp) {
+      const pre = await loadFeedShowcasePage({
+        limit: showcaseDiversify ? Math.min(FEED_LIMIT_MAX, max * 3) : max,
+        offset,
+        cursor: feedCursor,
+      });
+      if (pre && pre.items.length) {
+        const ent = await entPromise;
+        const listableColumnReady = fastListable;
+        let pageItems = pre.items;
+        if (showcaseDiversify) {
+          pageItems = capFeedByCityAndPortal(pageItems, max, {
+            maxPerCity: 2,
+            maxPortalFraction: 0.28,
+          });
+        } else if (pageItems.length > max) {
+          pageItems = pageItems.slice(0, max);
+        }
+        const itemsWithThumbs = pageItems.map((c) => ({
+          ...c,
+          lng: c.lng ?? null,
+          lat: c.lat ?? null,
+          thumbnail_url: c.thumbnailUrl ?? null,
+        }));
+        const packaged = packageItems(itemsWithThumbs, ent);
+        const missingPins = packaged.items.some((i) => i.lng == null || i.lat == null);
+        if (withPins && missingPins) await attachPins(supabase, packaged.items);
+        const last = packaged.items.at(-1);
+        const hasMore = !pre.exhausted && packaged.items.length >= max;
+        const cursorOut =
+          last && hasMore
+            ? encodeFeedCursor({ score: last.score ?? last.engineScore ?? -1, id: last.id })
+            : null;
+        const res = NextResponse.json({
+          items: packaged.items,
+          totalQualified:
+            pre.catalogListableTotal != null
+              ? pre.catalogListableTotal
+              : Math.max(packaged.items.length, pre.scanned),
+          scanned: pre.scanned,
+          catalogListableTotal: pre.catalogListableTotal,
+          source: pre.source,
+          cp: null,
+          offset: feedCursor ? 0 : offset,
+          cursor: feedCursor ? cursorRaw : null,
+          nextCursor: cursorOut,
+          hasMore: Boolean(cursorOut),
+          preview: ent.previewMode,
+          plan: ent.planId,
+          showcaseLimit: ent.showcaseLimit,
+          hiddenByPlan: packaged.hiddenByPlan,
+          engineV2Preview: isEngineV2Preview(),
+          listableColumnReady,
+          listableFilterActive: fastListable,
+        });
+        res.headers.set(
+          "Cache-Control",
+          isOpenAccess() ? FEED_CACHE_CONTROL_PUBLIC : FEED_CACHE_CONTROL_PRIVATE
+        );
+        return res;
+      }
+    }
+
     const listableColumnReady = await isListableColumnReady();
     const listableReady = await shouldFilterFeedByListable();
 
@@ -551,7 +623,16 @@ export async function GET(req: NextRequest) {
 
     if (listableReady) {
       try {
-        catalogListableTotal = (await countListableTrue(createAdminClient())) ?? null;
+        const admin = createAdminClient();
+        const { data: meta } = await admin
+          .from("feed_showcase_meta")
+          .select("listable_count")
+          .eq("id", 1)
+          .maybeSingle();
+        catalogListableTotal =
+          meta?.listable_count != null
+            ? Number(meta.listable_count)
+            : ((await countListableTrue(admin)) ?? null);
       } catch {
         catalogListableTotal = null;
       }
@@ -563,7 +644,7 @@ export async function GET(req: NextRequest) {
       let rawScanned = 0;
       let pageItems: ReturnType<typeof rowToCard>[] = [];
       let loops = 0;
-      const loopCap = showcaseDiversify ? 28 : feedCursor ? 80 : 80;
+      const loopCap = showcaseDiversify ? 4 : 3;
 
       /** Boost nacional solo sin filtro CP (evita mezclar escaparate global en búsqueda postal — G11). */
       if (!feedCursor && offset === 0 && cp?.length !== 5) {
@@ -774,6 +855,8 @@ export async function GET(req: NextRequest) {
 
     const itemsWithThumbs = items.map((c) => ({
       ...c,
+      lng: c.lng ?? null,
+      lat: c.lat ?? null,
       thumbnail_url: c.thumbnailUrl ?? null,
     }));
     const packaged = packageItems(itemsWithThumbs, ent);
@@ -821,7 +904,10 @@ export async function GET(req: NextRequest) {
       listableColumnReady,
       listableFilterActive: listableReady,
     });
-    res.headers.set("Cache-Control", "private, s-maxage=45, stale-while-revalidate=120");
+    res.headers.set(
+      "Cache-Control",
+      isOpenAccess() ? FEED_CACHE_CONTROL_PUBLIC : FEED_CACHE_CONTROL_PRIVATE
+    );
     return res;
   } catch (e) {
     const message = dbErrorFromUnknown(e);

@@ -50,6 +50,12 @@ export async function shouldFilterFeedByListable(): Promise<boolean> {
   return isListableColumnReady();
 }
 
+/** Mismo chequeo sin esperar: 1 fila si está en caché, si no true (columna ya aplicada en prod). */
+export function listableColumnReadyFast(): boolean {
+  if (cache && Date.now() - cache.checkedAt < CACHE_MS) return cache.ready;
+  return true;
+}
+
 /** Invalida caché (tests). */
 export function resetListableColumnReadyCache(): void {
   cache = null;

@@ -2,6 +2,8 @@ import { resolveUnifiedRentAndGrossRoi } from "@/lib/listing/unified-rent-roi";
 import { effectiveRentConfidence } from "@/lib/listing/rent-confidence";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { resolveListingGrossRoiPct } from "@/lib/listing/gross-roi";
+import { isSyntheticYieldRoi } from "@/lib/listing/trustworthy-rent";
+import { monthlyRentFromSerpavi } from "@/lib/listing/serpavi-rent";
 import type { SerpaviMunicipalRent } from "@/lib/listing/summary-types";
 import { estimateRoomRentMonthly, isRoomRentComparable } from "@/lib/listing/room-rent";
 import type { RentComparable } from "@/lib/listing/summary-types";
@@ -109,15 +111,38 @@ export function scanRankRoiForListing(
     calc.rentMonthly,
     compsUsed
   );
-  const roi =
+  const roiRaw =
     calc.roiGross > 0 && calc.roiGross <= 50 ? calc.roiGross : null;
+
+  // Renta/ROI tocados al techo heurístico (~7,8 %): usar SERPAVI si viene; si no, ocultar ROI.
+  const atCeiling = isSyntheticYieldRoi(price, calc.rentMonthly, roiRaw);
+  if (atCeiling) {
+    const serpaviRent = monthlyRentFromSerpavi(opts?.serpavi ?? null, opts?.sqm ?? null, price);
+    if (serpaviRent != null && serpaviRent > 0) {
+      const serpaviRoi = resolveListingGrossRoiPct(price, serpaviRent, null);
+      return {
+        rentMonthly: serpaviRent,
+        roiGross: serpaviRoi,
+        comparablesCount: compsUsed,
+        rentConfidence: "medium",
+        rentBasis: "serpavi",
+      };
+    }
+    return {
+      rentMonthly: calc.rentMonthly,
+      roiGross: null,
+      comparablesCount: compsUsed,
+      rentConfidence: rentConf,
+      rentBasis: null,
+    };
+  }
 
   return {
     rentMonthly: calc.rentMonthly,
-    roiGross: roi,
+    roiGross: roiRaw,
     comparablesCount: compsUsed,
     rentConfidence: rentConf,
-    rentBasis: roi != null ? "unified" : null,
+    rentBasis: roiRaw != null ? "unified" : null,
   };
 }
 

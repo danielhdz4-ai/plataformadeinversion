@@ -119,3 +119,39 @@ export async function probeSupabase(): Promise<SupabaseProbe> {
     };
   }
 }
+
+type SpatialCache = { ready: boolean; error: string | null; at: number };
+let spatialCache: SpatialCache | null = null;
+
+function spatialFunctionMissing(message: string): boolean {
+  return /could not find the function|schema cache/i.test(message);
+}
+
+/** ¿Existe `rent_comparables_near` con `fresh_days`? Un RPC, sin COUNT ni sample de listings. */
+export async function probeSpatialRpc(): Promise<{ ready: boolean; error: string | null }> {
+  if (spatialCache && Date.now() - spatialCache.at < 10 * 60_000) {
+    return { ready: spatialCache.ready, error: spatialCache.error };
+  }
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin.rpc("rent_comparables_near", {
+      p_listing_id: "00000000-0000-4000-8000-000000000001",
+      max_m: 1200,
+      lim: 1,
+      fresh_days: 7,
+    });
+    if (!error) {
+      spatialCache = { ready: true, error: null, at: Date.now() };
+      return { ready: true, error: null };
+    }
+    const msg = error.message ?? "rpc_error";
+    const ready = !spatialFunctionMissing(msg);
+    spatialCache = { ready, error: ready ? null : msg, at: Date.now() };
+    return { ready, error: ready ? null : msg };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const ready = !spatialFunctionMissing(msg);
+    spatialCache = { ready, error: ready ? null : msg, at: Date.now() };
+    return { ready, error: ready ? null : msg };
+  }
+}
