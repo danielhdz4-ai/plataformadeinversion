@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
 import { shouldFilterFeedByListable } from "@/lib/listing/listable-column-ready";
 import { getListingPublicViewForFicha } from "@/lib/listing/get-listing-public-view";
+import { showcaseRowToListingRecord } from "@/lib/listing/showcase-parity";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -106,8 +107,22 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     title
   );
 
+  // Paridad con la tarjeta: si el id está en feed_showcase, la ficha usa la MISMA fila
+  // y la misma getListingPublicView que el escaparate (score, descuento, ROI, renta idénticos).
+  const { data: showcaseRow } = await supabase
+    .from("feed_showcase")
+    .select(
+      "listing_id, verified, score, engine_score, discount_pct, valuation_mid, roi_gross, rent_est, rent_confidence, comparables_count, data_confidence, score_version, needs_review, title, price, sqm, city, postal_code, source_portal, source_url, thumbnail_url, bedrooms, bathrooms, scraped_at, property_kind, price_drop_pct, price_previous, lng, lat"
+    )
+    .eq("listing_id", id)
+    .maybeSingle();
+
+  const listingForView = showcaseRow
+    ? showcaseRowToListingRecord(showcaseRow as Record<string, unknown>)
+    : (data as Record<string, unknown>);
+
   const canonical = getListingPublicViewForFicha(
-    data as Record<string, unknown>,
+    listingForView,
     undefined,
     { comps: [], notary, official: official ?? [] }
   );

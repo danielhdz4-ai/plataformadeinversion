@@ -19,6 +19,10 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+/** TTL en memoria por proceso (60 s) para /api/listings/recent (evita 7–12 s por request). */
+const RECENT_TTL_MS = 60_000;
+const recentCache = new Map<string, { at: number; payload: unknown }>();
+
 const SELECT = `
   id, title, price, sqm, city, postal_code, source_portal, source_url,
   thumbnail_url, bedrooms, bathrooms, scraped_at, created_at, property_kind,
@@ -47,6 +51,14 @@ export async function GET(req: NextRequest) {
   const limit = Math.min(80, Math.max(1, Number(p.get("limit") ?? 24)));
   const since = p.get("since");
   const order = p.get("order") === "scraped" ? "scraped_at" : "created_at";
+  const cacheKey = `${order}:${limit}:${since ?? ""}:${auth.user?.id ?? "anon"}`;
+  const cached = recentCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < RECENT_TTL_MS) {
+    const res = NextResponse.json(cached.payload);
+    res.headers.set("Cache-Control", "private, s-maxage=60, stale-while-revalidate=120");
+    res.headers.set("X-Cache", "HIT");
+    return res;
+  }
 
   const supabase = await getDbClient();
 
@@ -129,12 +141,21 @@ export async function GET(req: NextRequest) {
 
     const packaged = applyShowcaseLimit(items, ent);
 
-    return NextResponse.json({
+    const payload = {
       items: packaged.items,
       hiddenByPlan: packaged.totalHidden,
       generatedAt: new Date().toISOString(),
       order,
-    });
+    };
+    if (recentCache.size > 200) {
+      recentCache.clear();
+    }
+    recentCache.set(cacheKey, { at: Date.now(), payload });
+
+    const res = NextResponse.json(payload);
+    res.headers.set("Cache-Control", "private, s-maxage=60, stale-while-revalidate=120");
+    res.headers.set("X-Cache", "MISS");
+    return res;
   } catch (e) {
     const message = dbErrorFromUnknown(e);
     if (isLikelyUnreachable(message)) {

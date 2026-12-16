@@ -1,7 +1,18 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 
+/** Stats con counts pesados cacheados 5 min (18 counts exactos por request). */
+export const revalidate = 300;
+let statsCache: { at: number; payload: unknown } | null = null;
+const STATS_TTL_MS = 300_000;
+
 export async function GET() {
+  if (statsCache && Date.now() - statsCache.at < STATS_TTL_MS) {
+    const res = NextResponse.json(statsCache.payload);
+    res.headers.set("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+    res.headers.set("X-Cache", "HIT");
+    return res;
+  }
   const admin = createAdminClient();
   const portalCounts: Record<string, number> = {};
   for (const portal of [
@@ -66,7 +77,7 @@ export async function GET() {
     engineCatalog = catRaw as Record<string, number>;
   }
 
-  return NextResponse.json({
+  const payload = {
     listings: {
       saleActive: saleN,
       rentActive: rentActive.count ?? 0,
@@ -82,5 +93,10 @@ export async function GET() {
     lastScrape: lastCompleted,
     scrapeInProgress: lastRunning,
     coverage: coverage ?? [],
-  });
+  };
+  statsCache = { at: Date.now(), payload };
+  const res = NextResponse.json(payload);
+  res.headers.set("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+  res.headers.set("X-Cache", "MISS");
+  return res;
 }

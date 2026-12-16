@@ -304,6 +304,29 @@ async function checkG11() {
   );
 }
 
+/**
+ * G12 — Paridad tarjeta ↔ ficha sobre 100 ids del feed (tolerancia 0):
+ * score, discountPct, roi y rentEst idénticos.
+ */
+async function checkG12() {
+  const hasSupabase =
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  if (!hasSupabase) {
+    record("G12", false, "falta service role para probe-parity-100", ["SUPABASE_SERVICE_ROLE_KEY"]);
+    return;
+  }
+  const { code, out } = await runNode("scripts/ops/probe-parity-100.mjs");
+  const tail = out.split("\n").filter((l) => l.trim()).slice(-10);
+  record(
+    "G12",
+    code === 0,
+    code === 0
+      ? "paridad tarjeta ↔ ficha 100 ids (score, descuento, ROI, renta)"
+      : "probe-parity-100 falló",
+    code !== 0 ? tail : tail.slice(-1)
+  );
+}
+
 async function main() {
   console.log("launch-gate", BASE, new Date().toISOString());
   await checkG1();
@@ -314,6 +337,7 @@ async function main() {
   await checkG10();
   await checkG9();
   await checkG11();
+  await checkG12();
 
   const rows = Object.entries(gates).map(([id, g]) => ({
     criterio: id,
@@ -321,19 +345,20 @@ async function main() {
     detalle: g.detail,
     ejemplos: g.examples.join(" | ") || "—",
   }));
-  console.log("\n--- Tabla G1–G11 ---");
+  console.log("\n--- Tabla G1–G12 ---");
   console.table(rows);
 
   const anyFail = rows.some((r) => r.estado === "FAIL");
   const g11 = gates.G11;
-  const visibleOk = g11?.pass === true;
+  const g12 = gates.G12;
+  const visibleOk = g11?.pass === true && g12?.pass === true;
   if (anyFail || !visibleOk) {
     console.error(
-      "\nlaunch-gate: FAIL — requiere G1–G10 + G11 (paridad visible 50 fichas en producción)"
+      "\nlaunch-gate: FAIL — requiere G1–G10 + G11 (paridad visible 50) + G12 (paridad 100 ids en /api/listings/:id)"
     );
     process.exitCode = 1;
   } else {
-    console.log("\nlaunch-gate: PASS — APIs + paridad visible (50 fichas)");
+    console.log("\nlaunch-gate: PASS — APIs + paridad visible (50) + paridad 100 ids (ficha)");
   }
 }
 

@@ -11,6 +11,7 @@ export type ListingAnalysisRow = {
   discount_conservative_pct: number | null;
   discount_verified: boolean | null;
   valuation_mid: number | null;
+  valuation_n_comps?: number | null;
   valuation_confidence: string | null;
   data_confidence: string | null;
   needs_review: boolean | null;
@@ -33,7 +34,7 @@ export async function loadAnalysisByListingIds(
     const { data, error } = await admin
       .from("listing_analysis")
       .select(
-        "listing_id, score, score_adjusted, score_for_ranking, discount_mid_pct, discount_conservative_pct, discount_verified, valuation_mid, valuation_confidence, data_confidence, needs_review, rent_basis, rent_confidence, roi_net_pct, engine_version"
+        "listing_id, score, score_adjusted, score_for_ranking, discount_mid_pct, discount_conservative_pct, discount_verified, valuation_mid, valuation_n_comps, valuation_confidence, data_confidence, needs_review, rent_basis, rent_confidence, roi_net_pct, engine_version"
       )
       .in("listing_id", slice)
       .eq("engine_version", version);
@@ -44,6 +45,9 @@ export async function loadAnalysisByListingIds(
   }
   return map;
 }
+
+/** Mínimo de comparables que canVerifyDiscount exige (packages/engine/src/discount-verify.ts). */
+const COMPARABLES_PARA_VERIFICAR = 6;
 
 export function applyAnalysisToCard<
   T extends {
@@ -70,12 +74,21 @@ export function applyAnalysisToCard<
       : row.discount_mid_pct;
   const clean = sanitizeOpportunityFields({
     price: card.price,
+    sqm: (card as { sqm?: number | null }).sqm ?? null,
+    title: (card as { title?: string | null }).title ?? null,
+    propertyKind: (card as { propertyKind?: string | null }).propertyKind ?? null,
     valuationMid: row.valuation_mid ?? card.valuationMid,
     discountConservativePct: discount ?? card.discountPct,
     discountVerified: Boolean(row.discount_verified),
     valuationConfidence: row.valuation_confidence,
     dataConfidence: row.data_confidence,
     needsReview: Boolean(row.needs_review),
+    // Muestra del análisis v2: canVerifyDiscount exige ≥6 comparables (o ≥15 ops si hay
+    // notaría en el resumen). Sin pasar comps, cualquier análisis v2 verificado degradaba
+    // score/descuento a 69 / null frente al escaparate (paridad rota).
+    comparablesCount:
+      row.valuation_n_comps ??
+      (row.discount_verified ? Number(COMPARABLES_PARA_VERIFICAR) : 0),
     opportunityScore: displayScore ?? card.score,
     /** ROI bruto en escaparate (renta×12/precio); nunca roi_net del análisis. */
     displayRoiPct: card.roi,
@@ -111,9 +124,16 @@ export function overlayAnalysisOnSummary<
     row.discount_conservative_pct != null
       ? row.discount_conservative_pct
       : row.discount_mid_pct;
+  const summaryRow = (summary as { listing?: { title?: string | null; sqm?: number | null; property_kind?: string | null }; title?: string | null; sqm?: number | null; propertyKind?: string | null; property_kind?: string | null });
   const clean = sanitizeOpportunityFields({
     price: (summary.roi as { purchasePrice?: number } | undefined)?.purchasePrice ?? 0,
-    title: null,
+    sqm: summaryRow.sqm ?? null,
+    title: summaryRow.title ?? summaryRow.listing?.title ?? null,
+    propertyKind:
+      summaryRow.propertyKind ??
+      summaryRow.property_kind ??
+      summaryRow.listing?.property_kind ??
+      null,
     valuationMid: row.valuation_mid ?? summary.opportunity.valuationMid,
     discountConservativePct: discount ?? summary.opportunity.discountPct,
     discountVerified: Boolean(row.discount_verified),

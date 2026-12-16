@@ -25,7 +25,14 @@ export type CholloCandidate = {
   title?: string | null;
   propertyKind?: string | null;
   priceSuspect?: boolean;
+  /** Score de oportunidad G2 (obligatorio: chollos solo score >= 60). */
+  score?: number | null;
+  /** Descuento verificado G2 (obligatorio: chollos solo verificados). */
+  discountVerified?: boolean | null;
 };
+
+/** Umbral mínimo de score para chollos (G2 verificado). */
+export const CHOLLOS_MIN_SCORE = 60;
 
 export function qualifiesAsChollo(
   row: CholloCandidate,
@@ -38,6 +45,11 @@ export function qualifiesAsChollo(
   if (!Number.isFinite(price) || price < priceMin || price > priceMax) return false;
   if (row.priceSuspect || isPriceSuspect(price)) return false;
   if (isNonStandardValuationTypology(row.title, row.propertyKind)) return false;
+  // Chollos: solo verificado G2 y score >= 60.
+  if (row.discountVerified !== true) return false;
+  if (row.score == null || !Number.isFinite(Number(row.score)) || Number(row.score) < CHOLLOS_MIN_SCORE) {
+    return false;
+  }
 
   const sqm = row.sqm;
   if (sqm == null || sqm <= 0) return false;

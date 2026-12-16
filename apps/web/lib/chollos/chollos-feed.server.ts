@@ -30,7 +30,9 @@ type Row = Record<string, unknown>;
 const LISTING_SELECT = `
   id, title, price, sqm, city, postal_code, ccaa, source_portal, source_url,
   thumbnail_url, bedrooms, bathrooms, scraped_at, property_kind,
+  opportunity_score,
   opportunity_discount_pct,
+  opportunity_discount_verified,
   listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count )
 `;
 
@@ -212,6 +214,8 @@ export async function loadNationalChollosFeed(
           title: card.title,
           propertyKind: r.property_kind as string | null,
           priceSuspect: card.priceSuspect,
+          score: r.opportunity_score != null ? Number(r.opportunity_score) : null,
+          discountVerified: Boolean(r.opportunity_discount_verified),
         };
         if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) return null;
         const cholloScore = scoreCholloRow(candidate, strategy);
@@ -248,7 +252,9 @@ export async function loadNationalChollosFeed(
 const ZONE_LISTING_SELECT = `
   id, title, price, sqm, city, postal_code, ccaa, source_portal, source_url,
   thumbnail_url, bedrooms, bathrooms, scraped_at, property_kind,
+  opportunity_score,
   opportunity_discount_pct,
+  opportunity_discount_verified,
   listing_investment ( rent_est, roi_gross, rent_confidence, comparables_count )
 `;
 
@@ -327,6 +333,8 @@ export async function loadChollosZoneFeed(
       title: card.title,
       propertyKind: r.property_kind as string | null,
       priceSuspect: card.priceSuspect,
+      score: r.opportunity_score != null ? Number(r.opportunity_score) : null,
+      discountVerified: Boolean(r.opportunity_discount_verified),
     };
     if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) continue;
     const pin = pinById.get(r.id as string);

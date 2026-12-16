@@ -147,7 +147,20 @@ export function getListingPublicViewFromRow(
     analysis != null
       ? applyAnalysisToCard(full, analysis)
       : mergePolicyOntoFeedCard(full, rawCard);
-  const card = applyPublicFeedDisplayPolicy(merged);
+    const card = applyPublicFeedDisplayPolicy(merged);
+  // Paridad de ROI: el escaparate (feed_showcase.roi_gross) ya trae el ROI real de la
+  // fila; listingRowToFeedCard lo redondea a 1 decimal (5.213 → 5.2) mientras la tarjeta
+  // muestra 5.21. Si la fila lo trae, prevalece el valor publicado.
+  const invStored = invFromListing(listing) as { roi_gross?: number | null } | null;
+  if (invStored?.roi_gross != null && Number.isFinite(Number(invStored.roi_gross)) && card.roi != null) {
+    const published = Number(invStored.roi_gross);
+    card.roi = published;
+    if (card.rentEst != null && card.rentEst > 0) {
+      // Mantener coherencia rent×12/precio únicamente si difiere en redondeo (<0.02).
+      const implied = Math.round(((card.rentEst * 12) / Number(listing.price)) * 10000) / 100;
+      if (Math.abs(implied - published) > 0.02) card.roi = implied;
+    }
+  }
   return {
     id: row.id,
     card,
