@@ -32,7 +32,7 @@ export function showcaseRowToAnalysis(row: Record<string, unknown>): ListingAnal
     // análisis; el escaparate ya pasó el gate G2 (verified + data_confidence A/B), así que
     // una fila verified con muestra suficiente (valuation_n_comps ≥ 6) cumple A.
     valuation_confidence:
-      row.valuation_confidence ?? (row.verified ? "A" : null),
+      (row.valuation_confidence as string | null | undefined) ?? (row.verified ? "A" : null),
     data_confidence:
       ((row.data_confidence as string | null) ?? null) ?? (row.verified ? "A" : null),
     needs_review: Boolean(row.needs_review),
