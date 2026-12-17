@@ -117,3 +117,39 @@ export async function fetchSerpaviForListings(
 
   return out;
 }
+
+/** Caché global de municipios SERPAVI para emparejar solo por nombre de ciudad
+ *  (mapa/scan no trae CP en la RPC de bbox). TTL 6 h. */
+let allMunicipiosCache: { rows: MunRow[]; at: number } | null = null;
+
+async function loadAllSerpaviMunicipios(supabase: SupabaseClient): Promise<MunRow[]> {
+  if (allMunicipiosCache && fresh(allMunicipiosCache.at)) return allMunicipiosCache.rows;
+  const { data, error } = await supabase
+    .from("official_market_stats")
+    .select("geo_code, geo_name, period, metrics")
+    .eq("source", SOURCE)
+    .eq("geo_level", "municipality")
+    .order("period", { ascending: false })
+    .limit(4000);
+  if (error) return [];
+  const rows = (data ?? []) as MunRow[];
+  allMunicipiosCache = { rows, at: Date.now() };
+  return rows;
+}
+
+/** SERPAVI por ciudad para el mapa (sin CP): empareja por nombre contra todos los municipios. */
+export async function fetchSerpaviByCity(
+  supabase: SupabaseClient,
+  cities: (string | null | undefined)[]
+): Promise<Map<string, SerpaviMunicipalRent>> {
+  const out = new Map<string, SerpaviMunicipalRent>();
+  const unique = [...new Set(cities.map((c) => (c ?? "").trim()).filter(Boolean))];
+  if (!unique.length) return out;
+  const rows = await loadAllSerpaviMunicipios(supabase);
+  if (!rows.length) return out;
+  for (const city of unique) {
+    const hit = matchSerpaviRow(city, rows);
+    if (hit) out.set(city, hit);
+  }
+  return out;
+}

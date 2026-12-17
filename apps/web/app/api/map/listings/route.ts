@@ -3,6 +3,8 @@ import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { resolveUnifiedRentAndGrossRoi } from "@/lib/listing/unified-rent-roi";
+import { fetchSerpaviByCity } from "@/lib/listing/serpavi-query";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import {
   balanceListingsByPortal,
@@ -302,6 +304,49 @@ export async function GET(req: NextRequest) {
   // Scan: sin ROI real no se devuelve punto (antes ~92 % sin ROI en producción).
   // `onlyWithRoi=0` permite pedir el mapa completo de anuncios (browse sin ROI).
   const keepNoRoi = p.get("onlyWithRoi") === "0";
+
+  // (2) Cobertura Scan: muchos puntos quedan sin ROI porque su renta era el techo sintético
+  // (0.0065×precio). Recalculamos con SERPAVI municipal por ciudad antes de descartar.
+  if (!keepNoRoi) {
+    const missingIdx: number[] = [];
+    for (let i = 0; i < features.length; i++) {
+      const f = features[i];
+      if ((f.roi == null || !Number.isFinite(f.roi) || f.roi <= 0) && f.city && f.sqm) {
+        missingIdx.push(i);
+      }
+    }
+    if (missingIdx.length) {
+      try {
+        const supabase = await getDbClient();
+        const serpaviByCity = await fetchSerpaviByCity(
+          supabase,
+          missingIdx.map((i) => features[i].city)
+        );
+        for (const i of missingIdx) {
+          const f = features[i];
+          const s = f.city ? serpaviByCity.get(f.city) : undefined;
+          if (!s) continue;
+          const unified = resolveUnifiedRentAndGrossRoi({
+            price: f.price,
+            sqm: f.sqm,
+            storedRent: null, // la renta almacenada era el techo sintético; usar SERPAVI
+            storedRoiGross: null,
+            serpavi: s,
+          });
+          if (unified && unified.grossRoiPct > 0 && unified.grossRoiPct <= 50) {
+            features[i] = {
+              ...f,
+              roi: unified.grossRoiPct,
+              rentEst: unified.rentMonthly,
+              rentConfidence: "serpavi",
+            };
+          }
+        }
+      } catch {
+        // Fallback best-effort: si SERPAVI falla, se mantiene el filtro sin ROI.
+      }
+    }
+  }
   const scanFeatures = keepNoRoi
     ? features
     : features.filter((f) => f.roi != null && Number.isFinite(f.roi) && f.roi > 0 && f.roi <= 50);

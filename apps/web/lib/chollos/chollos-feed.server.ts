@@ -112,6 +112,10 @@ export async function queryChollosRows(
     .gte("price", priceFloor)
     .lte("price", Math.min(CHOLLOS_PRICE_MAX_DEFAULT, opts.priceMax))
     .neq("source_portal", "demo")
+    // Chollos: solo verificados G2 con score ≥ 60 — filtra en SQL para que el orden por
+    // scraped_at no deje fuera del scan a los válidos más antiguos (antes solo 6 de 23).
+    .eq("opportunity_discount_verified", true)
+    .gte("opportunity_score", 60)
     .order("scraped_at", { ascending: false })
     .range(offset, offset + opts.fetchCap - 1);
 

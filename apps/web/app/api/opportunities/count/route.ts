@@ -65,6 +65,23 @@ export async function GET(req: NextRequest) {
       showcaseVisible = null;
     }
 
+    // (6) KPI "Nuevas esta semana": COUNT en vivo (no depender de la RPC catalog_stats
+    // cacheada, que puede quedar obsoleta si el seed/refresco no ha corrido).
+    let new7dFresh: number | null = null;
+    try {
+      const admin = createAdminClient();
+      const since = new Date(Date.now() - 7 * 86400000).toISOString();
+      const { count } = await admin
+        .from("listings")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "active")
+        .eq("operation", "sale")
+        .gte("scraped_at", since);
+      if (count != null) new7dFresh = count;
+    } catch {
+      new7dFresh = null;
+    }
+
     const primary = primaryCatalogCount(catalog);
     const body: Record<string, unknown> = {
       total: primary,
@@ -73,7 +90,7 @@ export async function GET(req: NextRequest) {
       municipalities: catalog.municipalities,
       saleActiveTotal: catalog.saleActiveTotal,
       verifiedDiscount: catalog.verifiedDiscount,
-      new7d: catalog.new7d,
+      new7d: new7dFresh ?? catalog.new7d,
       listableVisible: showcaseVisible ?? listableVisible,
       listableVisibleRaw: listableVisible,
       showcaseVisible,
