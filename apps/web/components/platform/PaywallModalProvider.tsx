@@ -1,6 +1,5 @@
 "use client";
 
-import { StripeCheckoutButton } from "@/components/app/StripeCheckoutButton";
 import { Modal } from "@/components/ui/Modal";
 import type { PlanId } from "@/lib/plans";
 import { PLANS } from "@/lib/plans";
@@ -150,12 +149,14 @@ export function PaywallModalProvider({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="space-y-3">
-                <StripeCheckoutButton planId={defaultPlan} label={`Pagar con Stripe — ${PLANS.starter.name}`} />
+                <p className="rounded-lg border border-line px-3 py-2.5 text-center text-sm font-semibold text-ink-muted">
+                  Estamos en beta: los planes de pago llegarán próximamente
+                </p>
                 <Link
                   href={`/app/premium?plan=${defaultPlan}`}
                   className="block text-center text-xs font-semibold text-lime underline underline-offset-2"
                 >
-                  Comparar Starter y Plus
+                  Ver planes
                 </Link>
               </div>
             )}

@@ -7,10 +7,7 @@ import { AppScrollPage } from "@/components/app/AppScrollPage";
 import { PLAN_LIST } from "@/lib/plans";
 import { authErrorMessage } from "@/lib/auth-helpers";
 import { createClient } from "@/lib/supabase/client";
-import { StripeCheckoutButton } from "@/components/app/StripeCheckoutButton";
 import { useSession } from "@/lib/ui/use-session";
-import type { PlanId } from "@/lib/plans";
-
 type AccountPayload = {
   id: string;
   email: string | null;
@@ -398,11 +395,7 @@ export default function ConfiguracionPage() {
                       ) : (
                         <div key={p.id} className="rounded-xl border border-line px-2 py-2">
                           <p className="text-center text-xs font-semibold text-ink-muted">{p.name}</p>
-                          <StripeCheckoutButton
-                            planId={p.id as PlanId}
-                            label="Contratar"
-                            className="mt-2 w-full rounded-lg bg-lime py-1.5 text-center text-xs font-semibold text-lime-ink disabled:opacity-50"
-                          />
+                          <p className="mt-2 text-center text-[11px] text-ink-muted">Próximamente</p>
                         </div>
                       )
                     )}
@@ -464,11 +457,8 @@ function ConnectionBlock({ account }: { account: AccountPayload }) {
   }
   return (
     <p className="mb-3 rounded-lg border border-line bg-deep px-3 py-2 text-xs text-ink-muted">
-      Sin suscripción de pago activa. Contrata Starter o Plus desde{" "}
-      <Link href="/app/premium" className="text-lime underline">
-        Planes
-      </Link>
-      .
+      Sin suscripción de pago activa. Estamos en beta: los planes Starter y Plus llegarán próximamente
+      (hoy no hay checkout).
     </p>
   );
 }

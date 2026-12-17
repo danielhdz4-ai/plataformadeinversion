@@ -662,7 +662,8 @@ function OportunidadesPageContent() {
   const roiPins = useMemo(
     () =>
       displayWithTeasers
-        .filter((l) => l.lng != null && l.lat != null)
+        // Scan: sin ROI real (null) no se pinta punto en el mapa.
+        .filter((l) => l.lng != null && l.lat != null && l.roi != null)
         .map((l) => ({
           id: l.id,
           lng: l.lng as number,

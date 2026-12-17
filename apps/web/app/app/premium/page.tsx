@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { AppScrollPage } from "@/components/app/AppScrollPage";
-import { StripeCheckoutButton } from "@/components/app/StripeCheckoutButton";
-import { PLAN_LIST, PLAN_ROW_LABELS, PLAN_ROW_ORDER, parsePlanParam, type PlanId } from "@/lib/plans";
+import { PLAN_LIST, PLAN_ROW_LABELS, PLAN_ROW_ORDER, parsePlanParam } from "@/lib/plans";
 import { planRowAllowedForMarketing } from "@/lib/plans-implemented";
 import { useSession } from "@/lib/ui/use-session";
 
@@ -26,10 +25,9 @@ function PlansView() {
               </>
             ) : (
               <>
-                El plan <strong>Gratis</strong> es una <strong>vista previa</strong>: ves la plataforma con límites. Para
-                fichas completas, análisis de mercado, enlaces al anuncio original, IA y exportación elige{" "}
-                <strong>Starter</strong> o <strong>Plus</strong> y paga con tarjeta (Stripe). Sin permanencia: cancela
-                desde Ajustes o Cuenta y facturación.
+                El plan <strong>Gratis</strong> es una <strong>vista previa</strong>: ves la plataforma con límites.
+                Estamos en beta: los planes <strong>Starter</strong> y <strong>Plus</strong> llegarán próximamente, hoy
+                no hay checkout ni cobro.
               </>
             )}
           </p>
@@ -71,7 +69,9 @@ function PlansView() {
                     Plan actual
                   </p>
                 ) : (
-                  <StripeCheckoutButton planId={p.id as PlanId} label={`Contratar ${p.name}`} />
+                  <p className="mt-5 rounded-lg border border-line py-2.5 text-center text-sm font-semibold text-ink-muted">
+                    Próximamente
+                  </p>
                 )}
               </article>
             );

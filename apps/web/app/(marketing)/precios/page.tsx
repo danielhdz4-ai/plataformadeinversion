@@ -20,13 +20,13 @@ export default function PreciosPage() {
     <>
       <JsonLd data={softwareApplicationLd()} />
       <PageHero
-        eyebrow="Precios"
+        eyebrow="Precios · Beta"
         title="Planes y precios de Radar Inversión"
-        intro="Empieza gratis y mejora cuando lo necesites. Suscripción mensual, sin permanencia."
+        intro="Estamos en beta: empieza gratis. Los planes de pago (Starter y Plus) llegarán próximamente; hoy no hay checkout."
         crumbs={[{ name: "Precios", path: "/precios" }]}
-        updated="29 de noviembre de 2026"
+        updated="17 de diciembre de 2026"
       />
-      <PricingSection heading={false} withTable />
+      <PricingSection heading={false} withTable beta />
       <FaqSection items={pricingFaqs} variant="dark" />
       <RelatedLinks
         links={[

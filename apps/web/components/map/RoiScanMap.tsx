@@ -775,6 +775,8 @@ export function RoiScanMap({
 
     const compact = zoom < 13;
     for (const p of displayPins) {
+      // Scan: sin ROI real no se pinta el punto en el mapa.
+      if (p.roi == null || !(p.roi > 0 && p.roi <= 50)) continue;
       const el = document.createElement("button");
       el.type = "button";
       const conf = (p.rentConfidence ?? "").toLowerCase();

@@ -13,8 +13,9 @@ function Cell({ value }: { value: string | boolean }) {
   return <>{value}</>;
 }
 
-function PlanCard({ plan, index }: { plan: Plan; index: number }) {
+function PlanCard({ plan, index, beta = false }: { plan: Plan; index: number; beta?: boolean }) {
   const featured = plan.id === "plus";
+  const paidBeta = beta && plan.id !== "free";
   return (
     <Reveal delay={index * 0.1} className="h-full">
       <FramedModule
@@ -43,9 +44,20 @@ function PlanCard({ plan, index }: { plan: Plan; index: number }) {
             </li>
           ))}
         </ul>
-        <Button href={signupHref(plan.id)} variant={featured ? "primary" : "secondary"} arrow className="mt-8 w-full">
-          {plan.id === "free" ? "Empieza gratis" : `Elegir ${plan.name}`}
-        </Button>
+        {paidBeta ? (
+          <div className="mt-8">
+            <span
+              className="inline-flex w-full items-center justify-center rounded-full border border-[var(--ds-line-strong)] px-4 py-2.5 text-sm text-[var(--ds-mute)]"
+              aria-disabled="true"
+            >
+              Próximamente
+            </span>
+          </div>
+        ) : (
+          <Button href={signupHref(plan.id)} variant={featured ? "primary" : "secondary"} arrow className="mt-8 w-full">
+            {plan.id === "free" ? "Empieza gratis" : `Elegir ${plan.name}`}
+          </Button>
+        )}
       </FramedModule>
     </Reveal>
   );
@@ -55,10 +67,12 @@ export function PricingSection({
   heading = true,
   withTable = false,
   headingLevel = 2,
+  beta = false,
 }: {
   heading?: boolean;
   withTable?: boolean;
   headingLevel?: 1 | 2;
+  beta?: boolean;
 }) {
   const H = headingLevel === 1 ? "h1" : "h2";
   return (
@@ -85,7 +99,7 @@ export function PricingSection({
           )}
           <div className="grid gap-8 md:grid-cols-3">
             {PLAN_LIST.map((p, i) => (
-              <PlanCard key={p.id} plan={p} index={i} />
+              <PlanCard key={p.id} plan={p} index={i} beta={beta} />
             ))}
           </div>
         </div>
