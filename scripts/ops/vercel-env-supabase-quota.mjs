@@ -20,11 +20,8 @@ const pairs = [
 ];
 
 function addEnv(key, value, target) {
-  const r = spawnSync(
-    "npx",
-    ["--yes", "vercel", "env", "add", key, target, "--scope", scope, "--yes"],
-    { cwd: web, input: `${value}\n`, encoding: "utf8" }
-  );
+  const cmd = `npx --yes vercel env add ${key} ${target} --scope ${scope} --yes --force --type config --value ${JSON.stringify(value)}`;
+  const r = spawnSync(cmd, { cwd: web, encoding: "utf8", shell: true });
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   if (r.status !== 0 && !/already exists/i.test(out)) {
     console.error(key, target, out);
