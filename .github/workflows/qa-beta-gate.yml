@@ -1,0 +1,23 @@
+name: QA beta gate
+
+# Solo manual (workflow_dispatch) para no gastar minutos de Actions en cada push.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "URL de producción a verificar"
+        required: false
+        default: "https://radarinversion.com"
+
+jobs:
+  qa-beta-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install @supabase/supabase-js
+      - name: Ejecutar gate de cierre beta
+        run: node scripts/qa-beta-gate.mjs "${{ inputs.base_url || 'https://radarinversion.com' }}"
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
