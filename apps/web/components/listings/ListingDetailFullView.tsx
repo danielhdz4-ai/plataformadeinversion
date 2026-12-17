@@ -20,6 +20,7 @@ import { PaywallCard } from "@/components/platform/PaywallCard";
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { portalBadge } from "@/lib/portals";
+import { ccaaFromPostalCode } from "@/lib/spain/ccaa-from-postal";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -105,7 +106,10 @@ export function ListingDetailFullView({
     .filter(Boolean)
     .join(" · ");
 
-  const calcHref = `/app/calculator?price=${Math.round(price)}&rent=${Math.round(summary?.roi.rentEstMonthly ?? listing.investment?.rent_est ?? 0)}`;
+  const calcCcaa = ccaaFromPostalCode(
+    (listing as { postal_code?: string | null }).postal_code ?? summary?.postalCode ?? null
+  );
+  const calcHref = `/app/calculator?price=${Math.round(price)}&rent=${Math.round(summary?.roi.rentEstMonthly ?? listing.investment?.rent_est ?? 0)}${calcCcaa ? `&ccaa=${encodeURIComponent(calcCcaa)}` : ""}`;
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "resumen", label: "Resumen" },

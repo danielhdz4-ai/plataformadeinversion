@@ -8,10 +8,12 @@ function CalculatorPageContent() {
   const searchParams = useSearchParams();
   const price = Number(searchParams.get("price"));
   const rent = Number(searchParams.get("rent"));
+  const ccaa = searchParams.get("ccaa");
   return (
     <RoiCalculatorApp
       initialPurchasePrice={Number.isFinite(price) && price > 0 ? price : undefined}
       initialMonthlyRent={Number.isFinite(rent) && rent > 0 ? rent : undefined}
+      initialCcaa={ccaa ?? undefined}
     />
   );
 }

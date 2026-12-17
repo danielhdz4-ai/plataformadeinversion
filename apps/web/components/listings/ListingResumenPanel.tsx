@@ -1,6 +1,7 @@
 "use client";
 
 import { ListingAiAnalysisBlock } from "@/components/listings/ListingAiAnalysisBlock";
+import { ccaaFromPostalCode } from "@/lib/spain/ccaa-from-postal";
 import { MetricDetailModal } from "@/components/listings/MetricDetailModal";
 import { NotariadoPortalPanel } from "@/components/notariado/NotariadoPortalPanel";
 import { MetricCard, MetricRow, MetricSection } from "@/components/ui/MetricCard";
@@ -145,7 +146,7 @@ export function ListingResumenPanel({
           />
           <div className="pt-2">
             <Link
-              href={`/app/calculator?price=${Math.round(roi.purchasePrice)}&rent=${Math.round(roi.rentEstMonthly ?? 0)}`}
+              href={`/app/calculator?price=${Math.round(roi.purchasePrice)}&rent=${Math.round(roi.rentEstMonthly ?? 0)}${ccaaFromPostalCode(postalCode) ? `&ccaa=${encodeURIComponent(ccaaFromPostalCode(postalCode)!)}` : ""}`}
               className="text-[11px] font-semibold text-lime hover:underline"
             >
               Calculadora completa: hipoteca, IBI, cash-on-cash, flip, Airbnb →
@@ -534,7 +535,7 @@ export function ListingResumenPanel({
           />
         </div>
         <Link
-          href={`/app/calculator?price=${Math.round(roi.purchasePrice)}&rent=${Math.round(roi.rentEstMonthly ?? 0)}`}
+          href={`/app/calculator?price=${Math.round(roi.purchasePrice)}&rent=${Math.round(roi.rentEstMonthly ?? 0)}${ccaaFromPostalCode(postalCode) ? `&ccaa=${encodeURIComponent(ccaaFromPostalCode(postalCode)!)}` : ""}`}
           className="mt-4 inline-flex rounded-full bg-lime px-4 py-2 text-xs font-bold text-lime-ink"
         >
           Abrir calculadora

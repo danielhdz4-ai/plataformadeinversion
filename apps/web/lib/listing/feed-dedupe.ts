@@ -45,6 +45,44 @@ export function dedupeByCityPriceSqm<T extends FeedDedupeCard>(cards: T[]): T[] 
   return out;
 }
 
+export type FeedSignatureCard = FeedDedupeCard & {
+  bedrooms?: number | null;
+  lat?: number | null;
+  lng?: number | null;
+};
+
+/**
+ * Dedupe por firma del inmueble: ciudad + precio (€ redondeado a cientos) + m²
+ * (redondeado) + dormitorios. Atrapa el mismo piso republicado por otro portal con
+ * título distinto (p. ej. "Calle ERIZO, Norte" vs "ERIZO, Norte").
+ */
+export function feedSignatureKey(card: FeedSignatureCard): string {
+  const city = normalizeMunicipalityLabel(card.city ?? "");
+  const price = Math.round(Number(card.price) / 100) * 100;
+  const sqm = card.sqm != null ? Math.round(Number(card.sqm)) : 0;
+  const beds = card.bedrooms != null ? Math.round(Number(card.bedrooms)) : -1;
+  return `${city}|${price}|${sqm}|${beds}`;
+}
+
+export function dedupeBySignature<T extends FeedSignatureCard>(cards: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const c of cards) {
+    // Clave estricta (con dormitorios) + clave amplia (misma ciudad + precio exacto + m²):
+    // un mismo piso republicado con distinto nº de dormitorios (dato de portal poco fiable)
+    // también se colapsa; p. ej. "Calle ERIZO, Norte" (2 dorm.) vs "ERIZO, Norte" (1 dorm.).
+    const strict = feedSignatureKey(c);
+    const city = normalizeMunicipalityLabel(c.city ?? "");
+    const sqm = c.sqm != null ? Math.round(Number(c.sqm)) : 0;
+    const broad = `${city}|${Math.round(Number(c.price))}|${sqm}`;
+    if (seen.has(strict) || seen.has(`b:${broad}`)) continue;
+    seen.add(strict);
+    seen.add(`b:${broad}`);
+    out.push(c);
+  }
+  return out;
+}
+
 /** Quita duplicados ciudad+precio±1 %+m²+dirección+foto. */
 export function dedupeFeedCards<T extends FeedDedupeCard>(cards: T[]): T[] {
   const seen = new Set<string>();

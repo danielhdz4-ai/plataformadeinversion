@@ -31,7 +31,12 @@ export async function GET(req: NextRequest) {
   let spatialRpcError: string | null = null;
   let listableColumnReady: boolean | null = null;
   let listableTrueCount: number | null = null;
-  let lastScrapeRun: { started_at: string; status: string } | null = null;
+  let lastScrapeRun: {
+    started_at: string;
+    status: string;
+    portal?: string | null;
+    source?: string | null;
+  } | null = null;
   let schemaError: string | null = probe.error;
   let listingsCount = probe.listingsCount;
 
@@ -42,6 +47,46 @@ export async function GET(req: NextRequest) {
       const spatial = await probeSpatialRpc();
       spatialRpcReady = spatial.ready;
       spatialRpcError = spatial.error;
+
+      // lastScrapeRun: siempre (lite y no-lite) — último run real por fecha de scrapeo.
+      // Se prefieren scrape_runs (source/portal); si no hay fila, max(scraped_at) de listings.
+      try {
+        const adminRun = createAdminClient();
+        const { data: runs } = await adminRun
+          .from("scrape_runs")
+          .select("source, started_at, status")
+          .order("started_at", { ascending: false })
+          .limit(1);
+        const run = runs?.[0] as
+          | { source?: string | null; started_at?: string; status?: string }
+          | undefined;
+        if (run?.started_at) {
+          lastScrapeRun = {
+            started_at: run.started_at,
+            status: run.status ?? "unknown",
+            portal: run.source ?? null,
+            source: run.source ?? null,
+          };
+        } else {
+          const { data: recent } = await adminRun
+            .from("listings")
+            .select("scraped_at, source_portal")
+            .eq("status", "active")
+            .order("scraped_at", { ascending: false })
+            .limit(1);
+          const r = recent?.[0] as { scraped_at?: string; source_portal?: string } | undefined;
+          if (r?.scraped_at) {
+            lastScrapeRun = {
+              started_at: r.scraped_at,
+              status: "scraped",
+              portal: r.source_portal ?? null,
+              source: r.source_portal ?? null,
+            };
+          }
+        }
+      } catch {
+        lastScrapeRun = null;
+      }
 
       if (lite && cachedLite) {
         listableColumnReady = cachedLite.listableColumnReady;
@@ -67,14 +112,6 @@ export async function GET(req: NextRequest) {
           const { data: stats } = await admin.rpc("catalog_stats", { p_cp: null });
           const row = (stats ?? {}) as { with_analysis?: number; sale_active_total?: number };
           listingsCount = row.with_analysis ?? row.sale_active_total ?? null;
-        }
-        if (!lite) {
-          const { data: runs } = await admin
-            .from("scrape_runs")
-            .select("started_at, status")
-            .order("started_at", { ascending: false })
-            .limit(1);
-          lastScrapeRun = runs?.[0] ?? null;
         }
         litePayloadCache.set({
           listingsCount,

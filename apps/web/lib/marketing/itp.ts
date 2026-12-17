@@ -24,6 +24,8 @@ export const ITP_BY_CCAA: ItpRow[] = [
   { ccaa: "Comunidad Foral de Navarra", slug: "navarra", pct: 6 },
   { ccaa: "País Vasco", slug: "pais-vasco", pct: 4 },
   { ccaa: "La Rioja", slug: "la-rioja", pct: 7 },
+  { ccaa: "Ceuta", slug: "ceuta", pct: 4, note: "Tipo general orientativo (bonificaciones variables)." },
+  { ccaa: "Melilla", slug: "melilla", pct: 4, note: "Tipo general orientativo (bonificaciones variables)." },
 ];
 
 /** Tipo medio usado cuando no se conoce la comunidad (alineado con `computeDealNumbers`). */

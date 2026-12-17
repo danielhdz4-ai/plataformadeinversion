@@ -8,6 +8,7 @@ import {
   TaxSummaryBox,
 } from "@/components/calculator/calc-ui";
 import { RangeField } from "@/components/ui/RangeField";
+import { ITP_BY_CCAA, DEFAULT_ITP_PCT } from "@/lib/marketing/itp";
 import {
   calculateAirbnbPro,
   calculateBuyToLetPro,
@@ -22,18 +23,47 @@ const MODES: { id: CalculatorMode; label: string }[] = [
   { id: "flip", label: "Flipping" },
 ];
 
+const CCAA_OPTIONS = [...ITP_BY_CCAA].sort((a, b) => a.ccaa.localeCompare(b.ccaa, "es"));
+
+export function itpPctForCcaaName(name: string | null | undefined): number | null {
+  if (!name) return null;
+  const norm = name.trim().toLowerCase();
+  if (!norm) return null;
+  const hit = ITP_BY_CCAA.find(
+    (r) => r.ccaa.toLowerCase() === norm || r.slug === norm
+  );
+  return hit ? hit.pct : null;
+}
+
 export function RoiCalculatorApp({
   initialPurchasePrice,
   initialMonthlyRent,
+  initialCcaa,
 }: {
   initialPurchasePrice?: number;
   initialMonthlyRent?: number;
+  initialCcaa?: string;
 } = {}) {
   const printRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<CalculatorMode>("buy_to_rent");
 
+  const resolvedInitialCcaa = (() => {
+    const pct = itpPctForCcaaName(initialCcaa);
+    if (pct == null) return null;
+    return ITP_BY_CCAA.find((r) => r.ccaa.toLowerCase() === initialCcaa!.trim().toLowerCase())?.ccaa ?? null;
+  })();
+
+  const [ccaa, setCcaa] = useState<string>(resolvedInitialCcaa ?? "");
   const [purchasePrice, setPurchasePrice] = useState(initialPurchasePrice ?? 230_000);
-  const [itpPct, setItpPct] = useState(10);
+  const [itpPct, setItpPct] = useState(
+    resolvedInitialCcaa ? itpPctForCcaaName(resolvedInitialCcaa) ?? DEFAULT_ITP_PCT : 10
+  );
+
+  const onCcaaChange = (name: string) => {
+    setCcaa(name);
+    const pct = itpPctForCcaaName(name);
+    if (pct != null) setItpPct(pct);
+  };
   const [ajdPct, setAjdPct] = useState(0);
   const [renovation, setRenovation] = useState(0);
 
@@ -262,6 +292,22 @@ export function RoiCalculatorApp({
 
           {mode !== "flip" && (
             <CalcSection title="Impuestos de compra">
+              <label className="mb-3 block text-xs text-ink-muted" data-testid="ccaa-selector">
+                Comunidad autónoma
+                <select
+                  aria-label="Comunidad autónoma"
+                  value={ccaa}
+                  onChange={(e) => onCcaaChange(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-1.5 text-sm"
+                >
+                  <option value="">Selecciona la comunidad (ITP orientativo)</option>
+                  {CCAA_OPTIONS.map((r) => (
+                    <option key={r.ccaa} value={r.ccaa}>
+                      {r.ccaa} — {r.pct} %
+                    </option>
+                  ))}
+                </select>
+              </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-xs text-ink-muted">
                   ITP (%)

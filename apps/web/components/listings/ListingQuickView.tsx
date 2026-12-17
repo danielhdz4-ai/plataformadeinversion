@@ -16,6 +16,7 @@ import { scoreBreakdownFromMetrics } from "@/lib/listing/opportunity-score-break
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 import { portalBadge } from "@/lib/portals";
+import { ccaaFromPostalCode } from "@/lib/spain/ccaa-from-postal";
 import { PaywallCard } from "@/components/platform/PaywallCard";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { ListingThumbnailImg } from "@/components/listings/ListingThumbnailImg";
@@ -210,7 +211,10 @@ export function ListingQuickView({
   const vsCp = summary?.neighborhood.vsCpPct ?? null;
   const roomEst = summary?.roomRent?.estimatePerRoom ?? null;
 
-  const calcHref = `/app/calculator?price=${Math.round(resolved.price)}&rent=${Math.round(rent ?? 0)}`;
+  const calcCcaa = ccaaFromPostalCode(
+    (resolved as { postal_code?: string | null }).postal_code ?? summary?.postalCode ?? null
+  );
+  const calcHref = `/app/calculator?price=${Math.round(resolved.price)}&rent=${Math.round(rent ?? 0)}${calcCcaa ? `&ccaa=${encodeURIComponent(calcCcaa)}` : ""}`;
 
   return (
     <>

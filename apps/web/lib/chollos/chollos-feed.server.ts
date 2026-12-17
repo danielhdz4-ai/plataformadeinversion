@@ -3,6 +3,7 @@ import { publicRentRoiFromListingRecord } from "@/lib/listing/get-listing-public
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { diversifyByPostalPrefix } from "@/lib/listing/national-browse-feed";
+import { dedupeBySignature } from "@/lib/listing/feed-dedupe";
 import { listingWithinFreshWindow } from "@/lib/listing/opportunity-qualify";
 import { fetchListingRowsInChunks } from "@/lib/supabase/fetch-in-chunks";
 import { listingIdsInZone } from "@/lib/opportunities/load-zone-feed.server";
@@ -244,13 +245,15 @@ export async function loadNationalChollosFeed(
     ranked.map((x) => x.card),
     limit + 20
   );
-  // Deduplicado final por id (misma ficha puede entrar por dos páginas de scan).
+  // Deduplicado final por id + firma inmueble (ciudad, precio, m², dormitorios):
+  // evita el mismo piso republicado por otro portal con título distinto.
   const seenIds = new Set<string>();
-  const unique = diversified.filter((c) => {
+  const uniqueById = diversified.filter((c) => {
     if (seenIds.has(c.id)) return false;
     seenIds.add(c.id);
     return true;
   });
+  const unique = dedupeBySignature(uniqueById);
   const page = unique.slice(0, limit);
 
   const hasMore = lastPageFull || ranked.length > limit;
