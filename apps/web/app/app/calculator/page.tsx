@@ -1,30 +1,22 @@
-"use client";
-
 import { RoiCalculatorApp } from "@/components/calculator/RoiCalculatorApp";
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
 
-function CalculatorPageContent() {
-  const searchParams = useSearchParams();
-  const price = Number(searchParams.get("price"));
-  const rent = Number(searchParams.get("rent"));
-  const ccaa = searchParams.get("ccaa");
-  return (
-    <RoiCalculatorApp
-      initialPurchasePrice={Number.isFinite(price) && price > 0 ? price : undefined}
-      initialMonthlyRent={Number.isFinite(rent) && rent > 0 ? rent : undefined}
-      initialCcaa={ccaa ?? undefined}
-    />
-  );
-}
+export const dynamic = "force-dynamic";
 
-export default function CalculatorPage() {
+export default async function CalculatorPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ price?: string; rent?: string; ccaa?: string }>;
+}) {
+  const sp = await searchParams;
+  const price = Number(sp.price);
+  const rent = Number(sp.rent);
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <Suspense fallback={<div className="p-8 text-sm text-ink-muted">Cargando calculadora…</div>}>
-        <CalculatorPageContent />
-      </Suspense>
+      <RoiCalculatorApp
+        initialPurchasePrice={Number.isFinite(price) && price > 0 ? price : undefined}
+        initialMonthlyRent={Number.isFinite(rent) && rent > 0 ? rent : undefined}
+        initialCcaa={sp.ccaa ?? undefined}
+      />
     </div>
   );
 }
-

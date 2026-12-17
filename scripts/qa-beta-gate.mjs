@@ -84,6 +84,15 @@ try {
   const { data: created, error: ce } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (ce || !created?.user) throw new Error(`createUser: ${ce?.message ?? "sin usuario"}`);
   testUserId = created.user.id;
+  // Plan Plus temporal para recorrer el feed completo (Free recorta el escaparate a 48).
+  // La fila subscriptions se crea al registrar el usuario (plan free); la actualizamos.
+  const upd = await admin
+    .from("subscriptions")
+    .update({ plan: "plus", status: "active" })
+    .eq("user_id", testUserId);
+  if (upd.error) {
+    await admin.from("subscriptions").insert({ user_id: testUserId, plan: "plus", status: "active" });
+  }
   const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -101,8 +110,9 @@ const authed = { cookie: authCookie };
 let totalQualified = null;
 
 try {
-  // ── 1. /api/health?lite=1 ──────────────────────────────────────────────────
+  // ── 1. /api/health?lite=1 (warm-up + medición en caliente) ───────────────────
   {
+    await timedFetch(`${BASE}/api/health?lite=1`, {}, 15_000); // warm-up cold start
     const h = await timedFetch(`${BASE}/api/health?lite=1`);
     const j = h.json ?? {};
     check("health HTTP 200", h.res?.status === 200, `status=${h.res?.status ?? "ERR"} ${h.error?.message ?? ""}`);

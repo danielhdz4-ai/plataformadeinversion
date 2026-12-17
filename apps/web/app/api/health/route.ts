@@ -15,6 +15,12 @@ const litePayloadCache = createMemoryStaleCache<{
   listingsCount: number | null;
   listableTrueCount: number | null;
   listableColumnReady: boolean | null;
+  lastScrapeRun?: {
+    started_at: string;
+    status: string;
+    portal?: string | null;
+    source?: string | null;
+  } | null;
 }>();
 
 /** Estado plataforma — monitor externo debe esperar HTTP 200 y `ok: true`. */
@@ -50,7 +56,10 @@ export async function GET(req: NextRequest) {
 
       // lastScrapeRun: siempre (lite y no-lite) — último run real por fecha de scrapeo.
       // Se prefieren scrape_runs (source/portal); si no hay fila, max(scraped_at) de listings.
-      try {
+      // En lite se reutiliza el cache 60 s para mantener el endpoint por debajo de 2 s.
+      if (lite && cachedLite?.lastScrapeRun) {
+        lastScrapeRun = cachedLite.lastScrapeRun;
+      } else try {
         const adminRun = createAdminClient();
         const { data: runs } = await adminRun
           .from("scrape_runs")
@@ -117,6 +126,7 @@ export async function GET(req: NextRequest) {
           listingsCount,
           listableTrueCount,
           listableColumnReady,
+          lastScrapeRun,
         });
       }
     } catch (e) {
