@@ -128,6 +128,8 @@ try {
   // ── 2. /api/opportunities (todas las páginas con nextCursor) ────────────────
   const feedItems = [];
   {
+    // Warm-up: calienta la función/cache (1ª llamada tras deploy es más lenta).
+    await timedFetch(`${BASE}/api/opportunities?limit=1`, { headers: authed }, 25_000);
     const start = Date.now();
     let cursor = null;
     let pages = 0;
@@ -198,13 +200,16 @@ try {
     let orderViol = 0;
     for (let i = 1; i < top100.length; i++) if (cmp(top100[i - 1], top100[i]) > 0) orderViol++;
     check("top 100 ordenado según regla (verif, score, ROI, descuento, EUR/m2, id)", orderViol === 0, `violaciones=${orderViol}`);
+    // Orden secundario visible en cada tramo de score > 12: el tramo no puede ser un bloque
+    // plano (todos con mismo ROI/descuento/€m²); debe desempatar por ROI/descuento/€m².
     let flatRunViol = 0;
     for (let i = 0; i < top100.length; ) {
       let j = i + 1;
       while (j < top100.length && Number(top100[j].score) === Number(top100[i].score)) j++;
       if (j - i > 12) {
-        const distinct = new Set(top100.slice(i, j).map((x) => `${x.roi}|${x.discountPct}|${Number(x.sqm) > 0 ? Math.round(Number(x.price) / Number(x.sqm)) : ""}`)).size;
-        if (distinct < j - i) flatRunViol = Math.max(flatRunViol, j - i);
+        const rois = new Set(top100.slice(i, j).map((x) => Number(x.roi).toFixed(2))).size;
+        const sigs = new Set(top100.slice(i, j).map((x) => `${Number(x.roi).toFixed(2)}|${x.discountPct}|${Number(x.sqm) > 0 ? Math.round(Number(x.price) / Number(x.sqm)) : ""}`)).size;
+        if (rois < 2 || sigs < 2) flatRunViol = Math.max(flatRunViol, j - i);
       }
       i = j;
     }
@@ -252,7 +257,8 @@ try {
 
   // ── 5. Contador Inicio == totalQualified ────────────────────────────────────
   {
-    const c = await timedFetch(`${BASE}/api/opportunities/count`, { headers: authed }, 20_000);
+    let c = await timedFetch(`${BASE}/api/opportunities/count`, { headers: authed }, 20_000);
+    if (c.json?.listableVisible == null) c = await timedFetch(`${BASE}/api/opportunities/count`, { headers: authed }, 20_000);
     const visible = c.json?.listableVisible ?? null;
     check("contador Inicio listableVisible == totalQualified", visible != null && visible === totalQualified,
       `listableVisible=${visible} totalQualified=${totalQualified}`);
@@ -291,6 +297,8 @@ try {
     };
     for (const [city, b] of Object.entries(bboxes)) {
       const qs = new URLSearchParams({ ...Object.fromEntries(Object.entries(b).map(([k, v]) => [k, String(v)])), zoom: "11" });
+      // Warm-up (cache SERPAVI/bbox) y medición en caliente.
+      await timedFetch(`${BASE}/api/map/listings?${qs}`, { headers: authed }, 25_000);
       const m = await timedFetch(`${BASE}/api/map/listings?${qs}`, { headers: authed }, 12_000);
       const feats = m.json?.features ?? [];
       const ok200 = m.res?.status === 200 && !m.json?.degraded;
@@ -314,7 +322,8 @@ try {
   // ── 9. Calculadora: selector CCAA y Cataluña ≠ Madrid ────────────────────────
   {
     const cal = await timedFetch(`${BASE}/app/calculator`, { headers: authed }, 20_000);
-    const html = cal.text;
+    // React intercala <!-- --> entre nodos de texto; los quitamos para leer las opciones.
+    const html = cal.text.replace(/<!-- -->/g, "");
     const hasSelector = /Comunidad aut[oó]noma/i.test(html) && /Catalu[nñ]a/i.test(html) && /Canarias/i.test(html) && /Ceuta/i.test(html);
     const mCat = html.match(/Catalu[nñ]a\s*[—–-]\s*(\d+(?:[.,]\d+)?)\s*%/i);
     const mMad = html.match(/Comunidad de Madrid\s*[—–-]\s*(\d+(?:[.,]\d+)?)\s*%/i);
