@@ -301,7 +301,10 @@ function OportunidadesPageContent() {
           setItems(incoming);
           setFeedCursor(null);
         }
-        setTotalQualified(body.catalogListableTotal ?? body.totalQualified ?? 0);
+        // (1) Navegable = contado: si hay paginación precalculada (feed_showcase), el total
+        // visible es lo que de verdad se puede recorrer (totalQualified). El bruto de la tabla
+        // queda solo como referencia.
+        setTotalQualified(body.totalQualified ?? body.catalogListableTotal ?? 0);
         setFeedSource(body.source ?? null);
         setHiddenByPlan(body.hiddenByPlan ?? 0);
         const nextCur = body.nextCursor ?? null;

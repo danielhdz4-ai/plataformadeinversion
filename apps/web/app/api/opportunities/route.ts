@@ -579,10 +579,9 @@ export async function GET(req: NextRequest) {
             : null;
         const res = NextResponse.json({
           items: packaged.items,
-          totalQualified:
-            pre.catalogListableTotal != null
-              ? pre.catalogListableTotal
-              : Math.max(packaged.items.length, pre.scanned),
+          // (1) Navegable = contado: el total mostrado es lo que realmente se puede recorrer
+          // en el feed precalculado (no el COUNT(*) bruto de la tabla).
+          totalQualified: pre.scanned,
           scanned: pre.scanned,
           catalogListableTotal: pre.catalogListableTotal,
           source: pre.source,
