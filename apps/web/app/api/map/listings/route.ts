@@ -27,6 +27,7 @@ import { EXPLORAR_MIN_ZOOM_FOR_BBOX } from "@/lib/map/cp-zone-stock";
 import { NextRequest, NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
 import { createMemoryStaleCache } from "@/lib/ops/memory-stale-cache";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const mapPayloadCache = createMemoryStaleCache<{ features: unknown[]; totalBeforeFilter?: number }>();
 const bboxResponseCache = new Map<
@@ -82,6 +83,33 @@ export async function GET(req: NextRequest) {
   }
 
   const mapFiltersEarly = parseMapListingFilterParams(p);
+
+  // Cache persistente por bbox (tabla `map_zone_cache`): el Scan en frío ya no recalcula
+  // SERPAVI + RPC; el precálculo de zonas (workflow map-zone-warm) mantiene las principales.
+  const keepNoRoiEarly = p.get("onlyWithRoi") === "0";
+  const dbCacheEligible =
+    !mapFiltersEarly && !cpHint && !keepNoRoiEarly && zoom != null && zoom >= EXPLORAR_MIN_ZOOM_FOR_BBOX;
+  const zoneKey = `${minLng.toFixed(3)},${minLat.toFixed(3)},${maxLng.toFixed(3)},${maxLat.toFixed(3)},${zoom ?? ""}`;
+  if (dbCacheEligible) {
+    try {
+      const adminCache = createAdminClient();
+      const { data: cachedZone } = await adminCache
+        .from("map_zone_cache")
+        .select("payload, generated_at")
+        .eq("bbox_key", zoneKey)
+        .maybeSingle();
+      const gen = (cachedZone as { generated_at?: string } | null)?.generated_at;
+      const ageMs = gen ? Date.now() - new Date(gen).getTime() : Infinity;
+      const payload = (cachedZone as { payload?: { features?: unknown[] } } | null)?.payload;
+      if (payload?.features && ageMs < 30 * 60_000) {
+        const hit = NextResponse.json(payload);
+        hit.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=120");
+        return hit;
+      }
+    } catch {
+      /* tabla opcional: si falla, seguimos por el camino vivo */
+    }
+  }
 
   const { rows: loadedRows, error: loadError } = await loadMapListingsInBbox(
     supabase,
@@ -376,6 +404,25 @@ export async function GET(req: NextRequest) {
     if (oldest) bboxResponseCache.delete(oldest);
   }
   bboxResponseCache.set(bboxKey, { at: Date.now(), payload });
+  // Persistimos el bbox calculado (sin filtros) para que la próxima función/instancia en
+  // frío lo sirva al instante. Best-effort: no bloquea la respuesta.
+  if (dbCacheEligible) {
+    void createAdminClient()
+      .from("map_zone_cache")
+      .upsert(
+        {
+          bbox_key: zoneKey,
+          payload,
+          features_count: interleaved.length,
+          generated_at: new Date().toISOString(),
+        },
+        { onConflict: "bbox_key" }
+      )
+      .then(
+        () => {},
+        () => {}
+      );
+  }
   const res = NextResponse.json(payload);
   res.headers.set("Cache-Control", "private, s-maxage=45, stale-while-revalidate=120");
   return res;

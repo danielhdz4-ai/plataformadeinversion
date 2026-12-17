@@ -232,6 +232,6 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "¿Puedo probarlo gratis?",
-    a: "Sí. El plan Gratis es una vista previa: puedes conocer la plataforma y ver hasta 10 oportunidades. Para fichas completas, análisis de mercado, enlaces a los anuncios originales, IA y exportación necesitas Starter o Plus. Sin tarjeta para registrarte.",
+    a: "Sí. El plan Gratis es una vista previa: puedes conocer la plataforma y ver hasta 48 oportunidades. Para fichas completas, análisis de mercado, enlaces a los anuncios originales, IA y exportación necesitas Starter o Plus. Sin tarjeta para registrarte.",
   },
 ];

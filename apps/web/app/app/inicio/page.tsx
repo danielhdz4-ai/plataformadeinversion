@@ -54,14 +54,18 @@ type CatalogStats = {
   total?: number;
 };
 
-const CATALOG_CACHE_KEY = "ri-inicio-catalog-stats-v2";
+// v3: invalida la caché obsoleta de versiones anteriores (p. ej. 363 frente a 351 del feed).
+const CATALOG_CACHE_KEY = "ri-inicio-catalog-stats-v3";
+const CATALOG_CACHE_MAX_AGE_MS = 30 * 60 * 1000;
 
 function readCatalogCache(): CatalogStats | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(CATALOG_CACHE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as CatalogStats;
+    const parsed = JSON.parse(raw) as CatalogStats & { cachedAt?: number };
+    if (parsed.cachedAt && Date.now() - parsed.cachedAt > CATALOG_CACHE_MAX_AGE_MS) return null;
+    return parsed;
   } catch {
     return null;
   }
@@ -70,7 +74,7 @@ function readCatalogCache(): CatalogStats | null {
 function writeCatalogCache(stats: CatalogStats) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(stats));
+    window.localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify({ ...stats, cachedAt: Date.now() }));
   } catch {
     /* quota / privado */
   }
@@ -205,6 +209,7 @@ const CarouselCard = ({
 export default function InicioPage() {
   const ent = useEntitlements();
   const [items, setItems] = useState<FeedItem[]>([]);
+  const [feedTotal, setFeedTotal] = useState<number | null>(null);
   const [hiddenByPlan, setHiddenByPlan] = useState(0);
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState(false);
@@ -226,6 +231,7 @@ export default function InicioPage() {
         const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
         const fetched = body.items ?? [];
         setItems(fetched);
+        if (typeof body.totalQualified === "number") setFeedTotal(body.totalQualified);
         setHiddenByPlan(body.hiddenByPlan ?? 0);
         setLoading(false);
         if (!feedRes.ok) setFeedError(true);
@@ -293,8 +299,9 @@ export default function InicioPage() {
       (catalogStats.municipalities ?? 0) > 0);
   const catalogTotal =
     catalogStats?.primaryCount ?? catalogStats?.withAnalysis ?? 0;
+  // El titular de Inicio debe ser exactamente lo navegable en el feed que se muestra.
   const activeOpportunities =
-    catalogStats?.listableVisible ?? catalogStats?.opportunitiesQualified ?? 0;
+    feedTotal ?? catalogStats?.listableVisible ?? catalogStats?.opportunitiesQualified ?? 0;
   const municipalityCount = catalogStats?.municipalities ?? 0;
   const newWeekCount = catalogStats?.new7d ?? 0;
 

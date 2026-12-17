@@ -1,0 +1,21 @@
+name: Map zone warm
+
+# Mantiene precacheadas las zonas principales del Scan (Madrid, Barcelona, Valencia,
+# Sevilla, …) en `map_zone_cache` para que el mapa responda al instante en frío.
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install @supabase/supabase-js
+      - name: Precálculo de zonas principales
+        run: node scripts/ops/precompute-map-zones.mjs https://radarinversion.com
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

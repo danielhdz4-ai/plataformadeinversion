@@ -25,14 +25,66 @@ const MODES: { id: CalculatorMode; label: string }[] = [
 
 const CCAA_OPTIONS = [...ITP_BY_CCAA].sort((a, b) => a.ccaa.localeCompare(b.ccaa, "es"));
 
-export function itpPctForCcaaName(name: string | null | undefined): number | null {
+/** CCAA preseleccionada cuando no viene `?ccaa=` ni el inmueble aporta otra. */
+export const DEFAULT_CCAA = "Comunidad de Madrid";
+
+function normKey(s: string): string {
+  return s
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+const CCAA_ALIASES: Record<string, string> = {
+  madrid: "Comunidad de Madrid",
+  "comunidad de madrid": "Comunidad de Madrid",
+  cataluna: "Cataluña",
+  catalunya: "Cataluña",
+  andalucia: "Andalucía",
+  canarias: "Canarias",
+  "comunidad valenciana": "Comunitat Valenciana",
+  "comunitat valenciana": "Comunitat Valenciana",
+  valencia: "Comunitat Valenciana",
+  "pais vasco": "País Vasco",
+  euskadi: "País Vasco",
+  "illes balears": "Illes Balears",
+  baleares: "Illes Balears",
+  "islas baleares": "Illes Balears",
+  navarra: "Comunidad Foral de Navarra",
+  "comunidad foral de navarra": "Comunidad Foral de Navarra",
+  "la rioja": "La Rioja",
+  "castilla la mancha": "Castilla-La Mancha",
+  "castilla y leon": "Castilla y León",
+  aragon: "Aragón",
+  extremadura: "Extremadura",
+  galicia: "Galicia",
+  asturias: "Principado de Asturias",
+  "principado de asturias": "Principado de Asturias",
+  cantabria: "Cantabria",
+  murcia: "Región de Murcia",
+  "region de murcia": "Región de Murcia",
+  ceuta: "Ceuta",
+  melilla: "Melilla",
+};
+
+/** Nombre canónico de ITP_BY_CCAA para `name` (acepta nombre, slug o alias sin acentos). */
+export function resolveCcaaName(name: string | null | undefined): string | null {
   if (!name) return null;
-  const norm = name.trim().toLowerCase();
-  if (!norm) return null;
-  const hit = ITP_BY_CCAA.find(
-    (r) => r.ccaa.toLowerCase() === norm || r.slug === norm
-  );
-  return hit ? hit.pct : null;
+  const key = normKey(name);
+  if (!key) return null;
+  const direct = ITP_BY_CCAA.find((r) => normKey(r.ccaa) === key || normKey(r.slug) === key);
+  if (direct) return direct.ccaa;
+  const alias = CCAA_ALIASES[key];
+  return alias && ITP_BY_CCAA.some((r) => r.ccaa === alias) ? alias : null;
+}
+
+export function itpPctForCcaaName(name: string | null | undefined): number | null {
+  const canonical = resolveCcaaName(name);
+  if (!canonical) return null;
+  return ITP_BY_CCAA.find((r) => r.ccaa === canonical)?.pct ?? null;
 }
 
 export function RoiCalculatorApp({
@@ -47,17 +99,19 @@ export function RoiCalculatorApp({
   const printRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<CalculatorMode>("buy_to_rent");
 
-  const resolvedInitialCcaa = (() => {
-    const pct = itpPctForCcaaName(initialCcaa);
-    if (pct == null) return null;
-    return ITP_BY_CCAA.find((r) => r.ccaa.toLowerCase() === initialCcaa!.trim().toLowerCase())?.ccaa ?? null;
-  })();
+  // Preselección: la CCAA del inmueble (`?ccaa=`) si es válida; si no, la CCAA por defecto.
+  const resolvedInitialCcaa = resolveCcaaName(initialCcaa) ?? DEFAULT_CCAA;
 
-  const [ccaa, setCcaa] = useState<string>(resolvedInitialCcaa ?? "");
+  const [ccaa, setCcaa] = useState<string>(resolvedInitialCcaa);
   const [purchasePrice, setPurchasePrice] = useState(initialPurchasePrice ?? 230_000);
   const [itpPct, setItpPct] = useState(
-    resolvedInitialCcaa ? itpPctForCcaaName(resolvedInitialCcaa) ?? DEFAULT_ITP_PCT : 10
+    itpPctForCcaaName(resolvedInitialCcaa) ?? DEFAULT_ITP_PCT
   );
+
+  const resetItpForCcaa = () => {
+    const pct = itpPctForCcaaName(ccaa);
+    if (pct != null) setItpPct(pct);
+  };
 
   const onCcaaChange = (name: string) => {
     setCcaa(name);
@@ -237,7 +291,7 @@ export function RoiCalculatorApp({
                 onClick={() => {
                   setPurchasePrice(180_000);
                   setMonthlyRent(850);
-                  setItpPct(10);
+                  resetItpForCcaa();
                   setDownPaymentPct(20);
                   setMortgageRatePct(2.2);
                 }}
@@ -250,7 +304,7 @@ export function RoiCalculatorApp({
                 onClick={() => {
                   setPurchasePrice(320_000);
                   setMonthlyRent(1_350);
-                  setItpPct(10);
+                  resetItpForCcaa();
                   setDownPaymentPct(25);
                 }}
               >
@@ -300,7 +354,9 @@ export function RoiCalculatorApp({
                   onChange={(e) => onCcaaChange(e.target.value)}
                   className="mt-1 w-full px-2.5 py-1.5 text-sm"
                 >
-                  <option value="">Selecciona la comunidad (ITP orientativo)</option>
+                  <option value="" disabled>
+                    Selecciona la comunidad (ITP orientativo)
+                  </option>
                   {CCAA_OPTIONS.map((r) => (
                     <option key={r.ccaa} value={r.ccaa}>
                       {r.ccaa} — {r.pct} %

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OnboardingStep } from "@/lib/platform/onboarding";
+import { FREE_SHOWCASE_LIMIT } from "@/lib/plans";
 
 const LS_KEY = "ri-onboarding-v1";
 
@@ -18,7 +19,7 @@ const STEPS: StepDef[] = [
   {
     id: "explore",
     title: "Explora oportunidades",
-    hint: "Ves hasta 10 inmuebles destacados en el plan Gratis.",
+    hint: `Ves hasta ${FREE_SHOWCASE_LIMIT} inmuebles destacados en el plan Gratis.`,
     href: "/app/oportunidades",
     cta: "Abrir feed",
   },

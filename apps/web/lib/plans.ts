@@ -81,6 +81,9 @@ export const PLAN_ROW_ORDER: PlanRowKey[] = [
   "pdf",
 ];
 
+/** Tope de fichas del plan Gratis (fuente única para copy y límites). */
+export const FREE_SHOWCASE_LIMIT = 48;
+
 export const PLANS: Record<PlanId, Plan> = {
   free: {
     id: "free",
@@ -88,7 +91,7 @@ export const PLANS: Record<PlanId, Plan> = {
     priceMonthlyEur: 0,
     tagline: "Vista previa: conoce la plataforma con límites claros.",
     limits: {
-      showcaseListings: 48,
+      showcaseListings: FREE_SHOWCASE_LIMIT,
       scansPerMonth: 1,
       savedListings: 5,
       alerts: 0,

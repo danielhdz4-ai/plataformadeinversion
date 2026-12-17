@@ -107,15 +107,18 @@ export async function GET(req: NextRequest) {
     };
     countBodyCache.set(body);
     const res = NextResponse.json(body);
-    res.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
+    // Caché corta: el contador debe coincidir con el feed (evita servir un total obsoleto).
+    res.headers.set("Cache-Control", "private, max-age=10, stale-while-revalidate=30");
     return res;
   } catch (e) {
     const message = dbErrorFromUnknown(e);
     const stale = countBodyCache.get();
+    const staleMeta = countBodyCache.meta();
     const lastCatalog = peekLastGoodCatalogStats();
-    if (stale) {
+    const staleFresh = stale && staleMeta && Date.now() - staleMeta.at < 10 * 60_000;
+    if (stale && staleFresh) {
       const res = NextResponse.json({ ...stale, stale: true });
-      res.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=600");
+      res.headers.set("Cache-Control", "private, max-age=10, stale-while-revalidate=30");
       return res;
     }
     if (lastCatalog) {
