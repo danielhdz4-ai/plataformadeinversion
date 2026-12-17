@@ -47,6 +47,21 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // (1) Navegable = contado: en Inicio, "Oportunidades activas" debe coincidir con lo
+    // que se puede recorrer en el feed precalculado, no con el COUNT(*) bruto.
+    let showcaseVisible: number | null = null;
+    try {
+      const admin = createAdminClient();
+      const { data: meta } = await admin
+        .from("feed_showcase_meta")
+        .select("showcase_count")
+        .eq("id", 1)
+        .maybeSingle();
+      if (meta?.showcase_count != null) showcaseVisible = Number(meta.showcase_count);
+    } catch {
+      showcaseVisible = null;
+    }
+
     const primary = primaryCatalogCount(catalog);
     const body: Record<string, unknown> = {
       total: primary,
@@ -56,7 +71,9 @@ export async function GET(req: NextRequest) {
       saleActiveTotal: catalog.saleActiveTotal,
       verifiedDiscount: catalog.verifiedDiscount,
       new7d: catalog.new7d,
-      listableVisible,
+      listableVisible: showcaseVisible ?? listableVisible,
+      listableVisibleRaw: listableVisible,
+      showcaseVisible,
       catalog,
       cp,
       source: "catalog_stats",
