@@ -1,4 +1,5 @@
 import {
+  fetchCatalogStatsLiteFallback,
   fetchCatalogStatsReliable,
   peekLastGoodCatalogStats,
 } from "@/lib/catalog/fetch-catalog-stats.server";
@@ -35,7 +36,9 @@ export async function GET(req: NextRequest) {
 
   try {
     const listableColumnReady = await isListableColumnReady();
-    const catalog = await fetchCatalogStatsReliable(cp?.length === 5 ? cp : null);
+    // RPC canónico con fallback COUNT: si la RPC falla (timeout/rol), no tumbar el contador.
+    let catalog = await fetchCatalogStatsReliable(cp?.length === 5 ? cp : null);
+    if (!catalog) catalog = await fetchCatalogStatsLiteFallback();
     if (!catalog) throw new Error("catalog_stats");
 
     let listableVisible: number | null = null;
