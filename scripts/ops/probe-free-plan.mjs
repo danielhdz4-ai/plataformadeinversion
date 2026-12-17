@@ -114,6 +114,12 @@ try {
     },
   ]);
   const page = await context.newPage();
+  page.on("response", async (r) => {
+    if (r.url().includes("/api/opportunities")) {
+      const j = await r.json().catch(() => null);
+      console.log("  RESP", r.status(), r.url().replace(BASE, "").slice(0, 60), "items=", j?.items?.length, "totalQualified=", j?.totalQualified, "listableVisible=", j?.listableVisible);
+    }
+  });
 
   // Inicio
   await page.goto(`${BASE}/app/inicio`, { waitUntil: "domcontentloaded", timeout: 60_000 });
@@ -131,11 +137,21 @@ try {
   );
   const dice10 = /hasta 10 (inmuebles|oportunidades|fichas)/i.test(inicioText);
   check("UI Inicio: sin textos obsoletos «hasta 10»", !dice10, dice10 ? "aparece 'hasta 10'" : "ok");
-  const cta = /Ver Starter|Premium|Mejorar plan|Desbloquear/i.test(inicioText);
+  const cta = /Conoce Starter y Plus|Quitar límites|Ver Starter|Premium/i.test(inicioText);
   check("UI Inicio: CTA de mejora visible", cta, cta ? "CTA presente" : "sin CTA");
-  const kpi = inicioText.match(/oportunidades activas\s*\n?\s*([\d.,]+)/i);
-  console.log("  KPI Oportunidades activas (Inicio):", kpi?.[1] ?? "(no capturado)");
-  check("UI Inicio: KPI Oportunidades activas = 351", kpi?.[1]?.replace(/[.,]/g, "") === "351", `valor=${kpi?.[1] ?? "?"}`);
+  // El KPI anima al entrar en pantalla (IntersectionObserver): hacemos scroll hasta él.
+  await page.locator("text=OPORTUNIDADES ACTIVAS").first().scrollIntoViewIfNeeded().catch(() => {});
+  await page.waitForTimeout(400);
+  let kpiVal = null;
+  for (let i = 0; i < 16; i++) {
+    const t = await page.locator("body").innerText().catch(() => "");
+    const mm = t.match(/oportunidades activas\s*\n?\s*([\d.,]+)/i);
+    kpiVal = mm?.[1] ?? null;
+    if (kpiVal && kpiVal.replace(/[.,\s]/g, "") === "351") break;
+    await page.waitForTimeout(500);
+  }
+  console.log("  KPI Oportunidades activas (Inicio):", kpiVal ?? "(no capturado)");
+  check("UI Inicio: KPI Oportunidades activas = 351", kpiVal?.replace(/[.,\s]/g, "") === "351", `valor=${kpiVal ?? "?"}`);
   const inicioPaywall = inicioText.match(/[^\n]*plan Gratis[^\n]*/i);
   console.log("  aviso Inicio:", inicioPaywall?.[0] ?? "(ninguno)");
 
