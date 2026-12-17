@@ -3,7 +3,16 @@ import { createClient } from "@supabase/supabase-js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PRIMARY_ZONES } from "./precompute-map-zones.mjs";
+const PRIMARY_ZONES = {
+  Madrid: { minLng: -3.85, minLat: 40.3, maxLng: -3.5, maxLat: 40.52 },
+  Barcelona: { minLng: 2.05, minLat: 41.3, maxLng: 2.3, maxLat: 41.5 },
+  Valencia: { minLng: -0.45, minLat: 39.4, maxLng: -0.28, maxLat: 39.52 },
+  Sevilla: { minLng: -6.05, minLat: 37.32, maxLng: -5.9, maxLat: 37.45 },
+  Bilbao: { minLng: -3.0, minLat: 43.22, maxLng: -2.85, maxLat: 43.3 },
+  Málaga: { minLng: -4.52, minLat: 36.68, maxLng: -4.36, maxLat: 36.76 },
+  Zaragoza: { minLng: -1.0, minLat: 41.6, maxLng: -0.8, maxLat: 41.72 },
+  Alicante: { minLng: -0.6, minLat: 38.3, maxLng: -0.42, maxLat: 38.4 },
+};
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
 for (const f of [".env.local", "apps/web/.env.local"]) {
