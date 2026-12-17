@@ -571,7 +571,8 @@ function ExplorarPageContent() {
 
   const roiPins = useMemo(
     () =>
-      displayListings.map((l) => ({
+      // Scan: sin ROI real (null) no se pinta punto en el mapa.
+      displayListings.filter((l) => l.roi != null && l.roi > 0 && l.roi <= 50).map((l) => ({
         id: l.id,
         lng: l.lng,
         lat: l.lat,

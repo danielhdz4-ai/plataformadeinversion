@@ -61,9 +61,10 @@ async function loadShowcaseRows(limit: number, afterRank: number): Promise<FeedS
   return (data ?? []) as FeedShowcaseRow[];
 }
 
+// Carga todo el feed precalculado (mismo target que refresh_feed_showcase = 10.000).
 const cachedFirstPage = unstable_cache(
-  async () => loadShowcaseRows(800, 0),
-  ["feed-showcase-rows-v1"],
+  async () => loadShowcaseRows(10000, 0),
+  ["feed-showcase-rows-v2"],
   { revalidate: 60 }
 );
 

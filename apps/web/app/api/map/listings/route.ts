@@ -299,7 +299,14 @@ export async function GET(req: NextRequest) {
     }
   );
 
-  let interleaved = interleaveByPortal(features, (f) => f.source);
+  // Scan: sin ROI real no se devuelve punto (antes ~92 % sin ROI en producción).
+  // `onlyWithRoi=0` permite pedir el mapa completo de anuncios (browse sin ROI).
+  const keepNoRoi = p.get("onlyWithRoi") === "0";
+  const scanFeatures = keepNoRoi
+    ? features
+    : features.filter((f) => f.roi != null && Number.isFinite(f.roi) && f.roi > 0 && f.roi <= 50);
+
+  let interleaved = interleaveByPortal(scanFeatures, (f) => f.source);
 
   const mapFilters = mapFiltersEarly;
   if (mapFilters) {
@@ -315,7 +322,8 @@ export async function GET(req: NextRequest) {
 
   const payload = {
     features: interleaved,
-    totalBeforeFilter: mapFilters ? features.length : undefined,
+    totalBeforeFilter: mapFilters ? scanFeatures.length : undefined,
+    droppedNoRoi: keepNoRoi ? 0 : features.length - scanFeatures.length,
   };
   mapPayloadCache.set(payload);
   if (bboxResponseCache.size >= BBOX_CACHE_MAX) {

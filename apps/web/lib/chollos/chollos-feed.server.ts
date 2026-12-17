@@ -153,7 +153,7 @@ export async function loadNationalChollosFeed(
   let scanOffset = offset;
   let lastPageFull = false;
   const ranked: {
-    card: ReturnType<typeof rowToCholloCard> & { score: number; cholloScore: number };
+    card: ReturnType<typeof rowToCholloCard> & { score: number | null; cholloScore: number };
     sort: number;
   }[] = [];
   const maxPages = 6;
@@ -219,7 +219,9 @@ export async function loadNationalChollosFeed(
         };
         if (!qualifiesAsChollo(candidate, { priceMin, priceMax })) return null;
         const cholloScore = scoreCholloRow(candidate, strategy);
-        return { card: { ...card, score: cholloScore, cholloScore }, sort: cholloScore };
+        // `score` que expone la API debe ser el score de oportunidad G2 (≥ 60), no el ranking
+        // interno de chollos (que puede ser 32-62). El cholloScore queda solo como orden.
+        return { card: { ...card, score: candidate.score ?? null, cholloScore }, sort: cholloScore };
       })
       .filter((x): x is NonNullable<typeof x> => x != null);
 
@@ -238,7 +240,14 @@ export async function loadNationalChollosFeed(
     ranked.map((x) => x.card),
     limit + 20
   );
-  const page = diversified.slice(0, limit);
+  // Deduplicado final por id (misma ficha puede entrar por dos páginas de scan).
+  const seenIds = new Set<string>();
+  const unique = diversified.filter((c) => {
+    if (seenIds.has(c.id)) return false;
+    seenIds.add(c.id);
+    return true;
+  });
+  const page = unique.slice(0, limit);
 
   const hasMore = lastPageFull || ranked.length > limit;
   return {
@@ -341,7 +350,7 @@ export async function loadChollosZoneFeed(
     const cholloScore = scoreCholloRow(candidate, strategy);
     items.push({
       ...card,
-      score: cholloScore,
+      score: candidate.score ?? null,
       cholloScore,
       lng: pin?.lng ?? null,
       lat: pin?.lat ?? null,

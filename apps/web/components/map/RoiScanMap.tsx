@@ -377,7 +377,12 @@ export function RoiScanMap({
   }, [zoneVisual]);
 
   const displayPins = useMemo(
-    () => layoutMapPins(pins, { max: maxPins, zoom }),
+    () =>
+      // Scan: solo puntos con ROI real (evita 187/200 sin ROI en el mapa).
+      layoutMapPins(
+        pins.filter((p) => p.roi != null && p.roi > 0 && p.roi <= 50),
+        { max: maxPins, zoom }
+      ),
     [pins, maxPins, zoom]
   );
 
