@@ -1,0 +1,46 @@
+name: ENGINE v2 backfill listables
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Máximo listables sin análisis a procesar en esta pasada"
+        required: false
+        default: "500"
+  schedule:
+    # Cierra hueco G2 (listables sin listing_analysis): 2×/día entre shadow y sync
+    - cron: "45 6,18 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pi/roi-engine build && pnpm --filter @pi/engine build
+      - name: Backfill listables sin análisis v2
+        run: node scripts/jobs/backfill-engine-v2-listables.mjs --limit=${{ github.event.inputs.limit || '500' }}
+        env:
+          ENGINE_V2: "1"
+          ENGINE_VERSION: v2-shadow-0.4.2
+          ENGINE_BACKFILL_BATCH: "80"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Cobertura motor v2
+        if: success()
+        run: node scripts/ops/report-engine-v2-coverage.mjs || true
+        env:
+          ENGINE_VERSION: v2-shadow-0.4.2
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

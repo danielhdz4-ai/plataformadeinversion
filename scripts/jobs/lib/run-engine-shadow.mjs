@@ -3,16 +3,15 @@
  */
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 const raw = readFileSync(0, "utf8");
 const inputs = JSON.parse(raw);
 
-const { analyzeListing, ENGINE_VERSION, cohortKey, percentileWithinCohort } = await import(
-  join(root, "packages/engine/dist/index.js")
-);
+const engineEntry = pathToFileURL(join(root, "packages/engine/dist/index.js")).href;
+const { analyzeListing, ENGINE_VERSION, cohortKey, percentileWithinCohort } = await import(engineEntry);
 
 const analyzed = inputs.map((l) => {
   const analysis = analyzeListing(

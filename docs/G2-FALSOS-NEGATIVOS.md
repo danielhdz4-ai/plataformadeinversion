@@ -47,7 +47,15 @@ Resultado: **594 pasan G2**, **5.857 se descartan**.
    `discount_conservative_pct >= 15` → recupera hasta **225**.
 2. Revisar qué dispara `needs_review` en los **104** con score alto (no hay flag salvo
    11 con `sqm_mismatch`; 73 son confianza C) → recupera hasta **104** más.
-3. Lanzar el **backfill** del motor v2-shadow sobre los 4.537 sin análisis (tarea aparte;
-   coste en tiempo/egress, no en lógica).
+3. **Backfill** motor v2 sobre listables sin `listing_analysis` (prioridad escaparate):
 
-Reproducir: `node --env-file=.env.local scripts/ops/g2-false-negatives.mjs`
+```bash
+pnpm --filter @pi/roi-engine build && pnpm --filter @pi/engine build
+ENGINE_V2=1 node --env-file=.env.local scripts/jobs/backfill-engine-v2-listables.mjs --limit=500
+```
+
+CI: workflow **ENGINE v2 backfill listables** (2×/día + manual). Tras cada pasada: sync a
+`listings` + `refresh_feed_showcase`.
+
+Reproducir auditoría G2: `node --env-file=.env.local scripts/ops/g2-false-negatives.mjs`
+(cuenta SQL: `SUPABASE_ACCESS_TOKEN` válido).
