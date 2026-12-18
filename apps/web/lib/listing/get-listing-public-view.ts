@@ -152,7 +152,7 @@ export function getListingPublicViewFromRow(
   // fila; listingRowToFeedCard lo redondea a 1 decimal (5.213 → 5.2) mientras la tarjeta
   // muestra 5.21. Si la fila lo trae, prevalece el valor publicado.
   const invStored = invFromListing(listing) as { roi_gross?: number | null } | null;
-  if (invStored?.roi_gross != null && Number.isFinite(Number(invStored.roi_gross)) && card.roi != null) {
+  if (invStored?.roi_gross != null && Number.isFinite(Number(invStored.roi_gross))) {
     const published = Number(invStored.roi_gross);
     card.roi = published;
     if (card.rentEst != null && card.rentEst > 0) {

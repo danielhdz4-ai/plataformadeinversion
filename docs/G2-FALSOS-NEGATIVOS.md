@@ -17,7 +17,7 @@ Resultado: **594 pasan G2**, **5.857 se descartan**.
 
 | Bucket | nº | señal fuerte* | ≥3 comps |
 |---|---:|---:|---:|
-| `0_sin_analysis` — sin fila `listing_analysis` del motor v2-shadow-0.4.2 | 4.537 (77,5 %) | 2.235 | 0 |
+| `0_sin_analysis` — sin fila `listing_analysis` del motor v2-shadow-0.4.2 | ~~4.537~~ **0** en listables (backfill 2026-12-18) | — | — |
 | `1_novfy_needsreview` — `discount_verified=false` + `needs_review=true` | 377 | 104 | 104 |
 | `2_novfy_ok` — `discount_verified=false`, sin review | 626 | 6 | 6 |
 | `3_vfy_lowconf` — `discount_verified=true` pero confianza C | 317 | 225 | 225 |

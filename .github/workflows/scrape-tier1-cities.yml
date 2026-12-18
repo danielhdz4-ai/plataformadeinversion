@@ -25,7 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install @supabase/supabase-js
+      - run: npm install @supabase/supabase-js playwright
+      - run: npx playwright install chromium --with-deps
       - name: Sale (pisos + Fotocasa + Hipoges/Solvia/Kelify)
         run: node -e "import { runCitySaleIngest } from './scripts/scrapers/lib/run-city-sale-ingest.mjs'; console.log(JSON.stringify(await runCitySaleIngest(process.env.CITY_SLUG), null, 2));"
         env:
