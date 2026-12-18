@@ -5,13 +5,18 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { AppScrollPage } from "@/components/app/AppScrollPage";
 import { PLAN_LIST, PLAN_ROW_LABELS, PLAN_ROW_ORDER, parsePlanParam } from "@/lib/plans";
+import { StripeCheckoutButton } from "@/components/app/StripeCheckoutButton";
 import { planRowAllowedForMarketing } from "@/lib/plans-implemented";
+import { stripePaymentsLive } from "@/lib/stripe/public";
 import { useSession } from "@/lib/ui/use-session";
+import { useEntitlements } from "@/lib/ui/use-entitlements";
 
 function PlansView() {
   const params = useSearchParams();
   const wanted = parsePlanParam(params.get("plan"));
   const { email, isAdmin } = useSession();
+  const ent = useEntitlements();
+  const paymentsLive = stripePaymentsLive();
   return (
     <AppScrollPage>
       <div className="space-y-8">
@@ -23,11 +28,16 @@ function PlansView() {
               <>
                 Cuenta de <strong>administrador</strong>: tienes acceso completo, equivalente al plan Plus, sin coste.
               </>
+            ) : paymentsLive ? (
+              <>
+                El plan <strong>Gratis</strong> es una <strong>vista previa</strong> con límites. Puedes pasar a{" "}
+                <strong>Starter</strong> o <strong>Plus</strong> con suscripción mensual; el pago es seguro con Stripe y
+                puedes cancelar cuando quieras.
+              </>
             ) : (
               <>
-                El plan <strong>Gratis</strong> es una <strong>vista previa</strong>: ves la plataforma con límites.
-                Estamos en beta: los planes <strong>Starter</strong> y <strong>Plus</strong> llegarán próximamente, hoy
-                no hay checkout ni cobro.
+                El plan <strong>Gratis</strong> es una <strong>vista previa</strong>: ves la plataforma con límites. Los
+                planes de pago se activan en cuanto el cobro esté configurado en el entorno.
               </>
             )}
           </p>
@@ -66,8 +76,20 @@ function PlansView() {
                   </p>
                 ) : p.id === "free" ? (
                   <p className="mt-5 rounded-lg border border-line py-2.5 text-center text-sm font-semibold text-ink-muted">
-                    Plan actual
+                    {ent.planId === "free" && !ent.loading ? "Plan actual" : "Incluido al registrarte"}
                   </p>
+                ) : paymentsLive ? (
+                  ent.planId === p.id && ent.isPaid ? (
+                    <p className="mt-5 rounded-lg border border-lime py-2.5 text-center text-sm font-semibold text-lime">
+                      Tu plan actual
+                    </p>
+                  ) : (
+                    <StripeCheckoutButton
+                      planId={p.id}
+                      label={`Suscribirse — ${p.priceMonthlyEur} €/mes`}
+                      className="mt-5 block w-full rounded-lg bg-lime py-2.5 text-center text-sm font-semibold text-lime-ink disabled:opacity-50"
+                    />
+                  )
                 ) : (
                   <p className="mt-5 rounded-lg border border-line py-2.5 text-center text-sm font-semibold text-ink-muted">
                     Próximamente

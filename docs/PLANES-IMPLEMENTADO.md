@@ -20,4 +20,6 @@ Fuente de verdad en código: `apps/web/lib/plans-implemented.ts` + test `plans-i
 
 **Plus:** no mostrar en tabla filas con `PLAN_ROW_IMPLEMENTED[key] === false`.
 
+**Cobro Stripe (self-serve):** Con `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` en Vercel, `/precios`, `/app/premium`, configuración y modal de paywall muestran **Suscribirse** → Checkout.
+
 **Próximamente (Parte 2):** PDF por inmueble, alertas diarias, escenarios sensibilidad, informe metodología sellos.

@@ -308,15 +308,40 @@ try {
     }
   }
 
-  // ── 8. /precios: sin botones de pago, "Próximamente" ─────────────────────────
+  // ── 8. /precios: CTAs de suscripción cuando Stripe está activo ─────────────────
   {
+    const stripeLive = Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim());
     const pr = await timedFetch(`${BASE}/precios`, {}, 15_000);
     const html = pr.text;
+    const hasSubscribeCta = /Suscribirse/i.test(html) && /\/app\/premium\?plan=(starter|plus)/i.test(html);
     const hasProximamente = /pr[oó]ximamente/i.test(html);
-    const hasCheckout = /\/api\/stripe\/checkout|\/api\/checkout|stripe\.com\/checkout|data-checkout/i.test(html);
-    const hasPayCta = /(Suscribirse|Pagar ahora|Comprar plan|Continuar al pago|Activar plan)/i.test(html);
-    check("/precios 200 sin botones de pago y con 'Próximamente'", pr.res?.status === 200 && hasProximamente && !hasCheckout && !hasPayCta,
-      `status=${pr.res?.status} proximamente=${hasProximamente} checkout=${hasCheckout} ctaPago=${hasPayCta}`);
+    if (stripeLive) {
+      check(
+        "/precios 200 con CTAs Suscribirse → /app/premium",
+        pr.res?.status === 200 && hasSubscribeCta && !hasProximamente,
+        `status=${pr.res?.status} subscribe=${hasSubscribeCta} proximamente=${hasProximamente}`
+      );
+    } else {
+      check(
+        "/precios 200 sin cobro (sin clave Stripe)",
+        pr.res?.status === 200 && !hasSubscribeCta,
+        `status=${pr.res?.status} subscribe=${hasSubscribeCta}`
+      );
+    }
+    // Usuario autenticado: checkout API responde (no 503 si Stripe configurado en servidor)
+    if (stripeLive && authCookie) {
+      const co = await timedFetch(`${BASE}/api/stripe/checkout`, {
+        method: "POST",
+        headers: { ...authed, "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: "starter" }),
+      }, 20_000);
+      const checkoutOk = co.res?.status === 200 && Boolean(co.json?.url);
+      check(
+        "stripe checkout API devuelve session.url",
+        checkoutOk,
+        `status=${co.res?.status} url=${Boolean(co.json?.url)} err=${co.json?.error ?? ""}`
+      );
+    }
   }
 
   // ── 9. Calculadora: selector CCAA y Cataluña ≠ Madrid ────────────────────────

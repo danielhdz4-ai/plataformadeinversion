@@ -1,8 +1,10 @@
 "use client";
 
 import { Modal } from "@/components/ui/Modal";
+import { StripeCheckoutButton } from "@/components/app/StripeCheckoutButton";
 import type { PlanId } from "@/lib/plans";
 import { PLANS } from "@/lib/plans";
+import { stripePaymentsLive } from "@/lib/stripe/public";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import Link from "next/link";
 import {
@@ -147,15 +149,23 @@ export function PaywallModalProvider({ children }: { children: ReactNode }) {
                   Entendido
                 </button>
               </div>
-            ) : (
+            ) : stripePaymentsLive() ? (
               <div className="space-y-3">
-                <p className="rounded-lg border border-line px-3 py-2.5 text-center text-sm font-semibold text-ink-muted">
-                  Estamos en beta: los planes de pago llegarán próximamente
-                </p>
+                <StripeCheckoutButton
+                  planId={defaultPlan}
+                  label={`Suscribirse a ${PLANS.starter.name} — ${PLANS.starter.priceMonthlyEur} €/mes`}
+                  className="btn btn-primary block w-full text-center disabled:opacity-50"
+                />
                 <Link
                   href={`/app/premium?plan=${defaultPlan}`}
                   className="block text-center text-xs font-semibold text-lime underline underline-offset-2"
                 >
+                  Comparar Starter y Plus
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <Link href={`/app/premium?plan=${defaultPlan}`} className="btn btn-primary block w-full text-center">
                   Ver planes
                 </Link>
               </div>

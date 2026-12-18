@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AppScrollPage } from "@/components/app/AppScrollPage";
-import { PLAN_LIST } from "@/lib/plans";
+import { StripeCheckoutButton } from "@/components/app/StripeCheckoutButton";
+import { PLAN_LIST, type PlanId } from "@/lib/plans";
+import { stripePaymentsLive } from "@/lib/stripe/public";
 import { authErrorMessage } from "@/lib/auth-helpers";
 import { createClient } from "@/lib/supabase/client";
 import { useSession } from "@/lib/ui/use-session";
@@ -392,6 +394,15 @@ export default function ConfiguracionPage() {
                         >
                           {p.name}
                         </Link>
+                      ) : stripePaymentsLive() ? (
+                        <div key={p.id} className="rounded-xl border border-line px-2 py-2">
+                          <p className="text-center text-xs font-semibold text-ink">{p.name}</p>
+                          <StripeCheckoutButton
+                            planId={p.id as Exclude<PlanId, "free">}
+                            label={`${p.priceMonthlyEur} €/mes`}
+                            className="mt-2 w-full rounded-lg bg-lime py-2 text-center text-[11px] font-semibold text-lime-ink disabled:opacity-50"
+                          />
+                        </div>
                       ) : (
                         <div key={p.id} className="rounded-xl border border-line px-2 py-2">
                           <p className="text-center text-xs font-semibold text-ink-muted">{p.name}</p>
@@ -455,10 +466,17 @@ function ConnectionBlock({ account }: { account: AccountPayload }) {
       </p>
     );
   }
+  if (stripePaymentsLive()) {
+    return (
+      <p className="mb-3 rounded-lg border border-line bg-deep px-3 py-2 text-xs text-ink-muted">
+        Sin suscripción de pago activa. Elige <strong>Starter</strong> o <strong>Plus</strong> abajo para pagar con
+        Stripe de forma segura.
+      </p>
+    );
+  }
   return (
     <p className="mb-3 rounded-lg border border-line bg-deep px-3 py-2 text-xs text-ink-muted">
-      Sin suscripción de pago activa. Estamos en beta: los planes Starter y Plus llegarán próximamente
-      (hoy no hay checkout).
+      Sin suscripción de pago activa.
     </p>
   );
 }

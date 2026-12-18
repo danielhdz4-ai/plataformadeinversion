@@ -4,6 +4,7 @@ import { ImageSlot } from "@/components/ui/ImageSlot";
 import { Pill } from "@/components/ui/Pill";
 import { SectionShell } from "@/components/ui/SectionShell";
 import { PLAN_LIST, PLAN_ROW_LABELS, PLAN_ROW_ORDER, signupHref, type Plan } from "@/lib/plans";
+import { premiumPlanPath, stripePaymentsLive } from "@/lib/stripe/public";
 import { planRowAllowedForMarketing } from "@/lib/plans-implemented";
 import { Reveal } from "./Reveal";
 
@@ -15,7 +16,9 @@ function Cell({ value }: { value: string | boolean }) {
 
 function PlanCard({ plan, index, beta = false }: { plan: Plan; index: number; beta?: boolean }) {
   const featured = plan.id === "plus";
-  const paidBeta = beta && plan.id !== "free";
+  const paymentsLive = stripePaymentsLive();
+  const paidLocked = beta && !paymentsLive && plan.id !== "free";
+  const paidLive = paymentsLive && plan.id !== "free";
   return (
     <Reveal delay={index * 0.1} className="h-full">
       <FramedModule
@@ -44,7 +47,7 @@ function PlanCard({ plan, index, beta = false }: { plan: Plan; index: number; be
             </li>
           ))}
         </ul>
-        {paidBeta ? (
+        {paidLocked ? (
           <div className="mt-8">
             <span
               className="inline-flex w-full items-center justify-center rounded-full border border-[var(--ds-line-strong)] px-4 py-2.5 text-sm text-[var(--ds-mute)]"
@@ -53,6 +56,15 @@ function PlanCard({ plan, index, beta = false }: { plan: Plan; index: number; be
               Próximamente
             </span>
           </div>
+        ) : paidLive ? (
+          <Button
+            href={premiumPlanPath(plan.id as "starter" | "plus")}
+            variant={featured ? "primary" : "secondary"}
+            arrow
+            className="mt-8 w-full"
+          >
+            Suscribirse — {plan.priceMonthlyEur} €/mes
+          </Button>
         ) : (
           <Button href={signupHref(plan.id)} variant={featured ? "primary" : "secondary"} arrow className="mt-8 w-full">
             {plan.id === "free" ? "Empieza gratis" : `Elegir ${plan.name}`}

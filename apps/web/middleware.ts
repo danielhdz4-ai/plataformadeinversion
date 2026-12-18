@@ -65,7 +65,8 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/app") && !user && !isOpenAccess()) {
     const url = request.nextUrl.clone();
     url.pathname = "/iniciar-sesion";
-    url.searchParams.set("next", request.nextUrl.pathname);
+    const returnTo = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+    url.searchParams.set("next", returnTo);
     return NextResponse.redirect(url);
   }
 
