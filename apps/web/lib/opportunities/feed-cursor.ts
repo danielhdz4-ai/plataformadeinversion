@@ -1,6 +1,6 @@
 import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
 
-export type FeedCursor = { score: number; id: string };
+export type FeedCursor = { score: number; id: string; rank?: number };
 
 export function encodeFeedCursor(c: FeedCursor): string {
   return Buffer.from(JSON.stringify(c), "utf8").toString("base64url");
@@ -14,7 +14,8 @@ export function decodeFeedCursor(raw: string | null): FeedCursor | { error: stri
     if (typeof o.id !== "string" || !o.id) return { error: "invalid cursor" };
     const score = Number(o.score);
     if (!Number.isFinite(score)) return { error: "invalid cursor score" };
-    return { score, id: o.id };
+    const rank = o.rank == null ? undefined : Number(o.rank);
+    return { score, id: o.id, ...(Number.isFinite(rank) ? { rank } : {}) };
   } catch {
     return { error: "invalid cursor encoding" };
   }

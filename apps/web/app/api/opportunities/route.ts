@@ -459,7 +459,7 @@ export async function GET(req: NextRequest) {
   /** Portada / Inicio: diversidad 2·ciudad. Oportunidades: catálogo listable completo. */
   const showcaseDiversify = p.get("showcase") === "1";
 
-  let feedCursor: { score: number; id: string } | null = null;
+  let feedCursor: { score: number; id: string; rank?: number } | null = null;
   if (cursorRaw) {
     const decoded = decodeFeedCursor(cursorRaw);
     if ("error" in decoded) {
@@ -572,10 +572,18 @@ export async function GET(req: NextRequest) {
         const missingPins = packaged.items.some((i) => i.lng == null || i.lat == null);
         if (withPins && missingPins) await attachPins(supabase, packaged.items);
         const last = packaged.items.at(-1);
-        const hasMore = !pre.exhausted && packaged.items.length >= max;
+        // Con diversidad (cap por ciudad/portal) la página puede quedar por debajo de `max`
+        // sin que se haya consumido todo el feed: el cursor avanza por `pre.nextRank`
+        // (último rank consumido) en vez de cortar el recorrido.
+        const hasMore = !pre.exhausted;
+        const nextRank = hasMore ? pre.nextRank : undefined;
         const cursorOut =
           last && hasMore
-            ? encodeFeedCursor({ score: last.score ?? last.engineScore ?? -1, id: last.id })
+            ? encodeFeedCursor({
+                score: last.score ?? last.engineScore ?? -1,
+                id: last.id,
+                ...(typeof nextRank === "number" ? { rank: nextRank } : {}),
+              })
             : null;
         const res = NextResponse.json({
           items: packaged.items,

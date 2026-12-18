@@ -30,6 +30,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     .single();
 
   if (error) {
+    console.warn("[api/listings/id] select error", id, error.message);
     return NextResponse.json(
       { error: publicDbError("api/listings/id", error.message, { userMessage: "No encontramos esta vivienda." }) },
       { status: 404 }

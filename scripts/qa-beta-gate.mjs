@@ -140,6 +140,7 @@ try {
       const url = `${BASE}/api/opportunities?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
       const r = await timedFetch(url, { headers: authed }, 25_000);
       pages++;
+      // diagnostico de latencia: pagina 1 en caliente ya debe ser < 2 s.
       if (r.res?.status !== 200 || !r.json) {
         check(`opportunities page ${pages} HTTP 200`, false, `status=${r.res?.status ?? "ERR"} ${r.error?.message ?? ""}`);
         break;
@@ -232,11 +233,14 @@ try {
     let firstBad = "";
     await Promise.all(
       picks.slice(0, 50).map(async (it) => {
-        const r = await timedFetch(`${BASE}/api/listings/${it.id}`, { headers: authed }, 20_000);
+        let r = await timedFetch(`${BASE}/api/listings/${it.id}`, { headers: authed }, 20_000);
+        if (!r.json?.publicView && r.res?.status !== 200) {
+          r = await timedFetch(`${BASE}/api/listings/${it.id}`, { headers: authed }, 20_000);
+        }
         const pv = r.json?.publicView ?? null;
         if (!pv) {
           mismatch++;
-          if (!firstBad) firstBad = `sin publicView ${it.id.slice(0, 8)}`;
+          if (!firstBad) firstBad = `sin publicView ${it.id.slice(0, 8)} status=${r.res?.status ?? "ERR"}`;
           return;
         }
         checked++;

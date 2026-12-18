@@ -13,6 +13,8 @@ export type FeedShowcasePage = {
   scanned: number;
   catalogListableTotal: number | null;
   exhausted: boolean;
+  /** Último rank consumido en esta página (cursor para la siguiente). */
+  nextRank?: number;
   source: "feed_showcase";
 };
 
@@ -77,7 +79,10 @@ async function loadShowcaseRowsByOffset(offset: number, limit: number): Promise<
   return (data ?? []) as FeedShowcaseRow[];
 }
 
-async function rankAfterCursor(cursor: FeedCursor): Promise<number | null> {
+export type FeedShowcaseCursor = FeedCursor & { rank?: number };
+
+async function rankAfterCursor(cursor: FeedShowcaseCursor): Promise<number | null> {
+  if (typeof cursor.rank === "number" && Number.isFinite(cursor.rank)) return cursor.rank;
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("feed_showcase")
@@ -98,7 +103,7 @@ const cachedFirstPage = unstable_cache(
 export async function loadFeedShowcasePage(opts: {
   limit: number;
   offset?: number;
-  cursor?: FeedCursor | null;
+  cursor?: FeedShowcaseCursor | null;
 }): Promise<FeedShowcasePage | null> {
   const limit = Math.max(1, Math.min(100, opts.limit));
   const offset = opts.offset ?? 0;
@@ -125,6 +130,8 @@ export async function loadFeedShowcasePage(opts: {
         ? { ...EMPTY, scanned, catalogListableTotal: meta.listable ?? meta.showcase }
         : null;
     }
+    const lastRow = rows[rows.length - 1]!;
+    const nextCursorRank = typeof lastRow.rank === "number" ? lastRow.rank : undefined;
 
     const atEnd =
       scanned > 0
@@ -136,6 +143,7 @@ export async function loadFeedShowcasePage(opts: {
       scanned,
       catalogListableTotal: meta.listable ?? meta.showcase,
       exhausted: atEnd,
+      nextRank: typeof nextCursorRank === "number" ? nextCursorRank : undefined,
       source: "feed_showcase",
     };
   } catch (e) {
