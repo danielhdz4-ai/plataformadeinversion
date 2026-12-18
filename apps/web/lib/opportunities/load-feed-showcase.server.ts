@@ -61,10 +61,37 @@ async function loadShowcaseRows(limit: number, afterRank: number): Promise<FeedS
   return (data ?? []) as FeedShowcaseRow[];
 }
 
-// Carga todo el feed precalculado (mismo target que refresh_feed_showcase = 10.000).
+async function loadShowcaseRowsByOffset(offset: number, limit: number): Promise<FeedShowcaseRow[]> {
+  const admin = createAdminClient();
+  const from = Math.max(0, offset);
+  const to = from + Math.max(1, limit) - 1;
+  const { data, error } = await admin
+    .from("feed_showcase")
+    .select(FEED_SHOWCASE_SELECT)
+    .order("rank", { ascending: true })
+    .range(from, to);
+  if (error) {
+    if (isMissingShowcase(error.message)) return [];
+    throw error;
+  }
+  return (data ?? []) as FeedShowcaseRow[];
+}
+
+async function rankAfterCursor(cursor: FeedCursor): Promise<number | null> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("feed_showcase")
+    .select("rank")
+    .eq("listing_id", cursor.id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return Number(data.rank);
+}
+
+/** Primera página nacional (gate + home): solo 100 filas, sin cargar 10k. */
 const cachedFirstPage = unstable_cache(
-  async () => loadShowcaseRows(10000, 0),
-  ["feed-showcase-rows-v3"],
+  async () => loadShowcaseRows(100, 0),
+  ["feed-showcase-first-100-v4"],
   { revalidate: 60 }
 );
 
@@ -77,23 +104,38 @@ export async function loadFeedShowcasePage(opts: {
   const offset = opts.offset ?? 0;
 
   try {
-    const [meta, all] = await Promise.all([cachedMeta(), cachedFirstPage()]);
-    if (!all.length) return null;
+    const meta = await cachedMeta();
+    const scanned = meta.showcase ?? meta.listable ?? 0;
 
-    let start = offset;
-    if (opts.cursor) {
-      const idx = all.findIndex((r) => String(r.listing_id) === opts.cursor!.id);
-      start = idx >= 0 ? idx + 1 : all.length;
+    let rows: FeedShowcaseRow[];
+    if (!opts.cursor && offset === 0 && limit <= 100) {
+      const all = await cachedFirstPage();
+      rows = all.slice(0, limit);
+    } else if (opts.cursor) {
+      const after = (await rankAfterCursor(opts.cursor)) ?? Number.MAX_SAFE_INTEGER;
+      rows = await loadShowcaseRows(limit, after);
+    } else if (offset > 0) {
+      rows = await loadShowcaseRowsByOffset(offset, limit);
+    } else {
+      rows = await loadShowcaseRows(limit, 0);
     }
 
-    const slice = all.slice(start, start + limit);
-    if (!slice.length && start > 0) return { ...EMPTY, catalogListableTotal: meta.listable };
+    if (!rows.length) {
+      return offset > 0 || opts.cursor
+        ? { ...EMPTY, scanned, catalogListableTotal: meta.listable ?? meta.showcase }
+        : null;
+    }
+
+    const atEnd =
+      scanned > 0
+        ? offset + rows.length >= scanned || Boolean(opts.cursor && rows.length < limit)
+        : rows.length < limit;
 
     return {
-      items: slice.map(feedShowcaseRowToCard),
-      scanned: all.length,
+      items: rows.map(feedShowcaseRowToCard),
+      scanned,
       catalogListableTotal: meta.listable ?? meta.showcase,
-      exhausted: start + slice.length >= all.length,
+      exhausted: atEnd,
       source: "feed_showcase",
     };
   } catch (e) {

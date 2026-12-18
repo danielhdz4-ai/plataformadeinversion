@@ -9,7 +9,7 @@ Fuente de verdad en código: `apps/web/lib/plans-implemented.ts` + test `plans-i
 | Scans / mes | 1 | 15 | Ilimitados | Sí |
 | Calculadora buy-to-let | Básica | Completa | + escenarios guardados | Sí |
 | Guardados | 5 | 100 | Ilimitados | Sí (lista, sin CRM) |
-| Alertas email | — | 3 | Ilimitadas semanal | Parcial (no diario digest) |
+| Alertas email | — | 3 | Ilimitadas semanal | Sí (digest diario/semanal; límite 3 Starter en API) |
 | Alquiler por habitaciones | — | — | — | No |
 | Análisis IA anuncio | — | 10/mes | 100/mes | Sí |
 | INE / notario por sección | — | Resumen CP | Cuando hay dato | Parcial |

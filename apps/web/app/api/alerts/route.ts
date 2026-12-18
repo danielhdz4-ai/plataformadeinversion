@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { assertAlertQuota } from "@/lib/platform/alert-quota";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { createClient } from "@/lib/supabase/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
 import { sendAlertWelcome, type AlertSubscription } from "@/lib/email/alerts";
@@ -58,6 +60,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Indica la ciudad de la alerta." }, { status: 400 });
   }
 
+  const { planId, isAdmin } = await getRequestPlanContext();
+  const effectivePlan = isAdmin ? "plus" : planId;
+  const quota = await assertAlertQuota(user.id, effectivePlan);
+  if (!quota.ok) {
+    return NextResponse.json(
+      {
+        error:
+          quota.limit === 0
+            ? "Tu plan no incluye alertas por email. Actualiza a Starter o Plus."
+            : `Has alcanzado el límite de ${quota.limit} alertas activas en tu plan.`,
+        code: "ALERT_LIMIT",
+        used: quota.used,
+        limit: quota.limit,
+      },
+      { status: 403 }
+    );
+  }
+
   const { data, error } = await supabase
     .from("alert_subscriptions")
     .insert({
@@ -111,6 +131,19 @@ export async function PATCH(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Solicitud no válida." }, { status: 400 });
 
   const patch: Record<string, unknown> = {};
+  if (parsed.data.paused === false) {
+    const { planId, isAdmin } = await getRequestPlanContext();
+    const quota = await assertAlertQuota(user.id, isAdmin ? "plus" : planId);
+    if (!quota.ok) {
+      return NextResponse.json(
+        {
+          error: `Has alcanzado el límite de ${quota.limit} alertas activas en tu plan.`,
+          code: "ALERT_LIMIT",
+        },
+        { status: 403 }
+      );
+    }
+  }
   if (parsed.data.paused != null) patch.paused = parsed.data.paused;
   if (parsed.data.frequency) patch.frequency = parsed.data.frequency;
   if (parsed.data.minScore != null) patch.min_score = parsed.data.minScore;
@@ -139,9 +172,8 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "id requerido" }, { status: 400 });
   }
   const { error } = await supabase.from("alert_subscriptions").delete().eq("id", id).eq("user_id", user.id);
-    if (error) {
-      return NextResponse.json({ error: publicDbError("api/alerts DELETE", error.message) }, { status: 500 });
-    }
-    return NextResponse.json({ ok: true });
+  if (error) {
+    return NextResponse.json({ error: publicDbError("api/alerts DELETE", error.message) }, { status: 500 });
+  }
   return NextResponse.json({ ok: true });
 }

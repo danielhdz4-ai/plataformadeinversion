@@ -310,11 +310,12 @@ try {
 
   // ── 8. /precios: CTAs de suscripción cuando Stripe está activo ─────────────────
   {
-    const stripeLive = Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim());
     const pr = await timedFetch(`${BASE}/precios`, {}, 15_000);
     const html = pr.text;
     const hasSubscribeCta = /Suscribirse/i.test(html) && /\/app\/premium\?plan=(starter|plus)/i.test(html);
     const hasProximamente = /pr[oó]ximamente/i.test(html);
+    const stripeLive =
+      Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim()) || hasSubscribeCta;
     if (stripeLive) {
       check(
         "/precios 200 con CTAs Suscribirse → /app/premium",

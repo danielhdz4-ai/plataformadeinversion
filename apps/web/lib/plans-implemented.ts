@@ -7,7 +7,8 @@ export const PLAN_FEATURE_IMPLEMENTED: PlanFeatures = {
   priceHistory: true,
   fullCalculator: true,
   savedScenarios: true,
-  dailyAlerts: false,
+  /** Digest diario/semanal vía `/api/cron/alerts` + UI `/app/alertas`. */
+  dailyAlerts: true,
   roomRental: false,
   censusDetail: true,
   lightCrm: false,
