@@ -21,7 +21,7 @@ import type { ImageId } from "@/lib/images";
 import { SEO_EXTENDED_PRODUCT_SHOTS } from "@/lib/marketing/seo-landing-visuals";
 import { Button } from "@/components/ui/Button";
 import type { OpportunityCardData } from "@/components/ui/OpportunityCard";
-import { absoluteUrl, breadcrumbLd, softwareApplicationLd } from "@/lib/seo";
+import { absoluteUrl, breadcrumbLd, faqLd, softwareApplicationLd } from "@/lib/seo";
 import type { ReactNode } from "react";
 
 export type SeoLandingProps = {
@@ -67,6 +67,7 @@ export function SeoCaptureLanding(props: SeoLandingProps) {
           },
         ]}
       />
+      {props.faq.length > 0 ? <JsonLd data={faqLd(props.faq, props.path)} /> : null}
       <section className="ds ds-dark relative overflow-hidden pb-16 pt-28 sm:pt-36">
         <div className="mx-auto grid max-w-[1280px] items-center gap-12 px-5 sm:px-8 lg:grid-cols-2">
           <div>
