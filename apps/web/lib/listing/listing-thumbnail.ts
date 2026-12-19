@@ -1,5 +1,14 @@
 import { listingFallbackImage } from "@/lib/images";
 
+/**
+ * Vercel Image Optimization responde 402 (`OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED`)
+ * en `/_next/image?url=/api/image-proxy?u=…`. El proxy ya sirve WebP con caché CDN.
+ */
+export function listingImageSkipNextOptimizer(src: string | null | undefined): boolean {
+  if (!src) return false;
+  return src.startsWith("/api/image-proxy");
+}
+
 /** URL de miniatura lista para `<img src>` (vía proxy same-origin). */
 export function proxiedListingImageUrl(url: string | null | undefined): string | null {
   if (!url) return null;

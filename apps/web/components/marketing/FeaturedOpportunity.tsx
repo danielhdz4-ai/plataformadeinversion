@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { listingImageSkipNextOptimizer } from "@/lib/listing/listing-thumbnail";
 import { Button } from "@/components/ui/Button";
 import { DataTable } from "@/components/ui/DataTable";
 import { FramedModule } from "@/components/ui/FramedModule";
@@ -36,7 +37,14 @@ export function FeaturedOpportunity({ data }: { data: OpportunityCardData | unde
         <FramedModule title="Oportunidad destacada" accent bodyClassName="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
           <div className="relative aspect-[4/3] overflow-hidden rounded-tile bg-ink-700">
             {photo ? (
-              <Image src={photo} alt={data.title ?? `Vivienda en ${data.city ?? "España"}`} fill sizes="(min-width: 1024px) 600px, 100vw" className="object-cover" />
+              <Image
+                src={photo}
+                alt={data.title ?? `Vivienda en ${data.city ?? "España"}`}
+                fill
+                sizes="(min-width: 1024px) 600px, 100vw"
+                unoptimized={listingImageSkipNextOptimizer(photo)}
+                className="object-cover"
+              />
             ) : null}
             {data.city ? <Pill variant="solid" className="absolute left-4 top-4">{data.city}</Pill> : null}
             <ScoreBadge score={data.score} className="absolute right-4 top-4" />
