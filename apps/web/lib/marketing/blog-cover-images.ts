@@ -12,6 +12,8 @@ export const BLOG_COVER_BY_SLUG: Record<string, string> = {
   "comprar-piso-ocupado": "/marketing/blog/pexels-ciypho-12128818.jpg",
   "tasacion-judicial-subasta": "/marketing/blog/pexels-eliezer-fernandes-515183518-17861146.jpg",
   "subastas-no-judiciales": "/marketing/blog/pexels-brayan-ramirez-1648892253-37024422.jpg",
+  "que-es-radar-inversion": "/marketing/blog/pexels-francesco-ungaro-15798781.jpg",
+  "como-conseguir-buenas-inversiones-inmobiliarias": "/marketing/blog/pexels-jakub-pabis-147246622-20074182.jpg",
 };
 
 /** Imágenes intercaladas en artículos (sin repetir carátula del mismo slug). */

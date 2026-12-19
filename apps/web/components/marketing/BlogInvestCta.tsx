@@ -37,8 +37,14 @@ export function BlogInvestCta({ compact = false }: Props) {
           Explorar en mapa
         </Link>
         <Link
-          href="/registro"
+          href="/blog/que-es-radar-inversion"
           className="inline-flex items-center justify-center px-2 py-2.5 text-sm font-medium text-[var(--ds-accent)] underline-offset-2 hover:underline"
+        >
+          Qué es Radar Inversión
+        </Link>
+        <Link
+          href="/registro"
+          className="inline-flex items-center justify-center px-2 py-2.5 text-sm font-medium text-[var(--ds-mute)] underline-offset-2 hover:underline"
         >
           Crear cuenta gratis
         </Link>

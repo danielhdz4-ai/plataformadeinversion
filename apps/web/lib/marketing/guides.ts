@@ -47,6 +47,10 @@ export const GUIDE_CATEGORIES: Record<string, { name: string; description: strin
     name: "Subastas",
     description: "Judiciales, notariales y otras vías de adquisición con descuento.",
   },
+  producto: {
+    name: "Radar Inversión",
+    description: "Qué es la plataforma, cómo prioriza oportunidades y cómo encaja en tu proceso de inversión.",
+  },
 };
 
 export const GUIDES: Guide[] = [
@@ -485,6 +489,177 @@ export const GUIDES: Guide[] = [
       },
     ],
     related: ["tasacion-judicial-subasta", "comprar-piso-de-banco", "que-es-el-roi-inmobiliario"],
+  },
+  {
+    category: "producto",
+    slug: "que-es-radar-inversion",
+    title: "Qué es Radar Inversión y para quién sirve",
+    seoTitle: "Qué es Radar Inversión: radar de oportunidades inmobiliarias",
+    description:
+      "Radar Inversión cruza anuncios vivos, datos del Notariado y renta estimada para ordenar pisos por descuento verificado y ROI neto. Qué hace, qué no hace y planes.",
+    intro:
+      "Radar Inversión no es un portal de anuncios: es un motor de priorización para inversores que quieren comparar vivienda en España con las mismas reglas (valoración, renta, impuestos y score) en cada tarjeta.",
+    publishedAt: "2026-12-19",
+    sections: [
+      {
+        h: "El problema que resolvemos",
+        p: [
+          "Un inversor serio abre Idealista, Fotocasa, portales de bancos y grupos de Telegram. Cada ficha habla un idioma distinto: unos enseñan rentabilidad bruta, otros ocultan el ITP, otros mezclan turísticos con residencial.",
+          "Pierdes tiempo en scroll y comparas precios brutos que no son comparables. Radar Inversión unifica el inventario público, calcula coste real de compra y renta defendible, y ordena por score explicable.",
+        ],
+      },
+      {
+        h: "Qué datos usamos",
+        ul: [
+          "Anuncios activos geocodificados de múltiples fuentes (particulares y servicers).",
+          "Valoración de referencia por CP con estadísticas notariales y reglas publicadas en /metodologia.",
+          "Renta estimada por comparables de entorno; SERPAVI u otras referencias cuando la muestra es fina.",
+          "ITP según tu comunidad autónoma y gastos de cierre estándar en la calculadora.",
+        ],
+      },
+      {
+        h: "Descuento verificado y score",
+        p: [
+          "«Descuento verificado» significa que el precio del anuncio está por debajo de nuestra valoración con confianza A o B, no que el vendedor lo diga en el titular. Si la renta o la valoración son débiles, el anuncio baja en el ranking aunque el precio parezca barato.",
+          "El score combina descuento, ROI neto, frescura del anuncio y calidad de la renta. Los pesos están documentados; no es una caja negra ni un ranking patrocinado.",
+        ],
+      },
+      {
+        h: "Herramientas dentro del radar",
+        ul: [
+          "Escaparate y feed nacional con diversidad por ciudad.",
+          "Escáner por código postal o polígono en el mapa.",
+          "Calculadoras de rentabilidad, ITP y gastos de compra enlazadas a cada ficha.",
+          "Alertas por email en planes de pago cuando entra algo en tus zonas y umbrales.",
+          "Favoritos y escenarios guardados para negociar con el anuncio original en la mano.",
+        ],
+      },
+      {
+        h: "Qué no somos",
+        ul: [
+          "No somos agencia ni intermediarios: no cobramos comisión al vendedor ni cerramos la operación por ti.",
+          "No garantizamos renta, ocupación ni precio final: los números orientan la visita; tú confirmas en sitio.",
+          "No sustituimos abogado, gestor ni tasador en casos complejos (ocupación, subasta, cargas).",
+        ],
+      },
+      {
+        h: "Planes y cómo empezar",
+        p: [
+          "El plan Gratis permite registrarte sin tarjeta, ver el escaparate real y probar un escaneo al mes. Starter y Plus desbloquean escáner ilimitado, alertas y fichas avanzadas. Detalle en /precios.",
+          "Si vienes de un artículo del blog, el siguiente paso práctico es abrir /app/oportunidades, ordenar por score y guardar tres fichas que cumplan tu tesis de precio y rentabilidad mínima.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "¿Es gratis?",
+        a: "Hay plan Gratis con vista previa real del radar. Funciones avanzadas (alertas, escáner sin límite) están en planes de pago.",
+      },
+      {
+        q: "¿Cubrís toda España?",
+        a: "Sí: el catálogo es nacional. La densidad de oportunidades verificadas varía por CP.",
+      },
+      {
+        q: "¿Dónde leo la metodología?",
+        a: "En /metodologia y /fuentes-de-datos, con las fuentes oficiales que alimentan valoración y score.",
+      },
+    ],
+    related: [
+      "como-conseguir-buenas-inversiones-inmobiliarias",
+      "que-es-el-roi-inmobiliario",
+      "checklist-antes-de-comprar",
+    ],
+  },
+  {
+    category: "producto",
+    slug: "como-conseguir-buenas-inversiones-inmobiliarias",
+    title: "Cómo conseguir buenas inversiones inmobiliarias en España",
+    seoTitle: "Cómo encontrar buenas inversiones inmobiliarias con método",
+    description:
+      "Proceso en seis pasos: tesis, mercado, números netos, descuento real, visita y negociación. Cómo usar un radar de datos sin sustituir el criterio del inversor.",
+    intro:
+      "«Buena inversión» no es sinónimo de «piso barato en un anuncio». Es un activo que, con tus supuestos de renta, impuestos y riesgo, cumple un objetivo de cash flow o plusvalía que puedes defender con papel.",
+    publishedAt: "2026-12-19",
+    sections: [
+      {
+        h: "1. Define tu tesis antes de mirar anuncios",
+        p: [
+          "¿Buy-to-let tradicional, habitaciones, reforma y reventa o patrimonio a largo plazo? Cada tesis cambia la renta, el vacío y el riesgo legal que aceptas.",
+          "Escribe tres números: precio máximo de compra, ROI neto mínimo y ciudad o radio de CP. Sin eso, cualquier portal te distrae con titulares.",
+        ],
+      },
+      {
+        h: "2. Compara siempre en neto y con el mismo CP",
+        p: [
+          "Dos pisos a 120.000 € pueden tener ITP distinto, comunidades dispares y rentas reales separadas por un barrio. Usa valoración por CP y renta por comparables, no el m² del titular.",
+          "En Radar Inversión la fórmula es la misma en Madrid que en Murcia: renta anual menos provisión de gastos, dividida entre precio + ITP + cierre (y reforma si la cargas en la calculadora).",
+        ],
+      },
+      {
+        h: "3. Prioriza descuento con confianza, no titulares",
+        ul: [
+          "Desconfía de «40 % bajo mercado» sin valoración de referencia.",
+          "Exige foto real y datos de superficie coherentes.",
+          "Mira antigüedad del anuncio: lo muy viejo a precio bajo suele tener fricción (ocupación, estado, cargas).",
+          "Contrasta servicers y particulares con la misma score card.",
+        ],
+      },
+      {
+        h: "4. Acota con escáner y alertas",
+        p: [
+          "Recorrer España a mano es imposible. Escanea tus CP objetivo, ordena por score y deja alertas con descuento mínimo y precio tope. El radar vigila inventario nuevo; tú dedicas tiempo solo a las fichas que pasan el filtro.",
+          "Regla práctica: de cada cien anuncios en portal, espera visitar menos de diez si filtras por ROI neto y descuento verificado.",
+        ],
+      },
+      {
+        h: "5. Checklist de visita y due diligence",
+        ul: [
+          "Comunidad, IBI y derramas en curso.",
+          "Estado térmico, humedades y partidas de obra que no viste en fotos.",
+          "Licencia de alquiler o habitaciones según municipio.",
+          "Nota simple y cargas si la operación es especial (banco, ocupado, herencia).",
+        ],
+        p: [
+          "Nuestro artículo de checklist profundiza cada punto; aquí la idea es no negociar precio hasta tener este mapa.",
+        ],
+      },
+      {
+        h: "6. Negocia con el anuncio original",
+        p: [
+          "Radar Inversión enlaza siempre al portal fuente. Lleva valoración, renta estimada y tu techo de oferta. Un buen descuento en pantalla es punto de partida, no precio cerrado.",
+          "Si el vendedor no cede, el radar te muestra la siguiente oportunidad con datos comparables: el activo escaso eres tú con tiempo y criterio, no el anuncio.",
+        ],
+      },
+      {
+        h: "Errores que matan la rentabilidad",
+        ul: [
+          "Comprar bruto y financiar sin simular vacío y tipo de interés.",
+          "Subestimar reforma en pisos «oportunidad».",
+          "Ignorar fiscalidad autonómica al comprar fuera de tu comunidad habitual.",
+          "Confundir marketing bancario con margen real.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "¿Cuánto capital necesito para empezar?",
+        a: "Depende de la hipoteca y la zona; muchos inversores arrancan con entrada, ITP y colchón de obra. Usa la calculadora con tu escenario real.",
+      },
+      {
+        q: "¿Puedo invertir sin vivir cerca del piso?",
+        a: "Sí, pero exige gestor de alquiler fiable y filtro estricto en el radar. La visita presencial o un inspector de confianza sigue siendo recomendable.",
+      },
+      {
+        q: "¿Radar Inversión encuentra la oportunidad por mí?",
+        a: "Te ordena el mercado con datos homogéneos; la decisión y la visita son tuyas. Eso es lo que diferencia inversión de apuesta.",
+      },
+    ],
+    related: [
+      "que-es-radar-inversion",
+      "que-es-el-roi-inmobiliario",
+      "rentabilidad-bruta-vs-neta",
+      "comprar-piso-de-banco",
+    ],
   },
 ];
 
