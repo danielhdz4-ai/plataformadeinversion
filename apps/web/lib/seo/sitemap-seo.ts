@@ -1,3 +1,4 @@
+import { CAPTURE_LANDING_SLUGS, captureLandingPath } from "@/lib/marketing/capture-landings";
 import { BANK_PROVINCE_LANDINGS } from "@/lib/marketing/pisos-banco-seo";
 import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
 import { isSeoLaunchEnabled, SEO_LOCAL_INDEX_MIN_VERIFIED } from "@/lib/seo/launch";
@@ -13,8 +14,11 @@ export const STATIC_SEO_PATHS = [
 export function isSeoLandingPath(path: string): boolean {
   if (STATIC_SEO_PATHS.includes(path as (typeof STATIC_SEO_PATHS)[number])) return true;
   if (path.startsWith("/pisos-de-banco/")) return true;
+  if (path.startsWith("/captacion/")) return true;
   return false;
 }
+
+const CAPTURE_SEO_PATHS = CAPTURE_LANDING_SLUGS.map((slug) => captureLandingPath(slug));
 
 /** URLs L1–L5 en sitemap cuando el lanzamiento SEO está activo. */
 export async function indexableSeoPaths(): Promise<string[]> {
@@ -29,5 +33,5 @@ export async function indexableSeoPaths(): Promise<string[]> {
       provinces.push(`/pisos-de-banco/${p.slug}`);
     }
   }
-  return [...STATIC_SEO_PATHS, ...provinces];
+  return [...STATIC_SEO_PATHS, ...CAPTURE_SEO_PATHS, ...provinces];
 }

@@ -1,4 +1,5 @@
 import { AboutSection } from "@/components/marketing/AboutSection";
+import { CaptureDifferentiator } from "@/components/marketing/CaptureDifferentiator";
 import { Disclaimer } from "@/components/marketing/Disclaimer";
 import { FaqSection } from "@/components/marketing/FaqSection";
 import { FeaturedOpportunity } from "@/components/marketing/FeaturedOpportunity";
@@ -39,6 +40,12 @@ export type SeoLandingProps = {
   marqueeCards?: OpportunityCardData[];
   featured?: OpportunityCardData;
   body: ReactNode;
+  discountCarouselTitle?: string;
+  roiCarouselTitle?: string;
+  differentiator?: {
+    headline: string;
+    pillars: { title: string; text: string }[];
+  };
   imageStory?: { title: string; paragraphs: string[]; imageId: ImageId }[];
   faq: { q: string; a: string }[];
   productShots?: { src: string; alt: string; caption: string }[];
@@ -86,8 +93,17 @@ export function SeoCaptureLanding(props: SeoLandingProps) {
         </div>
       </section>
       <OpportunityMarquee cards={props.marqueeCards ?? [...props.carouselDiscount, ...props.carouselRoi]} />
-      <OpportunityCarousel title="Más descuento frente a valoración" cards={props.carouselDiscount} />
-      <OpportunityCarousel title="Mejor ROI neto estimado" cards={props.carouselRoi} />
+      {props.differentiator ? (
+        <CaptureDifferentiator headline={props.differentiator.headline} pillars={props.differentiator.pillars} />
+      ) : null}
+      <OpportunityCarousel
+        title={props.discountCarouselTitle ?? "Más descuento frente a valoración"}
+        cards={props.carouselDiscount}
+      />
+      <OpportunityCarousel
+        title={props.roiCarouselTitle ?? "Mejor ROI neto estimado"}
+        cards={props.carouselRoi}
+      />
       {props.carouselLocal && props.carouselLocal.length >= 4 ? (
         <OpportunityCarousel
           title={props.carouselLocalTitle ?? "En tu zona de búsqueda"}
