@@ -66,13 +66,24 @@ export default async function CaptureLandingPage({ params }: PageProps) {
   );
 }
 
-function CaptureProseSection({ section }: { section: { h2: string; paragraphs: string[] } }) {
+function CaptureProseSection({
+  section,
+}: {
+  section: { h2: string; paragraphs?: string[]; ul?: string[] };
+}) {
   return (
     <>
       <h2>{section.h2}</h2>
-      {section.paragraphs.map((p) => (
+      {section.paragraphs?.map((p) => (
         <p key={p}>{p}</p>
       ))}
+      {section.ul?.length ? (
+        <ul>
+          {section.ul.map((li) => (
+            <li key={li}>{li}</li>
+          ))}
+        </ul>
+      ) : null}
     </>
   );
 }

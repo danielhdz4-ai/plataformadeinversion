@@ -1,4 +1,5 @@
 import type { ImageId } from "@/lib/images";
+import { applyCaptureLandingsEditorial } from "@/lib/marketing/capture-landings-editorial";
 
 export type CaptureLandingStoryBlock = {
   title: string;
@@ -20,7 +21,7 @@ export type CaptureLandingConfig = {
     pillars: { title: string; text: string }[];
   };
   imageStory: CaptureLandingStoryBlock[];
-  prose: { h2: string; paragraphs: string[] }[];
+  prose: { h2: string; paragraphs?: string[]; ul?: string[] }[];
   faq: { q: string; a: string }[];
   showcase?: { bankOnly?: boolean };
 };
@@ -464,6 +465,8 @@ export const CAPTURE_LANDINGS: CaptureLandingConfig[] = [
     ],
   },
 ];
+
+applyCaptureLandingsEditorial(CAPTURE_LANDINGS);
 
 export function getCaptureLanding(slug: string): CaptureLandingConfig | undefined {
   return CAPTURE_LANDINGS.find((l) => l.slug === slug);
