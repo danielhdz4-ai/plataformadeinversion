@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { IMAGES, type ImageId } from "@/lib/images";
+import { IMAGES, imageSkipVercelOptimizer, type ImageId } from "@/lib/images";
 import { cn } from "@/lib/ui/cn";
 
 export type ImageSlotRatio = "1/1" | "4/3" | "3/4" | "4/5" | "16/9" | "21/9";
@@ -56,6 +56,7 @@ export function ImageSlot({
         fill
         sizes={sizes}
         priority={priority}
+        unoptimized={imageSkipVercelOptimizer(img.src)}
         placeholder="blur"
         blurDataURL={img.blurDataURL}
         style={{ objectFit: "cover", objectPosition: position ?? img.objectPosition }}

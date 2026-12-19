@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { listingImageSkipNextOptimizer } from "@/lib/listing/listing-thumbnail";
+import { imageSkipVercelOptimizer } from "@/lib/images";
 import { Button } from "@/components/ui/Button";
 import { DataTable } from "@/components/ui/DataTable";
 import { FramedModule } from "@/components/ui/FramedModule";
@@ -42,7 +42,7 @@ export function FeaturedOpportunity({ data }: { data: OpportunityCardData | unde
                 alt={data.title ?? `Vivienda en ${data.city ?? "España"}`}
                 fill
                 sizes="(min-width: 1024px) 600px, 100vw"
-                unoptimized={listingImageSkipNextOptimizer(photo)}
+                unoptimized={imageSkipVercelOptimizer(photo)}
                 className="object-cover"
               />
             ) : null}

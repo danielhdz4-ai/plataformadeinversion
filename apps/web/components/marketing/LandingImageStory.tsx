@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Reveal } from "@/components/marketing/Reveal";
 import { SectionShell } from "@/components/ui/SectionShell";
-import { IMAGES, type ImageId } from "@/lib/images";
+import { IMAGES, imageSkipVercelOptimizer, type ImageId } from "@/lib/images";
 
 export function LandingImageStory({
   blocks,
@@ -40,6 +40,7 @@ export function LandingImageStory({
                     alt={img.alt}
                     fill
                     sizes="(min-width: 1024px) 560px, 100vw"
+                    unoptimized={imageSkipVercelOptimizer(img.src)}
                     placeholder="blur"
                     blurDataURL={img.blurDataURL}
                     className="object-cover"
