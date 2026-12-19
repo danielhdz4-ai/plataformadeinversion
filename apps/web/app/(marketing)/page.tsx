@@ -3,7 +3,7 @@ import { FaqSection } from "@/components/marketing/FaqSection";
 import { FeaturedOpportunity } from "@/components/marketing/FeaturedOpportunity";
 import { FinalCta } from "@/components/marketing/FinalCta";
 import { Hero } from "@/components/marketing/Hero";
-import { HomeCatalogStats } from "@/components/marketing/HomeCatalogStats";
+import { HomeCatalogStatsSection } from "@/components/marketing/HomeCatalogStatsSection";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { JsonLd } from "@/components/marketing/JsonLd";
 import { LiveCalculator } from "@/components/marketing/LiveCalculator";
@@ -39,7 +39,7 @@ export default async function HomePage() {
     <>
       <JsonLd data={[organizationLd(), websiteLd(), softwareApplicationLd()]} />
       <Hero cards={heroCards} listingsCount={listingsCount} />
-      <HomeCatalogStats catalog={catalog} />
+      <HomeCatalogStatsSection initial={catalog} />
       <OpportunityMarquee cards={marqueeCards} />
       <FeaturedOpportunity data={featured} />
       <HowItWorks />

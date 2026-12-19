@@ -1,5 +1,6 @@
 import type { CanonicalCatalogStats } from "@/lib/catalog/canonical-stats";
 import { primaryCatalogCount } from "@/lib/catalog/canonical-stats";
+import { unstable_noStore as noStore } from "next/cache";
 import {
   fetchCatalogStatsLiteFallback,
   fetchCatalogStatsReliable,
@@ -16,6 +17,7 @@ function catalogHasVisibleKpis(c: CanonicalCatalogStats): boolean {
 
 /** Home marketing: tarjetas ISR + contador canónico `catalog_stats` (PR-A / G1). */
 export async function resolveMarketingCatalogStats(): Promise<CanonicalCatalogStats | null> {
+  noStore();
   let catalog = await fetchCatalogStatsReliable(null);
   if (!catalog || !catalogHasVisibleKpis(catalog)) {
     const lite = await fetchCatalogStatsLiteFallback();
