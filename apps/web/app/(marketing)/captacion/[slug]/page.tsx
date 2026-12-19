@@ -5,8 +5,6 @@ import {
   getCaptureLanding,
 } from "@/lib/marketing/capture-landings";
 import { loadSeoLandingShowcase } from "@/lib/marketing/seo-landing-data";
-import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
-import { seoLandingRobots } from "@/lib/seo/launch";
 import { pageMetadata } from "@/lib/seo";
 import { notFound } from "next/navigation";
 
@@ -22,15 +20,11 @@ export async function generateMetadata({ params }: PageProps) {
   const { slug } = await params;
   const config = getCaptureLanding(slug);
   if (!config) return {};
-  const verified = await countShowcaseVerified(config.showcase ?? {});
-  const robots = seoLandingRobots(verified);
   const path = captureLandingPath(slug);
   return pageMetadata({
     title: config.metaTitle,
     description: config.metaDescription,
     path,
-    noindex: robots.noindex,
-    follow: robots.follow,
   });
 }
 

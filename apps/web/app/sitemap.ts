@@ -3,7 +3,7 @@ import { VENDER_BARCELONA, ASSET_TYPES } from "@/content/vender";
 import { GUIDES, GUIDE_CATEGORIES, blogHref } from "@/lib/marketing/guides";
 import { SERVICES } from "@/lib/marketing/copy";
 import { BAND_CONFIG } from "@/lib/marketing/snapshot";
-import { indexableSeoPaths, isSeoLandingPath } from "@/lib/seo/sitemap-seo";
+import { CAPTURE_SEO_PATHS, indexableSeoPaths, isSeoLandingPath } from "@/lib/seo/sitemap-seo";
 import { isSeoLaunchEnabled } from "@/lib/seo/launch";
 import { SITE_URL } from "@/lib/site";
 
@@ -44,7 +44,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: path.includes("pisos-de-banco") ? 0.85 : 0.8,
     changeFrequency: "weekly" as const,
   }));
+  const captureEntries: Entry[] = CAPTURE_SEO_PATHS.map((path) => ({
+    path,
+    priority: 0.8,
+    changeFrequency: "weekly" as const,
+  }));
   const dynamic: Entry[] = [
+    ...captureEntries,
     ...SERVICES.filter((s) => s.slug !== "calculadora-rentabilidad").map((s) => ({
       path: `/servicios/${s.slug}`,
       priority: 0.7,

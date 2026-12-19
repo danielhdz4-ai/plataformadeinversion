@@ -54,7 +54,14 @@ export default function BlogPage() {
           ))}
         </div>
         <p className="mt-10 text-center text-sm text-[var(--ds-mute)]">
-          También puedes explorar todas las guías en{" "}
+          También puedes explorar las{" "}
+          <Link
+            href="/captacion/primer-piso-inversion"
+            className="font-semibold text-[var(--ds-accent)] underline-offset-2 hover:underline"
+          >
+            landings de captación
+          </Link>{" "}
+          o todas las guías en{" "}
           <Link href="/guias" className="font-semibold text-[var(--ds-accent)] underline-offset-2 hover:underline">
             /guias
           </Link>
