@@ -29,6 +29,7 @@ export function Hero({
           alt=""
           fill
           priority
+          unoptimized
           sizes="100vw"
           placeholder="blur"
           blurDataURL={img.blurDataURL}

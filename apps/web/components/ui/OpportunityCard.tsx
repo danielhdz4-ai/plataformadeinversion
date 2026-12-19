@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { listingFallbackImage } from "@/lib/images";
+import { imageSkipVercelOptimizer, listingFallbackImage } from "@/lib/images";
 import { cn } from "@/lib/ui/cn";
 import { formatDaysAgo, formatEur, formatInt, formatPct } from "@/lib/ui/format";
 import { DataTable } from "./DataTable";
@@ -74,6 +74,7 @@ function CardPhoto({
         fill
         sizes={sizes}
         priority={priority}
+        unoptimized={imageSkipVercelOptimizer(src ?? fallback?.src)}
         placeholder={fallback ? "blur" : "empty"}
         blurDataURL={fallback?.blurDataURL}
         className="object-cover transition-transform duration-500 group-hover/card:scale-[1.03]"
