@@ -4,6 +4,7 @@ import { decodeListingTitle } from "@/lib/decode-html";
 import { portalBadge } from "@/lib/portals";
 import { formatRelativeTime } from "@/lib/ui/format-relative";
 import { listingDetailHref } from "@/lib/listing/return-navigation";
+import { InlineProgress } from "@/components/ui/AnalysisProgress";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
@@ -111,6 +112,16 @@ export function RecentlyAddedSection({ returnTo = "/app/inicio" }: { returnTo?: 
           Ver todo el catálogo →
         </Link>
       </div>
+
+      {loading && (
+        <InlineProgress
+          messages={[
+            "Sincronizando altas del mercado…",
+            "Priorizando lo más reciente del radar…",
+          ]}
+          className="mb-0"
+        />
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="hidden grid-cols-[minmax(0,1.4fr)_repeat(7,minmax(0,0.6fr))] gap-2 border-b border-line bg-deep px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.1em] text-ink-muted md:grid">

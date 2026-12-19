@@ -4,9 +4,11 @@ import type { HeroDeal } from "@/components/home/CinematicMarquee";
 import { CinematicMarquee } from "@/components/home/CinematicMarquee";
 import { LatestArticlesSection } from "@/components/home/LatestArticlesSection";
 import { RecentlyAddedSection } from "@/components/home/RecentlyAddedSection";
+import { OpportunityFeedSkeleton } from "@/components/oportunidades/OpportunityFeedSkeleton";
 import { RadarOpportunityCard } from "@/components/oportunidades/RadarOpportunityCard";
 import { FreemiumOnboarding } from "@/components/app/FreemiumOnboarding";
 import { PaywallCard } from "@/components/platform/PaywallCard";
+import { InlineProgress } from "@/components/ui/AnalysisProgress";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { AppEmptyState, AppPage, AppPageBody, AppPillButton } from "@/components/ui/AppPage";
 import { withShowcaseTeasers } from "@/lib/platform/showcase-teaser";
@@ -57,6 +59,42 @@ type CatalogStats = {
 // v3: invalida la caché obsoleta de versiones anteriores (p. ej. 363 frente a 351 del feed).
 const CATALOG_CACHE_KEY = "ri-inicio-catalog-stats-v3";
 const CATALOG_CACHE_MAX_AGE_MS = 30 * 60 * 1000;
+
+/** Misma clave que Oportunidades: reutiliza el feed si el usuario ya pasó por ahí. */
+const OPP_FEED_CACHE_PREFIX = "radar-opp-feed-v2";
+const INICIO_FEED_CACHE_KEY = "ri-inicio-feed-v1";
+const INICIO_FEED_CACHE_MAX_AGE_MS = 90_000;
+/** Basta para carruseles + rejilla (36); showcase=1 pide 3× en servidor para diversidad CP. */
+const INICIO_FEED_LIMIT = 48;
+
+type FeedCacheBody = {
+  items?: FeedItem[];
+  totalQualified?: number;
+  hiddenByPlan?: number;
+};
+
+function readSessionFeedCache(key: string, maxAgeMs = INICIO_FEED_CACHE_MAX_AGE_MS): FeedCacheBody | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as { at: number; body: FeedCacheBody };
+    if (Date.now() - cached.at > maxAgeMs) return null;
+    if ((cached.body.items?.length ?? 0) === 0) return null;
+    return cached.body;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionFeedCache(key: string, body: FeedCacheBody) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), body }));
+  } catch {
+    /* quota */
+  }
+}
 
 function readCatalogCache(): CatalogStats | null {
   if (typeof window === "undefined") return null;
@@ -219,23 +257,26 @@ export default function InicioPage() {
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 45_000);
-    (async () => {
+
+    const stale =
+      readSessionFeedCache(INICIO_FEED_CACHE_KEY) ??
+      readSessionFeedCache(`${OPP_FEED_CACHE_PREFIX}:national`);
+    let showedStale = false;
+    if (stale?.items?.length) {
+      setItems(stale.items);
+      if (typeof stale.totalQualified === "number") setFeedTotal(stale.totalQualified);
+      setHiddenByPlan(stale.hiddenByPlan ?? 0);
+      setLoading(false);
+      showedStale = true;
+    }
+
+    void (async () => {
       try {
-        const [feedRes, countRes, catalogRes] = await Promise.all([
-          fetch("/api/opportunities?limit=100&showcase=1", { signal: controller.signal }),
+        const [countRes, catalogRes] = await Promise.all([
           fetch("/api/opportunities/count", { signal: controller.signal }),
           fetch("/api/public/catalog-stats", { signal: controller.signal }),
         ]);
         if (cancelled) return;
-        const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
-        const fetched = body.items ?? [];
-        setItems(fetched);
-        if (typeof body.totalQualified === "number") setFeedTotal(body.totalQualified);
-        setHiddenByPlan(body.hiddenByPlan ?? 0);
-        setLoading(false);
-        if (!feedRes.ok) setFeedError(true);
-
         let nextStats: CatalogStats | null = null;
         if (countRes.ok) {
           nextStats = mergeCountIntoCatalog((await countRes.json()) as Record<string, unknown>);
@@ -250,22 +291,53 @@ export default function InicioPage() {
           writeCatalogCache(nextStats);
           setCatalogStats(nextStats);
         }
-
-        void fetch("/api/public/hero-deals", { signal: controller.signal })
-          .then((r) => (r.ok ? r.json() : { items: [] }))
-          .then((hero: { items?: HeroDeal[] }) => {
-            if (!cancelled) setMarquee(hero.items ?? []);
-          })
-          .catch(() => {});
       } catch {
-        if (!cancelled) {
-          setFeedError(true);
-          setLoading(false);
-        }
-      } finally {
-        window.clearTimeout(timeout);
+        /* KPIs opcionales; no bloquean el feed */
       }
     })();
+
+    void fetch("/api/public/hero-deals", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((hero: { items?: HeroDeal[] }) => {
+        if (!cancelled) setMarquee(hero.items ?? []);
+      })
+      .catch(() => {});
+
+    void (async () => {
+      try {
+        let feedRes = await fetch(
+          `/api/opportunities?limit=${INICIO_FEED_LIMIT}&showcase=1&pins=0`,
+          { signal: controller.signal }
+        );
+        if (!feedRes.ok && feedRes.status >= 500) {
+          await new Promise((r) => setTimeout(r, 1200));
+          feedRes = await fetch(
+            `/api/opportunities?limit=${INICIO_FEED_LIMIT}&showcase=1&pins=0`,
+            { signal: controller.signal }
+          );
+        }
+        if (cancelled) return;
+        const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
+        const fetched = body.items ?? [];
+        if (feedRes.ok && fetched.length) {
+          setItems(fetched);
+          if (typeof body.totalQualified === "number") setFeedTotal(body.totalQualified);
+          setHiddenByPlan(body.hiddenByPlan ?? 0);
+          writeSessionFeedCache(INICIO_FEED_CACHE_KEY, {
+            items: fetched,
+            totalQualified: body.totalQualified,
+            hiddenByPlan: body.hiddenByPlan,
+          });
+        } else if (!showedStale) {
+          setFeedError(!feedRes.ok);
+        }
+      } catch {
+        if (!showedStale && !cancelled) setFeedError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
     return () => {
       cancelled = true;
       controller.abort();
@@ -467,13 +539,16 @@ export default function InicioPage() {
           </div>
 
           {loading && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="brasa-card p-4">
-                  <div className="shimmer h-40 rounded-lg bg-deep" />
-                </div>
-              ))}
-            </div>
+            <>
+              <InlineProgress
+                messages={[
+                  "Encendiendo el radar de inmuebles…",
+                  "Ordenando por score y rentabilidad…",
+                  "Seleccionando oportunidades verificadas…",
+                ]}
+              />
+              <OpportunityFeedSkeleton count={12} />
+            </>
           )}
 
           {!loading && items.length === 0 && (
@@ -516,8 +591,6 @@ export default function InicioPage() {
                 ))}
               </Carousel>
 
-              <RecentlyAddedSection returnTo="/app/inicio" />
-
               <section className="brasa-rise space-y-4">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -538,8 +611,6 @@ export default function InicioPage() {
                   ))}
                 </div>
               </section>
-
-              <LatestArticlesSection />
 
               {/* Diferenciador: comparador de las 3 mejores compras del día */}
               <section className="brasa-rise">
@@ -586,6 +657,9 @@ export default function InicioPage() {
               </section>
             </>
           )}
+
+          <RecentlyAddedSection returnTo="/app/inicio" />
+          <LatestArticlesSection />
         </div>
       </AppPageBody>
     </AppPage>
