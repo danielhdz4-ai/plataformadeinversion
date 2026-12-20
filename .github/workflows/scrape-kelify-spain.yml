@@ -9,6 +9,10 @@ on:
         description: Max listings per city
         default: "600"
 
+concurrency:
+  group: scrape-kelify-spain
+  cancel-in-progress: false
+
 jobs:
   discover:
     runs-on: ubuntu-latest
@@ -18,11 +22,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install @supabase/supabase-js playwright
-      - run: npx playwright install chromium --with-deps
+      # Kelify sirve el listado en HTML (SSR): sin Playwright el scrape no necesita navegador.
+      - run: npm install @supabase/supabase-js
       - name: Discover all cities
         run: node scripts/jobs/kelify-discover-spain.mjs
         env:
+          KELIFY_USE_PLAYWRIGHT: "0"
           KELIFY_MAX_LISTINGS: ${{ github.event.inputs.max_per_city || '600' }}
           KELIFY_SCROLL_ROUNDS: "22"
           PAUSE_MS: "3500"

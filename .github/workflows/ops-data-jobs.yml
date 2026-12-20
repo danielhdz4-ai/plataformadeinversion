@@ -5,7 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       job:
-        description: dedup | purge | coverage | map-requests | census
+        description: dedup | purge | coverage | map-requests | census | timers
+        # timers: solo finaliza scrape_runs colgados y refresca coverage (mínimo uso Supabase)
         required: true
         default: coverage
 
@@ -19,13 +20,13 @@ jobs:
           node-version: 22
       - run: npm install @supabase/supabase-js
       - name: Finalize stale scrape runs
-        if: github.event.inputs.job == 'coverage' || github.event_name == 'schedule'
+        if: github.event.inputs.job == 'coverage' || github.event.inputs.job == 'timers' || github.event_name == 'schedule'
         run: node scripts/jobs/finalize-stale-scrape-runs.mjs
         env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       - name: Refresh coverage counts
-        if: github.event.inputs.job == 'coverage' || github.event_name == 'schedule'
+        if: github.event.inputs.job == 'coverage' || github.event.inputs.job == 'timers' || github.event_name == 'schedule'
         run: node scripts/jobs/refresh-coverage-counts.mjs
         env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}

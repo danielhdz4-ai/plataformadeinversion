@@ -12,6 +12,9 @@ type CatalogStatsBody = Record<string, unknown> & { generatedAt: string; stale: 
 
 let memCache: { body: CatalogStatsBody; at: number } | null = null;
 const MEM_MS = 300_000;
+/** Degradado (p. ej. RPC anon 500/timeout): no reintentar full RPC en cada visita. */
+let degradedUntil = 0;
+const DEGRADED_MS = 300_000;
 
 /** Contadores canónicos (`catalog_stats` RPC) para home y marketing. */
 export async function GET() {
@@ -21,9 +24,15 @@ export async function GET() {
     hit.headers.set("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
     return hit;
   }
+  if (now < degradedUntil && memCache) {
+    const stale = NextResponse.json({ ...memCache.body, stale: true });
+    stale.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=600");
+    return stale;
+  }
 
   const stats = await fetchCatalogStatsReliable(null);
   if (!stats) {
+    degradedUntil = now + DEGRADED_MS;
     if (memCache) {
       const stale = NextResponse.json({ ...memCache.body, stale: true });
       stale.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=600");
@@ -66,6 +75,7 @@ export async function GET() {
     stale: false,
   };
   memCache = { body, at: now };
+  degradedUntil = 0;
   const res = NextResponse.json(body);
   res.headers.set("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
   return res;

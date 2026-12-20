@@ -4,7 +4,8 @@ name: Map zone warm
 # Sevilla, …) en `map_zone_cache` para que el mapa responda al instante en frío.
 on:
   schedule:
-    - cron: "*/20 * * * *"
+    # Antes */20 (72 runs/día → egress Supabase Free); caché válida 30 min, 1×/h basta
+    - cron: "5 * * * *"
   workflow_dispatch:
 
 jobs:

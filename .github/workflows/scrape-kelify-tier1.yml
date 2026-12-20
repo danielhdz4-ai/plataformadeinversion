@@ -4,6 +4,11 @@ on:
     - cron: "0 7 * * *"
   workflow_dispatch:
 
+# Varias ejecuciones simultáneas (p. ej. re-dispatch) comparten listings → limitar egress.
+concurrency:
+  group: scrape-kelify-tier1
+  cancel-in-progress: false
+
 jobs:
   kelify:
     runs-on: ubuntu-latest
@@ -26,8 +31,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install @supabase/supabase-js playwright
-      - run: npx playwright install chromium --with-deps
+      # Kelify sirve el listado en HTML (SSR): sin Playwright el scrape no necesita navegador.
+      - run: npm install @supabase/supabase-js
       - run: node scripts/scrapers/kelify-sale-city.mjs
         env:
           CITY_SLUG: ${{ matrix.city }}
