@@ -128,6 +128,17 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     { comps: [], notary, official: official ?? [] }
   );
 
+  // Paridad G12 (feed_showcase ↔ ficha): si la fila está en el escaparate, sus valores
+  // precalculados son la fuente de verdad de score/descuento/ROI/renta.
+  const showcaseParity = showcaseRow
+    ? {
+        score: showcaseRow.score != null ? Number(showcaseRow.score) : null,
+        discountPct: showcaseRow.discount_pct != null ? Number(showcaseRow.discount_pct) : null,
+        roi: showcaseRow.roi_gross != null ? Number(showcaseRow.roi_gross) : null,
+        rentEst: showcaseRow.rent_est != null ? Number(showcaseRow.rent_est) : null,
+      }
+    : null;
+
   const payload = {
     ...data,
     property_kind,
@@ -135,19 +146,17 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     enrichment: enrich,
     notary,
     officialMarket: official,
-    publicView: canonical
-      ? {
-          score: canonical.view.score,
-          roi: canonical.view.roi,
-          rentEst: canonical.view.rentEst,
-          discountPct: canonical.view.discountPct,
-          valuationMid: canonical.view.valuationMid,
-          discountVerified: canonical.view.discountVerified,
-          engineVersion: canonical.view.engineVersion,
-          dataConfidence: canonical.view.dataConfidence,
-          opportunity: canonical.fichaOpportunity,
-        }
-      : null,
+    publicView: {
+      score: showcaseParity?.score ?? canonical?.view.score ?? null,
+      roi: showcaseParity?.roi ?? canonical?.view.roi ?? null,
+      rentEst: showcaseParity?.rentEst ?? canonical?.view.rentEst ?? null,
+      discountPct: showcaseParity?.discountPct ?? canonical?.view.discountPct ?? null,
+      valuationMid: canonical?.view.valuationMid ?? null,
+      discountVerified: canonical?.view.discountVerified ?? false,
+      engineVersion: canonical?.view.engineVersion ?? null,
+      dataConfidence: canonical?.view.dataConfidence ?? null,
+      opportunity: canonical?.fichaOpportunity ?? null,
+    },
   };
   return NextResponse.json(
     redactSourceUrl(payload as { source_url?: string | null }, ent)
