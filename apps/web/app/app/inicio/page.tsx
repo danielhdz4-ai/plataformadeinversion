@@ -3,6 +3,7 @@
 import type { HeroDeal } from "@/components/home/CinematicMarquee";
 import { CinematicMarquee } from "@/components/home/CinematicMarquee";
 import { LatestArticlesSection } from "@/components/home/LatestArticlesSection";
+import { InicioFeedLoading } from "@/components/home/InicioFeedLoading";
 import { RecentlyAddedSection } from "@/components/home/RecentlyAddedSection";
 import { RadarOpportunityCard } from "@/components/oportunidades/RadarOpportunityCard";
 import { FreemiumOnboarding } from "@/components/app/FreemiumOnboarding";
@@ -220,55 +221,61 @@ export default function InicioPage() {
     let cancelled = false;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 45_000);
-    (async () => {
+    const applyCatalog = (nextStats: CatalogStats | null) => {
+      if (!nextStats || cancelled) return;
+      writeCatalogCache(nextStats);
+      setCatalogStats(nextStats);
+    };
+
+    void (async () => {
       try {
-        const [feedRes, countRes, catalogRes] = await Promise.all([
-          fetch("/api/opportunities?limit=100&showcase=1", { signal: controller.signal }),
+        const feedRes = await fetch("/api/opportunities?limit=100&showcase=1", {
+          signal: controller.signal,
+        });
+        if (cancelled) return;
+        const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
+        setItems(body.items ?? []);
+        if (typeof body.totalQualified === "number") setFeedTotal(body.totalQualified);
+        setHiddenByPlan(body.hiddenByPlan ?? 0);
+        if (!feedRes.ok) setFeedError(true);
+      } catch {
+        if (!cancelled) setFeedError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    void (async () => {
+      try {
+        const [countRes, catalogRes] = await Promise.all([
           fetch("/api/opportunities/count", { signal: controller.signal }),
           fetch("/api/public/catalog-stats", { signal: controller.signal }),
         ]);
         if (cancelled) return;
-        const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
-        const fetched = body.items ?? [];
-        setItems(fetched);
-        if (typeof body.totalQualified === "number") setFeedTotal(body.totalQualified);
-        setHiddenByPlan(body.hiddenByPlan ?? 0);
-        setLoading(false);
-        if (!feedRes.ok) setFeedError(true);
-
         let nextStats: CatalogStats | null = null;
         if (countRes.ok) {
           nextStats = mergeCountIntoCatalog((await countRes.json()) as Record<string, unknown>);
         } else if (catalogRes.ok) {
           nextStats = (await catalogRes.json()) as CatalogStats;
         }
-        if (!nextStats) {
-          const cached = readCatalogCache();
-          if (cached) nextStats = cached;
-        }
-        if (nextStats && !cancelled) {
-          writeCatalogCache(nextStats);
-          setCatalogStats(nextStats);
-        }
-
-        void fetch("/api/public/hero-deals", { signal: controller.signal })
-          .then((r) => (r.ok ? r.json() : { items: [] }))
-          .then((hero: { items?: HeroDeal[] }) => {
-            if (!cancelled) setMarquee(hero.items ?? []);
-          })
-          .catch(() => {});
+        if (!nextStats) nextStats = readCatalogCache();
+        applyCatalog(nextStats);
       } catch {
-        if (!cancelled) {
-          setFeedError(true);
-          setLoading(false);
-        }
-      } finally {
-        window.clearTimeout(timeout);
+        applyCatalog(readCatalogCache());
       }
     })();
+
+    void fetch("/api/public/hero-deals", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((hero: { items?: HeroDeal[] }) => {
+        if (!cancelled) setMarquee(hero.items ?? []);
+      })
+      .catch(() => {});
+
     return () => {
       cancelled = true;
       controller.abort();
+      window.clearTimeout(timeout);
     };
   }, []);
 
@@ -402,7 +409,8 @@ export default function InicioPage() {
           {/* ── Cinta infinita de chollos reales ── */}
           <CinematicMarquee initial={marquee} />
 
-          {/* KPIs */}
+          {/* KPIs (tras el feed; mientras carga, InicioFeedLoading incluye placeholders) */}
+          {!loading && (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
               {
@@ -465,16 +473,9 @@ export default function InicioPage() {
               </div>
             ))}
           </div>
-
-          {loading && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="brasa-card p-4">
-                  <div className="shimmer h-40 rounded-lg bg-deep" />
-                </div>
-              ))}
-            </div>
           )}
+
+          {loading && <InicioFeedLoading />}
 
           {!loading && items.length === 0 && (
             <AppEmptyState

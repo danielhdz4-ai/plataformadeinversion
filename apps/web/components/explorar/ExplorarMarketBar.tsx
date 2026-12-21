@@ -5,9 +5,6 @@ import { SpainLocationSearch } from "@/components/location/SpainLocationSearch";
 import type { GeocodeHit } from "@/lib/map/geocode-spain";
 import type { ListingSort } from "@/components/filters/ListingFiltersPanel";
 import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
-import { SCAN_PORTALS } from "@/lib/scan/portal-options";
-import { portalBadge } from "@/lib/portals";
-
 type InventoryView = "grid" | "list";
 type MapFocus = "split" | "fullscreen";
 
@@ -72,7 +69,6 @@ export function ExplorarMarketBar({
   const priceCap =
     PRICE_CAPS.find((p) => p.max === (filters.priceMax ?? 2_000_000))?.max ?? filters.priceMax ?? 2_000_000;
   const beds = new Set(filters.allowedBedrooms ?? []);
-  const portals = new Set(filters.sourcePortals ?? SCAN_PORTALS.map((p) => p.id));
 
   return (
     <div className="shrink-0 border-b border-line bg-raised/90 backdrop-blur-md">
@@ -147,7 +143,7 @@ export function ExplorarMarketBar({
                 : "border-line bg-surface text-ink-muted hover:text-ink"
             }`}
           >
-            Portales y m²
+            Superficie (m²)
           </button>
         </div>
 
@@ -266,32 +262,6 @@ export function ExplorarMarketBar({
                   })
                 }
               />
-            </div>
-            <div className="min-w-[200px] flex-1">
-              <p className="mb-2 text-[10px] font-medium text-ink-muted">Portales</p>
-              <div className="flex flex-wrap gap-1.5">
-                {SCAN_PORTALS.map((p) => {
-                  const on = portals.has(p.id);
-                  return (
-                    <ToggleChip
-                      key={p.id}
-                      on={on}
-                      onClick={() => {
-                        const next = new Set(portals);
-                        if (on) next.delete(p.id);
-                        else next.add(p.id);
-                        const all = SCAN_PORTALS.length;
-                        onChange({
-                          ...filters,
-                          sourcePortals: next.size === all ? undefined : [...next],
-                        });
-                      }}
-                    >
-                      {portalBadge(p.id).name}
-                    </ToggleChip>
-                  );
-                })}
-              </div>
             </div>
           </div>
         </div>

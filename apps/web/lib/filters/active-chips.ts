@@ -1,6 +1,5 @@
 import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
 import { SELLER_KIND_LABEL } from "@/lib/listing/seller-kind";
-import { SCAN_PORTALS } from "@/lib/scan/portal-options";
 
 export type ActiveChip = { key: string; label: string; clear: (f: ScanRunFilters) => ScanRunFilters };
 
@@ -30,12 +29,6 @@ export function activeFilterChips(f: ScanRunFilters): ActiveChip[] {
   if ((f.minOpportunityScore ?? 0) > 0) out.push({ key: "score", label: `Score ≥ ${f.minOpportunityScore}`, clear: (x) => ({ ...x, minOpportunityScore: 0 }) });
   if (f.sellerKinds?.length)
     out.push({ key: "seller", label: f.sellerKinds.map((k) => SELLER_KIND_LABEL[k]).join(" / "), clear: (x) => ({ ...x, sellerKinds: undefined }) });
-  if (f.sourcePortals?.length && f.sourcePortals.length < SCAN_PORTALS.length)
-    out.push({
-      key: "portals",
-      label: f.sourcePortals.map((id) => SCAN_PORTALS.find((p) => p.id === id)?.label ?? id).join(", "),
-      clear: (x) => ({ ...x, sourcePortals: undefined }),
-    });
   if (f.rentConfidenceMin)
     out.push({ key: "rconf", label: f.rentConfidenceMin === "high" ? "Alquiler: confianza alta" : "Alquiler: confianza media+", clear: (x) => ({ ...x, rentConfidenceMin: null }) });
   if (f.maxScrapedAgeDays) out.push({ key: "age", label: `≤ ${f.maxScrapedAgeDays} días`, clear: (x) => ({ ...x, maxScrapedAgeDays: null }) });

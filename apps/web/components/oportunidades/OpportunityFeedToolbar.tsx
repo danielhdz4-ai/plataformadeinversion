@@ -14,8 +14,6 @@ import { SELLER_KIND_LABEL, type SellerKind } from "@/lib/listing/seller-kind";
 import { SavedViewsMenu } from "@/components/oportunidades/SavedViewsMenu";
 import { activeFilterChips } from "@/lib/filters/active-chips";
 import type { SavedView } from "@/lib/filters/saved-views";
-import { SCAN_PORTALS } from "@/lib/scan/portal-options";
-
 type ViewMode = "grid" | "list" | "map";
 
 type Props = {
@@ -459,13 +457,6 @@ function toggleNum(list: number[] | undefined, n: number): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
-function toggleStr(list: string[] | undefined, id: string): string[] | undefined {
-  const set = new Set(list ?? []);
-  if (set.has(id)) set.delete(id);
-  else set.add(id);
-  return set.size ? [...set] : undefined;
-}
-
 function AdvancedFiltersRow({
   filters,
   onChange,
@@ -477,7 +468,6 @@ function AdvancedFiltersRow({
   const plus4 = filters.bedroomsMinPlus === 4;
   const baths = new Set(filters.allowedBathrooms ?? []);
   const bathPlus = filters.bathroomsMinPlus === 4;
-  const portals = new Set(filters.sourcePortals ?? []);
 
   return (
     <div className="space-y-5">
@@ -553,30 +543,18 @@ function AdvancedFiltersRow({
         </div>
       </div>
 
-      <div className="grid gap-x-8 gap-y-5 lg:grid-cols-[2fr_1fr]">
-        <div>
-          <p className="eyebrow mb-1.5">Portales</p>
-          <div className="flex flex-wrap gap-1.5">
-            {SCAN_PORTALS.map((p) => (
-              <Chip key={p.id} on={portals.has(p.id)} onClick={() => onChange({ ...filters, sourcePortals: toggleStr(filters.sourcePortals, p.id) })}>
-                {p.label}
-              </Chip>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="eyebrow mb-1.5">Fiabilidad del alquiler estimado</p>
-          <div className="flex flex-wrap gap-1.5">
-            <Chip on={!filters.rentConfidenceMin} onClick={() => onChange({ ...filters, rentConfidenceMin: null })}>
-              Cualquiera
-            </Chip>
-            <Chip on={filters.rentConfidenceMin === "medium"} onClick={() => onChange({ ...filters, rentConfidenceMin: "medium" })}>
-              Media o alta
-            </Chip>
-            <Chip on={filters.rentConfidenceMin === "high"} onClick={() => onChange({ ...filters, rentConfidenceMin: "high" })}>
-              Solo alta
-            </Chip>
-          </div>
+      <div>
+        <p className="eyebrow mb-1.5">Fiabilidad del alquiler estimado</p>
+        <div className="flex flex-wrap gap-1.5">
+          <Chip on={!filters.rentConfidenceMin} onClick={() => onChange({ ...filters, rentConfidenceMin: null })}>
+            Cualquiera
+          </Chip>
+          <Chip on={filters.rentConfidenceMin === "medium"} onClick={() => onChange({ ...filters, rentConfidenceMin: "medium" })}>
+            Media o alta
+          </Chip>
+          <Chip on={filters.rentConfidenceMin === "high"} onClick={() => onChange({ ...filters, rentConfidenceMin: "high" })}>
+            Solo alta
+          </Chip>
         </div>
       </div>
     </div>
