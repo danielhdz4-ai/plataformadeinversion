@@ -72,12 +72,16 @@ export async function GET(req: NextRequest) {
       const admin = createAdminClient();
       const since = new Date(Date.now() - 7 * 86400000).toISOString();
       const { count } = await admin
-        .from("listings")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "active")
-        .eq("operation", "sale")
+        .from("feed_showcase")
+        .select("listing_id", { count: "exact", head: true })
+        .eq("verified", true)
         .gte("scraped_at", since);
-      if (count != null) new7dFresh = count;
+      if (count != null) {
+        new7dFresh = count;
+        if (showcaseVisible != null && new7dFresh > showcaseVisible) {
+          new7dFresh = showcaseVisible;
+        }
+      }
     } catch {
       new7dFresh = null;
     }

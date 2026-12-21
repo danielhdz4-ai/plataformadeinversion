@@ -310,7 +310,12 @@ export default function InicioPage() {
   const activeOpportunities =
     feedTotal ?? catalogStats?.listableVisible ?? catalogStats?.opportunitiesQualified ?? 0;
   const municipalityCount = catalogStats?.municipalities ?? 0;
-  const newWeekCount = catalogStats?.new7d ?? 0;
+  const activeForCap = feedTotal ?? catalogStats?.listableVisible ?? catalogStats?.opportunitiesQualified ?? null;
+  const rawNewWeek = catalogStats?.new7d;
+  const newWeekCount =
+    rawNewWeek != null && activeForCap != null
+      ? Math.min(rawNewWeek, activeForCap)
+      : rawNewWeek ?? null;
 
   const verifiedCarousel = useMemo(
     () =>
@@ -436,9 +441,9 @@ export default function InicioPage() {
               },
               {
                 label: "Nuevas esta semana",
-                value: newWeekCount,
+                value: newWeekCount ?? 0,
                 suffix: "",
-                hidden: !catalogReady,
+                hidden: !catalogReady || newWeekCount == null,
               },
             ]
               .filter((k) => !(k as { hidden?: boolean }).hidden)

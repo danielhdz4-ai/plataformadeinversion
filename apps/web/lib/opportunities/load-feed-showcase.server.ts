@@ -47,7 +47,14 @@ async function loadMeta(): Promise<{ listable: number | null; showcase: number |
 
 const cachedMeta = unstable_cache(loadMeta, ["feed-showcase-meta-v1"], { revalidate: 60 });
 
+const showcaseRowsMem = new Map<string, { at: number; rows: FeedShowcaseRow[] }>();
+const SHOWCASE_MEM_MS = 120_000;
+
 async function loadShowcaseRows(limit: number, afterRank: number): Promise<FeedShowcaseRow[]> {
+  const memKey = `${afterRank}:${limit}`;
+  const hit = showcaseRowsMem.get(memKey);
+  if (hit && Date.now() - hit.at < SHOWCASE_MEM_MS) return hit.rows;
+
   const admin = createAdminClient();
   let q = admin
     .from("feed_showcase")
@@ -60,7 +67,10 @@ async function loadShowcaseRows(limit: number, afterRank: number): Promise<FeedS
     if (isMissingShowcase(error.message)) return [];
     throw error;
   }
-  return (data ?? []) as FeedShowcaseRow[];
+  const rows = (data ?? []) as FeedShowcaseRow[];
+  if (showcaseRowsMem.size > 32) showcaseRowsMem.clear();
+  showcaseRowsMem.set(memKey, { at: Date.now(), rows });
+  return rows;
 }
 
 async function loadShowcaseRowsByOffset(offset: number, limit: number): Promise<FeedShowcaseRow[]> {

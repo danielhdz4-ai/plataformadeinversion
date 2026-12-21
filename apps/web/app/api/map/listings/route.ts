@@ -90,6 +90,10 @@ export async function GET(req: NextRequest) {
   const dbCacheEligible =
     !mapFiltersEarly && !cpHint && !keepNoRoiEarly && zoom != null && zoom >= EXPLORAR_MIN_ZOOM_FOR_BBOX;
   const zoneKey = `${minLng.toFixed(3)},${minLat.toFixed(3)},${maxLng.toFixed(3)},${maxLat.toFixed(3)},${zoom ?? ""}`;
+  const MAP_ZONE_CACHE_FRESH_MS = 30 * 60_000;
+  const MAP_ZONE_CACHE_STALE_MS = 7 * 24 * 60 * 60_000;
+  let staleZonePayload: { features: unknown[] } | null = null;
+  let staleZoneAgeMs = Infinity;
   if (dbCacheEligible) {
     try {
       const adminCache = createAdminClient();
@@ -101,14 +105,29 @@ export async function GET(req: NextRequest) {
       const gen = (cachedZone as { generated_at?: string } | null)?.generated_at;
       const ageMs = gen ? Date.now() - new Date(gen).getTime() : Infinity;
       const payload = (cachedZone as { payload?: { features?: unknown[] } } | null)?.payload;
-      if (payload?.features && ageMs < 30 * 60_000) {
-        const hit = NextResponse.json(payload);
-        hit.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=120");
-        return hit;
+      const feats = payload?.features;
+      if (Array.isArray(feats) && feats.length > 0 && ageMs < MAP_ZONE_CACHE_STALE_MS) {
+        if (ageMs < MAP_ZONE_CACHE_FRESH_MS) {
+          const hit = NextResponse.json(payload);
+          hit.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=600");
+          return hit;
+        }
+        staleZonePayload = { features: feats };
+        staleZoneAgeMs = ageMs;
       }
     } catch {
       /* tabla opcional: si falla, seguimos por el camino vivo */
     }
+  }
+
+  if (staleZonePayload) {
+    const hit = NextResponse.json({
+      ...staleZonePayload,
+      stale: true,
+      cacheAgeMs: staleZoneAgeMs,
+    });
+    hit.headers.set("Cache-Control", "private, max-age=15, stale-while-revalidate=600");
+    return hit;
   }
 
   const { rows: loadedRows, error: loadError } = await loadMapListingsInBbox(

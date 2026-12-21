@@ -526,7 +526,7 @@ function NewScanPageContent() {
                 onChange={setRadiusKm}
               />
               <div className="flex flex-wrap gap-2">
-                {[1.5, 2, 2.5, 3].map((r) => (
+                {[0.8, 1.5, 2, 3, 5].map((r) => (
                   <button
                     key={r}
                     type="button"
