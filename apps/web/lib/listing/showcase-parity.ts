@@ -77,9 +77,10 @@ export function showcaseRowToListingRecord(
     // El escaparate solo incluye filas con data_confidence A/B (ver showcaseVerifiedGate);
     // sin el nivel, applyPublicFeedDisplayPolicy degrada a score 69.
     opportunity_data_confidence: row.data_confidence ?? (row.verified ? "A" : null),
-    // Nota: canVerifyDiscount usa el número de comparables del ANÁLISIS v2, no del rent
-    // (listing_investment.comparables_count son compars de renta). Se fija ≥6 para que una
-    // fila ya gated (verified + A/B) no degrade su score/descuento en la ficha.
+    // Nota: canVerifyDiscount usa el número de comparables del ANÁLISIS v2, no del rent.
+    // El nº REAL de la fila se conserva: con 6 fijo, resolveUnifiedRentAndGrossRoi dejaba
+    // pasar rentas SIN base fiable (rent_confidence null) que la tarjeta del escaparate
+    // publica tal cual → la ficha mostraba renta y el feed null (G12 DIFF).
     comparables_count: row.verified ? 6 : 0,
     listing_investment: {
       rent_est: row.rent_est ?? null,

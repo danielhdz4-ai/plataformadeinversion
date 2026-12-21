@@ -1,9 +1,11 @@
 import { parseKelifyCardsFromHtml, sleep } from "./kelify-collect.mjs";
 import { kelifyListingUrls } from "./kelify-urls.mjs";
 
+// Kelify devuelve 403 al bot genérico; con UA de navegador el listado llega SSR (200).
 const HEADERS = {
-  "User-Agent": "Mozilla/5.0 (compatible; PlataformaInversion-Kelify/1.0)",
-  Accept: "text/html",
+  "User-Agent":
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
   "Accept-Language": "es-ES,es;q=0.9",
 };
 

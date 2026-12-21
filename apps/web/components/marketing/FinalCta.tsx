@@ -17,6 +17,7 @@ export function FinalCta({
         src={img.src}
         alt=""
         fill
+        unoptimized
         sizes="100vw"
         placeholder="blur"
         blurDataURL={img.blurDataURL}

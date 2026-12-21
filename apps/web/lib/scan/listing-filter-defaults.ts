@@ -1,5 +1,4 @@
 import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
-import { defaultPortalToggles, selectedPortals } from "@/lib/scan/portal-options";
 
 /** Filtros por defecto en Explorar / vista mapa. */
 export function defaultListingFilters(): ScanRunFilters {
@@ -12,7 +11,8 @@ export function defaultListingFilters(): ScanRunFilters {
     bedroomsMinPlus: 4,
     allowedBathrooms: [1, 2, 3],
     bathroomsMinPlus: 4,
-    sourcePortals: selectedPortals(defaultPortalToggles()),
+    // Sin filtro de portal en UI: undefined = todos los portales del inventario.
+    sourcePortals: undefined,
     minRoiGross: 0,
     onlyWithRoi: false,
   };

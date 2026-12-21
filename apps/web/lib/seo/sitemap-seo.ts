@@ -1,3 +1,4 @@
+import { CAPTURE_LANDING_SLUGS, captureLandingPath } from "@/lib/marketing/capture-landings";
 import { BANK_PROVINCE_LANDINGS } from "@/lib/marketing/pisos-banco-seo";
 import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
 import { isSeoLaunchEnabled, SEO_LOCAL_INDEX_MIN_VERIFIED } from "@/lib/seo/launch";
@@ -15,6 +16,9 @@ export function isSeoLandingPath(path: string): boolean {
   if (path.startsWith("/pisos-de-banco/")) return true;
   return false;
 }
+
+/** Landings de captación: indexables y en sitemap aunque `SEO_LAUNCH=off`. */
+export const CAPTURE_SEO_PATHS = CAPTURE_LANDING_SLUGS.map((slug) => captureLandingPath(slug));
 
 /** URLs L1–L5 en sitemap cuando el lanzamiento SEO está activo. */
 export async function indexableSeoPaths(): Promise<string[]> {

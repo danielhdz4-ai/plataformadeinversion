@@ -33,19 +33,30 @@ export const PRIMARY_ZONES = {
 const ZOOM = "11";
 
 const admin = createClient(url, svc, { auth: { persistSession: false, autoRefreshToken: false } });
-const email = `map-warm-${Date.now()}@radarinversion.com`;
-const password = `Warm!${Date.now().toString(36)}9Aa`;
-// El mapa solo requiere sesión (cualquier plan), así que no hace falta tocar subscriptions.
-const { data: created, error: ce } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-if (ce || !created?.user) {
-  console.error("createUser:", ce?.message);
-  process.exit(1);
-}
-const testUserId = created.user.id;
+/**
+ * Sesión reutilizable (antes se creaba un usuario sintético nuevo cada 20 min → basura en
+ * auth.users y cuota Auth). Usa MAP_WARM_EMAIL/PASSWORD si existen; si no, crea UNA cuenta.
+ */
+const email = process.env.MAP_WARM_EMAIL?.trim() || "map-warm@radarinversion.com";
+const password = process.env.MAP_WARM_PASSWORD?.trim() || `Warm!${Date.now().toString(36)}9Aa`;
+let testUserId = null;
 
 try {
   const c = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: s, error: se } = await c.auth.signInWithPassword({ email, password });
+  let { data: s, error: se } = await c.auth.signInWithPassword({ email, password });
+  if (se || !s?.session) {
+    const { data: created, error: ce } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+    if (ce && !/already/i.test(ce.message ?? "")) {
+      console.error("createUser:", ce?.message);
+      process.exit(1);
+    }
+    testUserId = created?.user?.id ?? null;
+    ({ data: s, error: se } = await c.auth.signInWithPassword({ email, password }));
+  }
   if (se || !s?.session) throw new Error(`signIn: ${se?.message}`);
   const ref = new URL(url).hostname.split(".")[0];
   const cookie = `sb-${ref}-auth-token=base64-${Buffer.from(JSON.stringify(s.session), "utf8").toString("base64url")}`;
@@ -77,11 +88,14 @@ try {
       },
       { onConflict: "bbox_key" }
     );
+    // 0 features = bbox sin cobertura en este zoom; no es un fallo del job (no romper CI).
+    const empty = payload.features.length === 0;
     results.push({
       city,
       ok: !up.error,
       points: payload.features.length,
       ms,
+      empty,
       err: up.error?.message,
     });
   }
@@ -92,5 +106,5 @@ try {
   console.error("precompute-map-zones error:", e instanceof Error ? e.message : e);
   process.exitCode = 1;
 } finally {
-  await admin.auth.admin.deleteUser(testUserId).catch(() => {});
+  if (testUserId) await admin.auth.admin.deleteUser(testUserId).catch(() => {});
 }

@@ -2,8 +2,6 @@
 
 import { RangeField } from "@/components/ui/RangeField";
 import type { ScanRunFilters } from "@/lib/scan/bedroom-filter";
-import { SCAN_PORTALS } from "@/lib/scan/portal-options";
-import { portalBadge } from "@/lib/portals";
 import { ALL_SELLER_KINDS } from "@/lib/listing/filter-opportunity";
 import { SELLER_KIND_LABEL, type SellerKind } from "@/lib/listing/seller-kind";
 
@@ -361,35 +359,6 @@ export function ListingFiltersPanel({
           </div>
         </div>
       )}
-
-      <div>
-        <p className="mb-1.5 text-[11px] font-medium text-ink-muted">Portales</p>
-        <div className="flex flex-wrap gap-1.5">
-          {SCAN_PORTALS.map((p) => {
-            const allIds = SCAN_PORTALS.map((x) => x.id);
-            const activeList = filters.sourcePortals?.length ? filters.sourcePortals : allIds;
-            const active = activeList.includes(p.id);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  let next = active
-                    ? activeList.filter((id) => id !== p.id)
-                    : [...activeList, p.id];
-                  if (next.length === 0) next = allIds;
-                  onChange({ ...filters, sourcePortals: next });
-                }}
-                className={`rounded-full border px-2 py-0.5 text-[10px] ${
-                  active ? "border-mint/35 bg-mint/10 text-mint" : "border-line opacity-50"
-                }`}
-              >
-                {portalBadge(p.id).name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
       <details className="text-[11px] text-ink-muted">
         <summary className="cursor-pointer font-medium text-ink-muted">Baños</summary>

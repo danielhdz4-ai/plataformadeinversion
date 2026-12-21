@@ -7,9 +7,9 @@ import { GUIDE_CATEGORIES } from "@/lib/marketing/guides";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Blog de inversión inmobiliaria",
+  title: "Blog de inversión inmobiliaria y Radar Inversión",
   description:
-    "Artículos, guías y análisis sobre rentabilidad, subastas, fiscalidad y compra de vivienda en España.",
+    "Qué es Radar Inversión, cómo encontrar buenas oportunidades y guías sobre rentabilidad, fiscalidad y compra de vivienda en España.",
   path: "/blog",
 });
 
@@ -27,10 +27,10 @@ export default function BlogPage() {
     <>
       <PageHero
         eyebrow="Blog"
-        title="Ideas para invertir mejor"
-        intro="Contenido editorial basado en datos del mercado español: desde el ROI hasta subastas y compras especiales."
+        title="Invertir en vivienda con método (y con radar)"
+        intro="Artículos sobre rentabilidad, fiscalidad y compra, más piezas clave sobre qué es Radar Inversión y cómo priorizar buenas inversiones inmobiliarias con datos comparables."
         crumbs={[{ name: "Blog", path: "/blog" }]}
-        updated="30 de noviembre de 2026"
+        updated="19 de diciembre de 2026"
       />
       <div className="mx-auto max-w-6xl px-4 py-14 md:py-20">
         <BlogInvestCta />
@@ -54,7 +54,14 @@ export default function BlogPage() {
           ))}
         </div>
         <p className="mt-10 text-center text-sm text-[var(--ds-mute)]">
-          También puedes explorar todas las guías en{" "}
+          También puedes explorar las{" "}
+          <Link
+            href="/captacion/primer-piso-inversion"
+            className="font-semibold text-[var(--ds-accent)] underline-offset-2 hover:underline"
+          >
+            landings de captación
+          </Link>{" "}
+          o todas las guías en{" "}
           <Link href="/guias" className="font-semibold text-[var(--ds-accent)] underline-offset-2 hover:underline">
             /guias
           </Link>

@@ -10,7 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: npm install @supabase/supabase-js
+      - run: npm install @supabase/supabase-js playwright
+      - run: npx playwright install chromium --with-deps
       - run: node scripts/launch-gate.mjs
         env:
           QA_BASE_URL: https://radarinversion.com

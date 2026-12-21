@@ -4,6 +4,10 @@ on:
     - cron: "30 6 * * *"
   workflow_dispatch:
 
+concurrency:
+  group: scrape-kelify-sale
+  cancel-in-progress: false
+
 jobs:
   scrape:
     runs-on: ubuntu-latest
@@ -12,10 +16,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install @supabase/supabase-js playwright
-      - run: npx playwright install chromium --with-deps
+      # Kelify sirve el listado en HTML (SSR): sin Playwright el scrape no necesita navegador.
+      - run: npm install @supabase/supabase-js
       - run: node scripts/scrapers/kelify-sale-barcelona.mjs
         env:
+          KELIFY_USE_PLAYWRIGHT: "0"
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           MAX_LISTINGS: "35"

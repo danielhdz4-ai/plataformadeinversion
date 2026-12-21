@@ -4,6 +4,7 @@
  * node scripts/launch-gate.mjs
  */
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
@@ -18,6 +19,9 @@ const BASE = (process.env.QA_BASE_URL ?? process.env.BASE_URL ?? "https://radari
 
 const BANNED_META = /\b(chollo|garantizado)\b/i;
 const BANNED_ROI_CLAIM = /ROI\s+(neto\s+)?real/i;
+
+/** En CI no existe apps/web/.env.local (gitignored): no pasar --env-file si falta. */
+const ENV_FILE_ARGS = existsSync(envFile) ? ["--env-file", envFile] : [];
 
 /** @type {Record<string, { pass: boolean; detail: string; examples: string[] }>} */
 const gates = {};
@@ -125,7 +129,7 @@ async function checkG1() {
 
 async function runQaRealism() {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ["--env-file", envFile, "scripts/qa-realism.mjs"], {
+    const child = spawn(process.execPath, [...ENV_FILE_ARGS, "scripts/qa-realism.mjs"], {
       cwd: repoRoot,
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, QA_BASE_URL: BASE },
@@ -234,7 +238,7 @@ async function checkG9() {
 
 function runNode(script, extraEnv = {}) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ["--env-file", envFile, script], {
+    const child = spawn(process.execPath, [...ENV_FILE_ARGS, script], {
       cwd: repoRoot,
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, QA_BASE_URL: BASE, ...extraEnv },

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { listingFallbackImage } from "@/lib/images";
+import { imageSkipVercelOptimizer, listingFallbackImage } from "@/lib/images";
 import { createClient } from "@/lib/supabase/client";
 import { formatDaysAgo, formatEur, formatInt, formatPct } from "@/lib/ui/format";
 import { Button } from "@/components/ui/Button";
@@ -62,6 +62,7 @@ function Content({ data, signedIn, onDone }: { data: OpportunityCardData; signed
           alt={src ? (data.title ?? `Vivienda en ${data.city ?? "España"}`) : ""}
           fill
           sizes="(min-width: 768px) 400px, 100vw"
+          unoptimized={imageSkipVercelOptimizer(src ?? fallback?.src)}
           className="object-cover"
         />
         {data.city ? <Pill variant="solid" className="absolute left-3 top-3">{data.city}</Pill> : null}

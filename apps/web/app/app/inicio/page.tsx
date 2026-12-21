@@ -3,12 +3,11 @@
 import type { HeroDeal } from "@/components/home/CinematicMarquee";
 import { CinematicMarquee } from "@/components/home/CinematicMarquee";
 import { LatestArticlesSection } from "@/components/home/LatestArticlesSection";
+import { InicioFeedLoading } from "@/components/home/InicioFeedLoading";
 import { RecentlyAddedSection } from "@/components/home/RecentlyAddedSection";
-import { OpportunityFeedSkeleton } from "@/components/oportunidades/OpportunityFeedSkeleton";
 import { RadarOpportunityCard } from "@/components/oportunidades/RadarOpportunityCard";
 import { FreemiumOnboarding } from "@/components/app/FreemiumOnboarding";
 import { PaywallCard } from "@/components/platform/PaywallCard";
-import { InlineProgress } from "@/components/ui/AnalysisProgress";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { AppEmptyState, AppPage, AppPageBody, AppPillButton } from "@/components/ui/AppPage";
 import { withShowcaseTeasers } from "@/lib/platform/showcase-teaser";
@@ -257,6 +256,12 @@ export default function InicioPage() {
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 45_000);
+    const applyCatalog = (nextStats: CatalogStats | null) => {
+      if (!nextStats || cancelled) return;
+      writeCatalogCache(nextStats);
+      setCatalogStats(nextStats);
+    };
 
     const stale =
       readSessionFeedCache(INICIO_FEED_CACHE_KEY) ??
@@ -283,16 +288,10 @@ export default function InicioPage() {
         } else if (catalogRes.ok) {
           nextStats = (await catalogRes.json()) as CatalogStats;
         }
-        if (!nextStats) {
-          const cached = readCatalogCache();
-          if (cached) nextStats = cached;
-        }
-        if (nextStats && !cancelled) {
-          writeCatalogCache(nextStats);
-          setCatalogStats(nextStats);
-        }
+        if (!nextStats) nextStats = readCatalogCache();
+        applyCatalog(nextStats);
       } catch {
-        /* KPIs opcionales; no bloquean el feed */
+        applyCatalog(readCatalogCache());
       }
     })();
 
@@ -341,6 +340,7 @@ export default function InicioPage() {
     return () => {
       cancelled = true;
       controller.abort();
+      window.clearTimeout(timeout);
     };
   }, []);
 
@@ -474,7 +474,8 @@ export default function InicioPage() {
           {/* ── Cinta infinita de chollos reales ── */}
           <CinematicMarquee initial={marquee} />
 
-          {/* KPIs */}
+          {/* KPIs (tras el feed; mientras carga, InicioFeedLoading incluye placeholders) */}
+          {!loading && (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
               {
@@ -537,19 +538,9 @@ export default function InicioPage() {
               </div>
             ))}
           </div>
-
-          {loading && (
-            <>
-              <InlineProgress
-                messages={[
-                  "Encendiendo el radar de inmuebles…",
-                  "Ordenando por score y rentabilidad…",
-                  "Seleccionando oportunidades verificadas…",
-                ]}
-              />
-              <OpportunityFeedSkeleton count={12} />
-            </>
           )}
+
+          {loading && <InicioFeedLoading />}
 
           {!loading && items.length === 0 && (
             <AppEmptyState

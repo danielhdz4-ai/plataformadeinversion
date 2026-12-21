@@ -1,4 +1,9 @@
-import { listingFallbackImage } from "@/lib/images";
+import { imageSkipVercelOptimizer, listingFallbackImage } from "@/lib/images";
+
+/** @deprecated Usar `imageSkipVercelOptimizer` */
+export function listingImageSkipNextOptimizer(src: string | null | undefined): boolean {
+  return imageSkipVercelOptimizer(src);
+}
 
 /** URL de miniatura lista para `<img src>` (vía proxy same-origin). */
 export function proxiedListingImageUrl(url: string | null | undefined): string | null {

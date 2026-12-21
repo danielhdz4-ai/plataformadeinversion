@@ -161,6 +161,19 @@ export function ogImageUrl(id: ImageId): string {
 /** Imágenes de interior usadas cuando un anuncio no tiene foto válida. */
 export const LISTING_FALLBACK_IDS: ImageId[] = ["interior-claro", "interior-calido"];
 
+/**
+ * Imágenes estáticas (/img, /brand) y el proxy de anuncios ya vienen listas para CDN.
+ * Evita `/_next/image` y la cuota de Image Optimization de Vercel (Hobby ≈ 5K/mes).
+ */
+export function imageSkipVercelOptimizer(src: string | null | undefined): boolean {
+  if (!src) return false;
+  return (
+    src.startsWith("/api/image-proxy") ||
+    src.startsWith("/img/") ||
+    src.startsWith("/brand/")
+  );
+}
+
 export function listingFallbackImage(seed: string): ImageEntry {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;

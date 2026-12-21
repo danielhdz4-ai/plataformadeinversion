@@ -13,7 +13,6 @@ export function filtersToUrlSearchParams(filters: ScanRunFilters): URLSearchPara
   if (filters.onlyWithRoi) p.set("roiOnly", "1");
   if (filters.sqmMin != null && filters.sqmMin > 0) p.set("sqmMin", String(filters.sqmMin));
   if (filters.sqmMax != null && filters.sqmMax < 500) p.set("sqmMax", String(filters.sqmMax));
-  if (filters.sourcePortals?.length) p.set("portals", filters.sourcePortals.join(","));
   if (filters.allowedBedrooms?.length) p.set("beds", filters.allowedBedrooms.join(","));
   if (filters.bedroomsMinPlus === 4) p.set("beds4", "1");
   if (filters.rentConfidenceMin) p.set("rconf", filters.rentConfidenceMin);
@@ -80,8 +79,6 @@ export function filtersFromUrlSearchParams(params: URLSearchParams): Partial<Sca
   if (params.get("roiOnly") === "1") raw.onlyWithRoi = true;
   if (params.has("sqmMin")) raw.sqmMin = Number(params.get("sqmMin"));
   if (params.has("sqmMax")) raw.sqmMax = Number(params.get("sqmMax"));
-  const portals = params.get("portals")?.split(",").filter(Boolean);
-  if (portals?.length) raw.sourcePortals = portals;
   const beds = params.get("beds")?.split(",").map(Number).filter(Number.isFinite);
   if (beds?.length) raw.allowedBedrooms = beds;
   if (params.get("beds4") === "1") raw.bedroomsMinPlus = 4;
