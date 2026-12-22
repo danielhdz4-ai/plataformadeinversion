@@ -2,6 +2,18 @@
 
 Fuente oficial: [penotariado.com](https://www.penotariado.com/inmobiliario/es/home) — compraventas reales ante notario (IUIN).
 
+## Estado en producción (dic 2026)
+
+| Métrica | Valor aprox. |
+|---------|----------------|
+| CP en `notary_stats` | ~2 400 |
+| Filas **oficiales** (`es_estimado = false`) | ~2 |
+| Filas **proxy** (`bootstrap:listings-median`) | ~99 % |
+
+Mientras el portal notarial devuelva **502**, el job `bootstrap-notary-from-listings` rellena CP con mediana de anuncios. La UI debe etiquetar esos datos como **estimados** y no mostrar series mensuales como si fueran del informe PDF.
+
+Salud: `node scripts/ops/watch-penotariado.mjs` (cron `watch-penotariado.yml`).
+
 ## Qué guardamos
 
 Tabla `notary_stats`:
