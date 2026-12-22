@@ -1,0 +1,18 @@
+name: Archive stale active sales
+
+# Ventas sin `last_seen_at` / `scraped_at` reciente → archived; luego vitrina viva.
+on:
+  schedule:
+    - cron: "25 4 * * *"
+  workflow_dispatch:
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install @supabase/supabase-js
+      - run: node scripts/jobs/archive-stale-active-sales.mjs 21
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

@@ -6,6 +6,7 @@ import {
   feedShowcaseRowToCard,
   type FeedShowcaseRow,
 } from "@/lib/opportunities/feed-showcase-row";
+import { listingSeenWithinShowcaseWindow } from "@/lib/listing/showcase-freshness";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type MarketingShowcaseOpts = {
@@ -108,7 +109,7 @@ export async function loadMarketingFromFeedShowcase(
     const meta = await loadFeedShowcaseMetaCounts();
     return { cards: [], totalInShowcase: meta.showcaseCount };
   }
-  let rows = data as FeedShowcaseRow[];
+  let rows = (data as FeedShowcaseRow[]).filter((r) => listingSeenWithinShowcaseWindow(r.scraped_at));
   if (opts.bankOnly) {
     rows = rows.filter((r) => isBankServicerPortal(r.source_portal));
   }

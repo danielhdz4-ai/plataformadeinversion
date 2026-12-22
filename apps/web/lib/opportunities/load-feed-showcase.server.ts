@@ -7,6 +7,7 @@ import {
 } from "@/lib/opportunities/feed-showcase-row";
 import type { OpportunityFeedListingCard } from "@/lib/opportunities/listing-row-to-feed-card";
 import type { FeedCursor } from "@/lib/opportunities/feed-cursor";
+import { listingSeenWithinShowcaseWindow } from "@/lib/listing/showcase-freshness";
 
 export type FeedShowcasePage = {
   items: OpportunityFeedListingCard[];
@@ -159,8 +160,9 @@ export async function loadFeedShowcasePage(opts: {
         ? offset + rows.length >= scanned || Boolean(opts.cursor && rows.length < limit)
         : rows.length < limit;
 
+    const freshRows = rows.filter((r) => listingSeenWithinShowcaseWindow(r.scraped_at));
     return {
-      items: rows.map(feedShowcaseRowToCard),
+      items: freshRows.map(feedShowcaseRowToCard),
       scanned,
       catalogListableTotal: meta.listable ?? meta.showcase,
       exhausted: atEnd,
