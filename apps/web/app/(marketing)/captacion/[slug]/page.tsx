@@ -44,6 +44,7 @@ export default async function CaptureLandingPage({ params }: PageProps) {
       heroIntro={config.heroIntro}
       crumbs={[{ name: config.eyebrow, path }]}
       listingsCount={data.listingsCount}
+      verifiedShowcaseCount={data.verifiedCount > 0 ? data.verifiedCount : null}
       heroCards={data.heroCards}
       marqueeCards={data.marqueeCards}
       carouselDiscount={data.carouselDiscount}

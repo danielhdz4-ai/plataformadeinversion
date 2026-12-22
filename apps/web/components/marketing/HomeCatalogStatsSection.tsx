@@ -4,19 +4,28 @@ import type { CanonicalCatalogStats } from "@/lib/catalog/canonical-stats";
 import { HomeCatalogStats } from "@/components/marketing/HomeCatalogStats";
 import { useEffect, useState } from "react";
 
+function numField(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0;
+}
+
 function hasKpis(c: CanonicalCatalogStats | null | undefined): c is CanonicalCatalogStats {
   if (!c) return false;
-  return c.withAnalysis > 0 || c.saleActiveTotal > 0 || c.verifiedDiscount > 0;
+  return (
+    c.withAnalysis > 0 ||
+    c.saleActiveTotal > 0 ||
+    c.verifiedDiscount > 0 ||
+    c.opportunitiesQualified > 0
+  );
 }
 
 function mapApiBody(d: Record<string, unknown>): CanonicalCatalogStats {
   return {
-    saleActiveTotal: Number(d.saleActiveTotal) || 0,
-    withAnalysis: Number(d.withAnalysis) || 0,
-    verifiedDiscount: Number(d.verifiedDiscount) || 0,
-    new7d: Number(d.new7d) || 0,
-    opportunitiesQualified: Number(d.opportunitiesQualified) || 0,
-    municipalities: Number(d.municipalities) || 0,
+    saleActiveTotal: numField(d.saleActiveTotal),
+    withAnalysis: numField(d.withAnalysis),
+    verifiedDiscount: numField(d.verifiedDiscount),
+    new7d: numField(d.new7d),
+    opportunitiesQualified: numField(d.opportunitiesQualified),
+    municipalities: numField(d.municipalities),
   };
 }
 

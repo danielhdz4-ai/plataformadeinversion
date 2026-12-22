@@ -1,33 +1,26 @@
 import type { OpportunityCardData } from "@/components/ui/OpportunityCard";
-import { loadOpportunities, getListingsCount } from "@/lib/marketing/snapshot";
-import { loadShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
+import {
+  loadFeedShowcaseMetaCounts,
+  loadMarketingFromFeedShowcase,
+} from "@/lib/marketing/feed-showcase-marketing.server";
+import { fetchCatalogStatsReliable } from "@/lib/catalog/fetch-catalog-stats.server";
+import { primaryCatalogCount } from "@/lib/catalog/canonical-stats";
 
 const CAROUSEL_LIMIT = 14;
 const MARQUEE_TARGET = 22;
 
-function mergeCards(
-  primary: OpportunityCardData[],
-  backfill: OpportunityCardData[],
-  limit: number
-): OpportunityCardData[] {
+function dedupeCards(cards: OpportunityCardData[], limit: number): OpportunityCardData[] {
   const seen = new Set<string>();
   const seenPhoto = new Set<string>();
   const out: OpportunityCardData[] = [];
-  const push = (c: OpportunityCardData) => {
-    if (seen.has(c.id)) return;
+  for (const c of cards) {
+    if (seen.has(c.id)) continue;
     const pk = c.photoUrl?.split("?")[0] ?? c.id;
-    if (seenPhoto.has(pk)) return;
+    if (seenPhoto.has(pk)) continue;
     seen.add(c.id);
     seenPhoto.add(pk);
     out.push(c);
-  };
-  for (const c of primary) {
-    push(c);
-    if (out.length >= limit) return out;
-  }
-  for (const c of backfill) {
-    push(c);
-    if (out.length >= limit) return out;
+    if (out.length >= limit) break;
   }
   return out;
 }
@@ -45,100 +38,68 @@ export type SeoLandingShowcase = {
   hasStrictVerified: boolean;
 };
 
+/**
+ * Landings `/captacion/*`: solo `feed_showcase` (misma vitrina que la app).
+ * Sin backfill del snapshot legacy (evita ROI repetidos y datos no verificados).
+ */
 export async function loadSeoLandingShowcase(opts?: {
   bankOnly?: boolean;
   ccaa?: string;
   cityIlike?: string;
   postalPrefix?: string;
 }): Promise<SeoLandingShowcase> {
-  const region = !!(opts?.postalPrefix || opts?.ccaa || opts?.cityIlike);
+  const region = !!(opts?.postalPrefix || opts?.cityIlike);
 
-  const [
-    catalogCount,
-    nationalDiscount,
-    nationalScore,
-    nationalFeed,
-    bankDiscount,
-    bankRoi,
-    regionalDiscount,
-    regionalRoi,
-    nationalVerifiedDiscount,
-    nationalVerifiedRoi,
-  ] = await Promise.all([
-    getListingsCount(),
-    loadOpportunities({ limit: 32, perCity: 3, orderBy: "discount", priceMax: 600_000 }),
-    loadOpportunities({ limit: 32, perCity: 3, orderBy: "score", priceMax: 600_000 }),
-    loadOpportunities({ limit: MARQUEE_TARGET, perCity: 2, orderBy: "score", priceMax: 400_000 }),
-    opts?.bankOnly
-      ? loadShowcaseVerified({ ...opts, limit: CAROUSEL_LIMIT, orderBy: "discount", bankOnly: true })
-      : Promise.resolve({ cards: [], totalVerified: 0 }),
-    opts?.bankOnly
-      ? loadShowcaseVerified({ ...opts, limit: CAROUSEL_LIMIT, orderBy: "score", bankOnly: true })
-      : Promise.resolve({ cards: [], totalVerified: 0 }),
-    region
-      ? loadShowcaseVerified({ ...opts, limit: CAROUSEL_LIMIT, orderBy: "discount", bankOnly: false })
-      : Promise.resolve({ cards: [], totalVerified: 0 }),
-    region
-      ? loadShowcaseVerified({ ...opts, limit: CAROUSEL_LIMIT, orderBy: "score", bankOnly: false })
-      : Promise.resolve({ cards: [], totalVerified: 0 }),
-    loadShowcaseVerified({
-      limit: CAROUSEL_LIMIT,
+  const [meta, byDiscount, byRoi, byScore, catalog] = await Promise.all([
+    loadFeedShowcaseMetaCounts(),
+    loadMarketingFromFeedShowcase({
+      ...opts,
+      limit: CAROUSEL_LIMIT * 2,
       orderBy: "discount",
-      bankOnly: Boolean(opts?.bankOnly && !region),
     }),
-    loadShowcaseVerified({
-      limit: CAROUSEL_LIMIT,
+    loadMarketingFromFeedShowcase({
+      ...opts,
+      limit: CAROUSEL_LIMIT * 2,
+      orderBy: "roi",
+    }),
+    loadMarketingFromFeedShowcase({
+      ...opts,
+      limit: MARQUEE_TARGET,
       orderBy: "score",
-      bankOnly: Boolean(opts?.bankOnly && !region),
     }),
+    fetchCatalogStatsReliable(null),
   ]);
 
-  const primaryDiscount =
-    opts?.bankOnly && region
-      ? mergeCards(bankDiscount.cards, regionalDiscount.cards, CAROUSEL_LIMIT)
-      : opts?.bankOnly
-        ? bankDiscount.cards
-        : nationalVerifiedDiscount.cards;
+  const analyzedCount = catalog ? primaryCatalogCount(catalog) : meta.listingsCount;
+  const showcaseCount = meta.showcaseCount > 0 ? meta.showcaseCount : meta.verifiedCount;
 
-  const primaryRoi =
-    opts?.bankOnly && region
-      ? mergeCards(bankRoi.cards, regionalRoi.cards, CAROUSEL_LIMIT)
-      : opts?.bankOnly
-        ? bankRoi.cards
-        : nationalVerifiedRoi.cards;
-
-  const carouselDiscount = mergeCards(primaryDiscount, nationalDiscount, CAROUSEL_LIMIT);
-  const carouselRoi = mergeCards(primaryRoi, nationalScore, CAROUSEL_LIMIT);
-
+  const carouselDiscount = dedupeCards(byDiscount.cards, CAROUSEL_LIMIT);
+  const carouselRoi = dedupeCards(byRoi.cards, CAROUSEL_LIMIT);
   const carouselLocal =
-    region && regionalRoi.cards.length >= 4
-      ? mergeCards(regionalRoi.cards, regionalDiscount.cards, CAROUSEL_LIMIT)
+    region
+      ? dedupeCards([...byRoi.cards, ...byDiscount.cards], CAROUSEL_LIMIT)
       : undefined;
 
-  const marqueeCards = mergeCards(
-    [...carouselDiscount, ...carouselRoi],
-    nationalFeed,
+  const marqueeCards = dedupeCards(
+    [...carouselDiscount, ...carouselRoi, ...byScore.cards],
     MARQUEE_TARGET
   );
 
-  const verifiedCount = Math.max(
-    bankDiscount.totalVerified,
-    bankRoi.totalVerified,
-    regionalDiscount.totalVerified,
-    regionalRoi.totalVerified,
-    nationalVerifiedDiscount.totalVerified
-  );
+  const featured =
+    carouselDiscount.find((c) => (c.discountPct ?? 0) >= 12 && (c.roiNet ?? 0) >= 5) ??
+    carouselDiscount[0] ??
+    carouselRoi[0];
 
   return {
-    listingsCount: catalogCount,
-    verifiedCount,
+    listingsCount: analyzedCount > 0 ? analyzedCount : null,
+    verifiedCount: showcaseCount,
     heroCards: marqueeCards.slice(0, 3),
     carouselDiscount,
     carouselRoi,
-    carouselLocal,
+    carouselLocal: carouselLocal && carouselLocal.length >= 4 ? carouselLocal : undefined,
     marqueeCards,
-    featured: carouselDiscount[0] ?? carouselRoi[0],
+    featured,
     generatedAt: new Date().toISOString(),
-    hasStrictVerified: verifiedCount > 0,
+    hasStrictVerified: showcaseCount > 0 && marqueeCards.length > 0,
   };
 }

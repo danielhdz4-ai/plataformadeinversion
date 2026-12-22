@@ -31,6 +31,8 @@ export type SeoLandingProps = {
   eyebrow?: string;
   crumbs: { name: string; path: string }[];
   listingsCount: number | null;
+  /** Misma cifra que Oportunidades activas en la app (`feed_showcase`). */
+  verifiedShowcaseCount?: number | null;
   statsAsOf?: string | null;
   heroCards: OpportunityCardData[];
   carouselDiscount: OpportunityCardData[];
@@ -76,9 +78,12 @@ export function SeoCaptureLanding(props: SeoLandingProps) {
             ) : null}
             <h1 className="font-heading text-display font-light text-white [text-wrap:balance]">{props.heroTitle}</h1>
             <p className="mt-6 text-base leading-relaxed text-white/75 sm:text-lg">{props.heroIntro}</p>
-            {props.listingsCount != null ? (
+            {props.listingsCount != null && props.listingsCount > 0 ? (
               <p className="mt-4 text-sm text-lime-300/90">
-                {props.listingsCount.toLocaleString("es-ES")} anuncios analizados
+                {props.listingsCount.toLocaleString("es-ES")} anuncios con análisis de motor
+                {props.verifiedShowcaseCount != null && props.verifiedShowcaseCount > 0
+                  ? ` · ${props.verifiedShowcaseCount.toLocaleString("es-ES")} en vitrina verificada hoy`
+                  : ""}
                 {props.statsAsOf ? ` · datos al ${props.statsAsOf}` : ""}
               </p>
             ) : null}
@@ -93,18 +98,24 @@ export function SeoCaptureLanding(props: SeoLandingProps) {
           <HeroFloatingCards cards={props.heroCards} listingsCount={props.listingsCount} />
         </div>
       </section>
-      <OpportunityMarquee cards={props.marqueeCards ?? [...props.carouselDiscount, ...props.carouselRoi]} />
+      {(props.marqueeCards ?? [...props.carouselDiscount, ...props.carouselRoi]).length > 0 ? (
+        <OpportunityMarquee cards={props.marqueeCards ?? [...props.carouselDiscount, ...props.carouselRoi]} />
+      ) : null}
       {props.differentiator ? (
         <CaptureDifferentiator headline={props.differentiator.headline} pillars={props.differentiator.pillars} />
       ) : null}
-      <OpportunityCarousel
-        title={props.discountCarouselTitle ?? "Más descuento frente a valoración"}
-        cards={props.carouselDiscount}
-      />
-      <OpportunityCarousel
-        title={props.roiCarouselTitle ?? "Mejor ROI neto estimado"}
-        cards={props.carouselRoi}
-      />
+      {props.carouselDiscount.length > 0 ? (
+        <OpportunityCarousel
+          title={props.discountCarouselTitle ?? "Más descuento frente a valoración"}
+          cards={props.carouselDiscount}
+        />
+      ) : null}
+      {props.carouselRoi.length > 0 ? (
+        <OpportunityCarousel
+          title={props.roiCarouselTitle ?? "Mejor ROI bruto (vitrina verificada)"}
+          cards={props.carouselRoi}
+        />
+      ) : null}
       {props.carouselLocal && props.carouselLocal.length >= 4 ? (
         <OpportunityCarousel
           title={props.carouselLocalTitle ?? "En tu zona de búsqueda"}

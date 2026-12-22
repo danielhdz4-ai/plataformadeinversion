@@ -106,9 +106,16 @@ async function rankAfterCursor(cursor: FeedShowcaseCursor): Promise<number | nul
 /** Primera página nacional (gate + home): solo 100 filas, sin cargar 10k. */
 const cachedFirstPage = unstable_cache(
   async () => loadShowcaseRows(100, 0),
-  ["feed-showcase-first-100-v4"],
-  { revalidate: 60 }
+  ["feed-showcase-first-100-v5"],
+  { revalidate: 120 }
 );
+
+const cachedShowcaseAfter = (afterRank: number, limit: number) =>
+  unstable_cache(
+    async () => loadShowcaseRows(limit, afterRank),
+    [`feed-showcase-after-${afterRank}-lim-${limit}-v1`],
+    { revalidate: 120 }
+  );
 
 export async function loadFeedShowcasePage(opts: {
   limit: number;
@@ -128,7 +135,11 @@ export async function loadFeedShowcasePage(opts: {
       rows = all.slice(0, limit);
     } else if (opts.cursor) {
       const after = (await rankAfterCursor(opts.cursor)) ?? Number.MAX_SAFE_INTEGER;
-      rows = await loadShowcaseRows(limit, after);
+      if (after < 700 && limit <= 100) {
+        rows = await cachedShowcaseAfter(after, limit)();
+      } else {
+        rows = await loadShowcaseRows(limit, after);
+      }
     } else if (offset > 0) {
       rows = await loadShowcaseRowsByOffset(offset, limit);
     } else {
