@@ -51,6 +51,17 @@ const cachedMeta = unstable_cache(loadMeta, ["feed-showcase-meta-v1"], { revalid
 const showcaseRowsMem = new Map<string, { at: number; rows: FeedShowcaseRow[] }>();
 const SHOWCASE_MEM_MS = 120_000;
 
+/** Vitrina precalculada puede quedar desfasada tras `archive_stale_active_sales`. */
+async function filterStillActiveShowcaseRows(rows: FeedShowcaseRow[]): Promise<FeedShowcaseRow[]> {
+  if (!rows.length) return rows;
+  const admin = createAdminClient();
+  const ids = rows.map((r) => r.listing_id);
+  const { data, error } = await admin.from("listings").select("id").in("id", ids).eq("status", "active");
+  if (error) return rows;
+  const live = new Set((data ?? []).map((r) => String(r.id)));
+  return rows.filter((r) => live.has(String(r.listing_id)));
+}
+
 async function loadShowcaseRows(limit: number, afterRank: number): Promise<FeedShowcaseRow[]> {
   const memKey = `${afterRank}:${limit}`;
   const hit = showcaseRowsMem.get(memKey);
@@ -68,7 +79,7 @@ async function loadShowcaseRows(limit: number, afterRank: number): Promise<FeedS
     if (isMissingShowcase(error.message)) return [];
     throw error;
   }
-  const rows = (data ?? []) as FeedShowcaseRow[];
+  const rows = await filterStillActiveShowcaseRows((data ?? []) as FeedShowcaseRow[]);
   if (showcaseRowsMem.size > 32) showcaseRowsMem.clear();
   showcaseRowsMem.set(memKey, { at: Date.now(), rows });
   return rows;
@@ -87,7 +98,7 @@ async function loadShowcaseRowsByOffset(offset: number, limit: number): Promise<
     if (isMissingShowcase(error.message)) return [];
     throw error;
   }
-  return (data ?? []) as FeedShowcaseRow[];
+  return filterStillActiveShowcaseRows((data ?? []) as FeedShowcaseRow[]);
 }
 
 export type FeedShowcaseCursor = FeedCursor & { rank?: number };
@@ -107,7 +118,7 @@ async function rankAfterCursor(cursor: FeedShowcaseCursor): Promise<number | nul
 /** Primera página nacional (gate + home): solo 100 filas, sin cargar 10k. */
 const cachedFirstPage = unstable_cache(
   async () => loadShowcaseRows(100, 0),
-  ["feed-showcase-first-100-v5"],
+  ["feed-showcase-first-100-v6-active"],
   { revalidate: 120 }
 );
 
