@@ -153,18 +153,17 @@ begin
     select id, rn from cap20 where cap_rn <= 100
   ),
   picked_n as (select count(*)::int as n from cap20_100),
-  leftover as (
-    select c.id, row_number() over (order by c.rn) as lrn
-    from city_rn c
-    where c.id not in (select id from cap20_100)
-  ),
   top100_ids as (
     select id from cap20_100
-    union
-    select l.id
-    from leftover l
+    union all
+    select c.id
+    from (
+      select c0.id, row_number() over (order by c0.rn) as lrn
+      from city_rn c0
+      where c0.id not in (select id from cap20_100)
+    ) c
     cross join picked_n p
-    where l.lrn <= greatest(0, 100 - p.n)
+    where c.lrn <= greatest(0, 100 - p.n)
   ),
   top100_ordered as (
     select r.*, row_number() over (order by r.rn) as fp_ord
