@@ -59,6 +59,42 @@ type CatalogStats = {
 const CATALOG_CACHE_KEY = "ri-inicio-catalog-stats-v3";
 const CATALOG_CACHE_MAX_AGE_MS = 30 * 60 * 1000;
 
+/** Misma clave que Oportunidades: reutiliza el feed si el usuario ya pasó por ahí. */
+const OPP_FEED_CACHE_PREFIX = "radar-opp-feed-v2";
+const INICIO_FEED_CACHE_KEY = "ri-inicio-feed-v1";
+const INICIO_FEED_CACHE_MAX_AGE_MS = 90_000;
+/** Basta para carruseles + rejilla (36); showcase=1 pide 3× en servidor para diversidad CP. */
+const INICIO_FEED_LIMIT = 48;
+
+type FeedCacheBody = {
+  items?: FeedItem[];
+  totalQualified?: number;
+  hiddenByPlan?: number;
+};
+
+function readSessionFeedCache(key: string, maxAgeMs = INICIO_FEED_CACHE_MAX_AGE_MS): FeedCacheBody | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as { at: number; body: FeedCacheBody };
+    if (Date.now() - cached.at > maxAgeMs) return null;
+    if ((cached.body.items?.length ?? 0) === 0) return null;
+    return cached.body;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionFeedCache(key: string, body: FeedCacheBody) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), body }));
+  } catch {
+    /* quota */
+  }
+}
+
 function readCatalogCache(): CatalogStats | null {
   if (typeof window === "undefined") return null;
   try {
@@ -227,23 +263,17 @@ export default function InicioPage() {
       setCatalogStats(nextStats);
     };
 
-    void (async () => {
-      try {
-        const feedRes = await fetch("/api/opportunities?limit=100&showcase=1", {
-          signal: controller.signal,
-        });
-        if (cancelled) return;
-        const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
-        setItems(body.items ?? []);
-        if (typeof body.totalQualified === "number") setFeedTotal(body.totalQualified);
-        setHiddenByPlan(body.hiddenByPlan ?? 0);
-        if (!feedRes.ok) setFeedError(true);
-      } catch {
-        if (!cancelled) setFeedError(true);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
+    const stale =
+      readSessionFeedCache(INICIO_FEED_CACHE_KEY) ??
+      readSessionFeedCache(`${OPP_FEED_CACHE_PREFIX}:national`);
+    let showedStale = false;
+    if (stale?.items?.length) {
+      setItems(stale.items);
+      if (typeof stale.totalQualified === "number") setFeedTotal(stale.totalQualified);
+      setHiddenByPlan(stale.hiddenByPlan ?? 0);
+      setLoading(false);
+      showedStale = true;
+    }
 
     void (async () => {
       try {
@@ -271,6 +301,41 @@ export default function InicioPage() {
         if (!cancelled) setMarquee(hero.items ?? []);
       })
       .catch(() => {});
+
+    void (async () => {
+      try {
+        let feedRes = await fetch(
+          `/api/opportunities?limit=${INICIO_FEED_LIMIT}&showcase=1&pins=0`,
+          { signal: controller.signal }
+        );
+        if (!feedRes.ok && feedRes.status >= 500) {
+          await new Promise((r) => setTimeout(r, 1200));
+          feedRes = await fetch(
+            `/api/opportunities?limit=${INICIO_FEED_LIMIT}&showcase=1&pins=0`,
+            { signal: controller.signal }
+          );
+        }
+        if (cancelled) return;
+        const body = (feedRes.ok ? await feedRes.json() : {}) as FeedResponse;
+        const fetched = body.items ?? [];
+        if (feedRes.ok && fetched.length) {
+          setItems(fetched);
+          if (typeof body.totalQualified === "number") setFeedTotal(body.totalQualified);
+          setHiddenByPlan(body.hiddenByPlan ?? 0);
+          writeSessionFeedCache(INICIO_FEED_CACHE_KEY, {
+            items: fetched,
+            totalQualified: body.totalQualified,
+            hiddenByPlan: body.hiddenByPlan,
+          });
+        } else if (!showedStale) {
+          setFeedError(!feedRes.ok);
+        }
+      } catch {
+        if (!showedStale && !cancelled) setFeedError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
 
     return () => {
       cancelled = true;
@@ -522,8 +587,6 @@ export default function InicioPage() {
                 ))}
               </Carousel>
 
-              <RecentlyAddedSection returnTo="/app/inicio" />
-
               <section className="brasa-rise space-y-4">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -544,8 +607,6 @@ export default function InicioPage() {
                   ))}
                 </div>
               </section>
-
-              <LatestArticlesSection />
 
               {/* Diferenciador: comparador de las 3 mejores compras del día */}
               <section className="brasa-rise">
@@ -592,6 +653,9 @@ export default function InicioPage() {
               </section>
             </>
           )}
+
+          <RecentlyAddedSection returnTo="/app/inicio" />
+          <LatestArticlesSection />
         </div>
       </AppPageBody>
     </AppPage>
