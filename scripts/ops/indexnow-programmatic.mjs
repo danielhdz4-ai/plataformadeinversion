@@ -2,11 +2,6 @@
  * Envía URLs indexables del SEO programático a IndexNow (Bing/Yandex).
  *   node --env-file=.env.local scripts/ops/indexnow-programmatic.mjs [https://radarinversion.com]
  */
-import { readFileSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const BASE = (process.argv[2] ?? "https://radarinversion.com").replace(/\/$/, "");
 const key = process.env.INDEXNOW_KEY?.trim();
 if (!key) {
@@ -15,13 +10,29 @@ if (!key) {
 }
 
 const host = new URL(BASE).host;
-const res = await fetch(`${BASE}/sitemap-programmatic.xml`);
-if (!res.ok) {
-  console.error("No se pudo leer sitemap-programmatic", res.status);
+
+async function locsFromSitemap(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} → ${res.status}`);
+  const xml = await res.text();
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  if (xml.includes("<sitemapindex")) {
+    const nested = [];
+    for (const child of locs) {
+      nested.push(...(await locsFromSitemap(child)));
+    }
+    return nested;
+  }
+  return locs;
+}
+
+let locs;
+try {
+  locs = await locsFromSitemap(`${BASE}/sitemap-programmatic.xml`);
+} catch (e) {
+  console.error("No se pudo leer sitemap programático", e.message);
   process.exit(1);
 }
-const xml = await res.text();
-const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 if (!locs.length) {
   console.log("0 URLs programáticas");
   process.exit(0);
