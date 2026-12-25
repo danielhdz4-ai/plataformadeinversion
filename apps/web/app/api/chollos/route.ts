@@ -4,10 +4,17 @@ import {
   shouldFilterFeedByListable,
 } from "@/lib/listing/listable-column-ready";
 import {
+  CHOLLOS_PRICE_MAX_CEILING,
   CHOLLOS_PRICE_MAX_DEFAULT,
   CHOLLOS_PRICE_MIN_DEFAULT,
   type CholloStrategy,
 } from "@/lib/chollos/chollos-qualify";
+import {
+  cardMatchesServerFeedFilters,
+  emptyFeedMessageForFilters,
+  feedFiltersFromParams,
+  hasServerFeedFilters,
+} from "@/lib/listing/feed-filters-server";
 import {
   dbErrorFromUnknown,
   isLikelyUnreachable,
@@ -23,7 +30,7 @@ import {
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getCatalogDb, requireAppUser } from "@/lib/supabase/request-client";
 import { applyCdnCacheHeaders, cacheControlForCatalogFeed } from "@/lib/api/cdn-cache";
-import { parseFeedLimitParam } from "@/lib/api/parse-feed-limit";
+import { FEED_LIMIT_MAX, parseFeedLimitParam } from "@/lib/api/parse-feed-limit";
 import { decodeOffsetCursor, encodeOffsetCursor } from "@/lib/api/offset-cursor";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -69,9 +76,14 @@ export async function GET(req: NextRequest) {
     Number(p.get("priceMin") ?? CHOLLOS_PRICE_MIN_DEFAULT)
   );
   const priceMax = Math.min(
-    CHOLLOS_PRICE_MAX_DEFAULT,
-    Number(p.get("priceMax") ?? CHOLLOS_PRICE_MAX_DEFAULT)
+    CHOLLOS_PRICE_MAX_CEILING,
+    Math.max(
+      priceMin,
+      Number(p.get("priceMax") ?? p.get("pmax") ?? CHOLLOS_PRICE_MAX_DEFAULT)
+    )
   );
+  const serverFilters = feedFiltersFromParams(p);
+  const serverFiltersActive = hasServerFeedFilters(serverFilters);
   const strategy = parseStrategy(p.get("strategy"));
 
   const supabase = getCatalogDb();
@@ -84,8 +96,14 @@ export async function GET(req: NextRequest) {
     const listableColumnReady = await isListableColumnReady();
     const listableFilterActive = await shouldFilterFeedByListable();
 
+    const mergedFilters = {
+      ...serverFilters,
+      priceMin: serverFilters.priceMin ?? priceMin,
+      priceMax: serverFilters.priceMax ?? priceMax,
+    };
+
     const { items, totalQualified, hasMore, nextScanOffset } = await loadNationalChollosFeed(supabase, {
-      limit,
+      limit: serverFiltersActive ? Math.min(FEED_LIMIT_MAX, limit * 4) : limit,
       offset,
       cp: cp?.length === 5 ? cp : undefined,
       city,
@@ -96,7 +114,32 @@ export async function GET(req: NextRequest) {
       listableColumnReady: listableFilterActive,
     });
 
-    const redacted = items.map((i) => redactSourceUrl(i, ent));
+    const filterShape = (it: (typeof items)[number]) =>
+      cardMatchesServerFeedFilters(
+        {
+          id: it.id,
+          price: it.price,
+          sqm: it.sqm,
+          bedrooms: it.bedrooms,
+          bathrooms: it.bathrooms,
+          sourcePortal: it.sourcePortal,
+          scrapedAt: it.scrapedAt,
+          roi: it.roi,
+          discountPct: it.discountPct,
+          score: it.score,
+        },
+        mergedFilters
+      );
+
+    let qualified = items;
+    let qualifiedTotal = totalQualified;
+    if (serverFiltersActive) {
+      qualified = items.filter(filterShape);
+      qualifiedTotal = qualified.length;
+      qualified = qualified.slice(0, limit);
+    }
+
+    const redacted = qualified.map((i) => redactSourceUrl(i, ent));
     if (withPins && redacted.length) {
       const pinIds = redacted.map((x) => x.id);
       const { data: pinRows } = await supabase.rpc("listings_pins_by_ids", { ids: pinIds });
@@ -117,7 +160,7 @@ export async function GET(req: NextRequest) {
 
     const res = NextResponse.json({
       items: slice,
-      totalQualified,
+      totalQualified: serverFiltersActive ? qualifiedTotal : totalQualified,
       listableColumnReady,
       listableFilterActive,
       offset,
@@ -130,6 +173,9 @@ export async function GET(req: NextRequest) {
       priceMax,
       preview: ent.previewMode,
       hiddenByPlan: totalHidden,
+      ...(slice.length === 0 && serverFiltersActive
+        ? { emptyFilterHint: emptyFeedMessageForFilters(mergedFilters) }
+        : {}),
     });
     applyCdnCacheHeaders(res, cacheControlForCatalogFeed(req, ent.canViewSourcePortal), {
       varyCookie: true,

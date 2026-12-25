@@ -1,5 +1,6 @@
 import { loadChollosZoneFeed } from "@/lib/chollos/chollos-feed.server";
 import {
+  CHOLLOS_PRICE_MAX_CEILING,
   CHOLLOS_PRICE_MAX_DEFAULT,
   CHOLLOS_PRICE_MIN_DEFAULT,
   type CholloStrategy,
@@ -78,7 +79,10 @@ export async function POST(req: NextRequest) {
     (parsed.cpBbox ? radiusFromBbox(parsed.cpBbox, 6500) : 8000);
   const limit = Math.min(100, Math.max(12, parsed.limit ?? 100));
   const priceMin = parsed.priceMin ?? CHOLLOS_PRICE_MIN_DEFAULT;
-  const priceMax = Math.min(CHOLLOS_PRICE_MAX_DEFAULT, parsed.priceMax ?? CHOLLOS_PRICE_MAX_DEFAULT);
+  const priceMax = Math.min(
+    CHOLLOS_PRICE_MAX_CEILING,
+    parsed.priceMax ?? CHOLLOS_PRICE_MAX_DEFAULT
+  );
   const strategy: CholloStrategy = parsed.strategy ?? "any";
 
   const supabase = getCatalogDb();

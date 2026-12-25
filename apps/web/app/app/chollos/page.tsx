@@ -157,12 +157,18 @@ function ChollosPageContent() {
         priceMin: String(filters.priceMin ?? CHOLLOS_PRICE_MIN_DEFAULT),
         priceMax: String(filters.priceMax ?? CHOLLOS_PRICE_MAX_DEFAULT),
       });
+      const fp = filtersToUrlSearchParams(filters);
+      fp.forEach((value, key) => {
+        if (!["sort", "view", "listing", "cp", "strategy"].includes(key)) {
+          params.set(key, value);
+        }
+      });
       if (opts?.cursor) params.set("cursor", opts.cursor);
       if (cp?.length === 5) params.set("cp", cp);
       if (viewMode === "map") params.set("pins", "1");
       return params;
     },
-    [strategy, filters.priceMin, filters.priceMax, viewMode]
+    [strategy, filters, viewMode]
   );
 
   const loadFeed = useCallback(

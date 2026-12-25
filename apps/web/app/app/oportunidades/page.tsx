@@ -264,6 +264,12 @@ function OportunidadesPageContent() {
         const offset = opts?.offset ?? 0;
         const append = opts?.append === true;
         const params = new URLSearchParams({ limit: String(FEED_LIMIT) });
+        const fp = filtersToUrlSearchParams(filters);
+        fp.forEach((value, key) => {
+          if (!["sort", "view", "listing", "cp", "postalOnly"].includes(key)) {
+            params.set(key, value);
+          }
+        });
         if (opts?.cursor) params.set("cursor", opts.cursor);
         else if (offset > 0) params.set("offset", String(offset));
         if (cp?.length === 5) params.set("cp", cp);
@@ -283,6 +289,7 @@ function OportunidadesPageContent() {
           nextCursor?: string | null;
           offset?: number;
           catalogListableTotal?: number;
+          emptyFilterHint?: string;
         };
         if (!res.ok) {
           if (!showedStale) {
@@ -290,6 +297,9 @@ function OportunidadesPageContent() {
             setItems([]);
           }
           return;
+        }
+        if (body.emptyFilterHint && (body.items?.length ?? 0) === 0) {
+          setLoadError(body.emptyFilterHint);
         }
         const incoming = body.items ?? [];
         if (append) {
@@ -330,7 +340,7 @@ function OportunidadesPageContent() {
         if (!opts?.background) setLoading(false);
       }
     },
-    []
+    [filters]
   );
 
   const loadZoneFeed = useCallback(
@@ -434,7 +444,7 @@ function OportunidadesPageContent() {
   useEffect(() => {
     if (zone) void loadZoneFeed(zone, { live: true, waitScrape: false });
     else void loadFeed(activeCp, { pins: viewMode === "map" });
-  }, [zone, activeCp, loadFeed, loadZoneFeed, filters.maxScrapedAgeDays, viewMode]);
+  }, [zone, activeCp, loadFeed, loadZoneFeed, filters, viewMode]);
 
   useEffect(() => {
     if (zone || !activeCp) return;
@@ -471,19 +481,6 @@ function OportunidadesPageContent() {
     return m;
   }, [items]);
 
-  const relaxedFilters = useMemo(
-    (): ScanRunFilters => ({
-      ...filters,
-      minDiscountPct: 0,
-      minOpportunityScore: 0,
-      minRoiGross: 0,
-      onlyWithRoi: false,
-      maxScrapedAgeDays: null,
-      sellerKinds: undefined,
-    }),
-    [filters]
-  );
-
   const filtered = useMemo(() => {
     const piped = applyListingViewPipeline(
       items.map((it) => ({
@@ -511,36 +508,7 @@ function OportunidadesPageContent() {
       .sort((a, b) => (order.get(a.id)! ?? 0) - (order.get(b.id)! ?? 0));
   }, [items, filters, sort, feedSummaries]);
 
-  const filteredRelaxed = useMemo(() => {
-    if (filtered.length > 0) return filtered;
-    const piped = applyListingViewPipeline(
-      items.map((it) => ({
-        id: it.id,
-        price: it.price,
-        sqm: it.sqm,
-        bedrooms: it.bedrooms,
-        bathrooms: it.bathrooms,
-        source_portal: it.sourcePortal,
-        title: it.title,
-        sourceUrl: it.sourceUrl ?? undefined,
-        scrapedAt: it.scrapedAt,
-        roi: it.roi,
-        rentConfidence: it.rentConfidence,
-        opportunityScore: it.score,
-        discountPct: it.discountPct,
-      })),
-      relaxedFilters,
-      sort,
-      feedSummaries
-    );
-    const order = new Map(piped.map((p, i) => [p.id, i]));
-    return items
-      .filter((it) => order.has(it.id))
-      .sort((a, b) => (order.get(a.id)! ?? 0) - (order.get(b.id)! ?? 0));
-  }, [items, relaxedFilters, sort, feedSummaries, filtered.length]);
-
-  const filtersHidingResults = filtered.length === 0 && filteredRelaxed.length > 0;
-  const displayItems = filtersHidingResults ? filteredRelaxed : filtered;
+  const displayItems = filtered;
 
   const displayWithTeasers = useMemo(
     () => withShowcaseTeasers(displayItems, ent.previewMode && !ent.loading),
@@ -865,13 +833,6 @@ function OportunidadesPageContent() {
                 </AppPillButton>
               }
             />
-          )}
-
-          {filtersHidingResults && !loading && (
-            <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-ink">
-              Los filtros activos ocultan todo el catálogo cargado. Mostramos resultados con criterios ampliados; puedes
-              pulsar «Limpiar filtros» para afinar de nuevo.
-            </p>
           )}
 
           {!loading && viewMode === "map" && displayItems.length > 0 && (
