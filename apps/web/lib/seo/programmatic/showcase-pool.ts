@@ -1,8 +1,7 @@
 import type { OpportunityCardData } from "@/components/ui/OpportunityCard";
 import { isBankServicerPortal } from "@/lib/listing/bank-portals";
 import { computeDealNumbers } from "@/lib/listing/deal-numbers";
-import { isShowcaseRowAllowed } from "@/lib/listing/showcase-exclusions";
-import { listingSeenWithinShowcaseWindow } from "@/lib/listing/showcase-freshness";
+import { passesShowcaseSurfacePolicy } from "@/lib/listing/showcase-surface-policy";
 import {
   FEED_SHOWCASE_SELECT,
   feedShowcaseRowToCard,
@@ -34,10 +33,7 @@ async function loadAllShowcaseRows(): Promise<FeedShowcaseRow[]> {
     .order("rank", { ascending: true })
     .limit(2500);
   if (error || !data?.length) return [];
-  return (data as FeedShowcaseRow[])
-    .filter((r) => r.verified)
-    .filter((r) => listingSeenWithinShowcaseWindow(r.scraped_at))
-    .filter(isShowcaseRowAllowed);
+  return (data as FeedShowcaseRow[]).filter((r) => passesShowcaseSurfacePolicy(r));
 }
 
 function rowToIndexedCard(row: FeedShowcaseRow): IndexedShowcaseCard | null {

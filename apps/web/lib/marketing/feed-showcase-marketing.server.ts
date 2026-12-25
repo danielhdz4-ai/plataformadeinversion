@@ -6,8 +6,10 @@ import {
   feedShowcaseRowToCard,
   type FeedShowcaseRow,
 } from "@/lib/opportunities/feed-showcase-row";
-import { listingSeenWithinShowcaseWindow } from "@/lib/listing/showcase-freshness";
-import { isShowcaseRowAllowed } from "@/lib/listing/showcase-exclusions";
+import {
+  displayRoiFromShowcaseRow,
+  passesShowcaseSurfacePolicy,
+} from "@/lib/listing/showcase-surface-policy";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type MarketingShowcaseOpts = {
@@ -26,14 +28,15 @@ function daysSince(iso: string | null): number | null {
 }
 
 function rowToOpportunityCard(row: FeedShowcaseRow): OpportunityCardData | null {
-  if (!row.verified) return null;
+  if (!passesShowcaseSurfacePolicy(row)) return null;
   const feed = feedShowcaseRowToCard(row);
+  const roi = displayRoiFromShowcaseRow(row);
   if (
     !feed.thumbnailUrl ||
     feed.discountPct == null ||
     feed.discountPct <= 0 ||
-    feed.roi == null ||
-    feed.roi <= 0 ||
+    roi == null ||
+    roi <= 0 ||
     feed.score == null ||
     feed.valuationMid == null ||
     feed.rentEst == null
@@ -43,7 +46,7 @@ function rowToOpportunityCard(row: FeedShowcaseRow): OpportunityCardData | null 
   const age = daysSince(row.scraped_at);
   const breakdown = explainOpportunityScore({
     discountPct: feed.discountPct,
-    grossRoiPct: feed.roi,
+    grossRoiPct: roi,
     vsCpPct: null,
     scrapedAgeDays: age,
     rentConfidence: row.rent_confidence ?? null,
@@ -57,7 +60,7 @@ function rowToOpportunityCard(row: FeedShowcaseRow): OpportunityCardData | null 
     price: feed.price,
     valuation: feed.valuationMid,
     discountPct: feed.discountPct,
-    roiNet: feed.roi,
+    roiNet: roi,
     score: feed.score,
     sqm: feed.sqm,
     bedrooms: feed.bedrooms,
@@ -110,9 +113,7 @@ export async function loadMarketingFromFeedShowcase(
     const meta = await loadFeedShowcaseMetaCounts();
     return { cards: [], totalInShowcase: meta.showcaseCount };
   }
-  let rows = (data as FeedShowcaseRow[])
-    .filter((r) => listingSeenWithinShowcaseWindow(r.scraped_at))
-    .filter(isShowcaseRowAllowed);
+  let rows = (data as FeedShowcaseRow[]).filter((r) => passesShowcaseSurfacePolicy(r));
   if (opts.bankOnly) {
     rows = rows.filter((r) => isBankServicerPortal(r.source_portal));
   }
