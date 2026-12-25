@@ -28,7 +28,13 @@ function discountOk(price, valuationMid, discountPct) {
 }
 
 async function showcaseIndex() {
-  const { data, error } = await admin.from("feed_showcase").select("listing_id, verified, discount_verified, rent_confidence, discount_pct, valuation_mid, price, roi_gross, rent_est, comparables_count").eq("verified", true).limit(2000);
+  const { data, error } = await admin
+    .from("feed_showcase")
+    .select(
+      "listing_id, verified, rent_confidence, discount_pct, valuation_mid, price, roi_gross, rent_est, comparables_count"
+    )
+    .eq("verified", true)
+    .limit(2000);
   if (error) throw error;
   const byId = new Map();
   for (const r of data ?? []) byId.set(String(r.listing_id), r);

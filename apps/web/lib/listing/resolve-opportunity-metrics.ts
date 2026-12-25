@@ -5,6 +5,13 @@ import {
   type OpportunityMetrics,
 } from "@/lib/listing/opportunity-metrics";
 import {
+  resolveListingMetrics,
+  type ListingMetrics,
+} from "@/lib/listing/resolve-listing-metrics";
+import { classifySellerKind } from "@/lib/listing/seller-kind";
+
+export { resolveListingMetrics, type ListingMetrics } from "@/lib/listing/resolve-listing-metrics";
+import {
   opportunityMetricsFromStored,
   type StoredOpportunityListing,
 } from "@/lib/listing/opportunity-from-stored";
@@ -45,6 +52,30 @@ export function capOpportunityScoreForDisplay(
   return score;
 }
 
+function listingMetricsToOpportunity(
+  m: ListingMetrics,
+  listing: OpportunityListingInput & PersistedOpportunityFields,
+  summary?: ListingSummary | null
+): OpportunityMetrics {
+  const displayRoi = m.roiGrossPct;
+  const score = capOpportunityScoreForDisplay(m.score, displayRoi);
+  return {
+    sellerKind: classifySellerKind(listing),
+    valuationMid: m.valuationMid,
+    valuationLow: m.valuationLow,
+    valuationHigh: m.valuationHigh,
+    discountPct: m.discountPct,
+    opportunityScore: score,
+    valuationConfidence: summary?.opportunity?.valuationConfidence ?? "medium",
+    scrapedAgeDays: summary?.opportunity?.scrapedAgeDays ?? null,
+    priceDropPct: listing.priceDropPct ?? summary?.priceDrop?.pct ?? null,
+    engineV2: m.engineV2,
+    discountVerified: m.discountVerified,
+    needsReview: summary?.opportunity?.needsReview ?? Boolean(listing.opportunity_needs_review),
+    dataConfidence: summary?.opportunity?.dataConfidence ?? listing.opportunity_data_confidence ?? null,
+  };
+}
+
 export function resolveOpportunityMetricsForUi(
   listing: OpportunityListingInput & PersistedOpportunityFields & Partial<StoredOpportunityListing>,
   summary?: ListingSummary | null,
@@ -54,12 +85,23 @@ export function resolveOpportunityMetricsForUi(
     discountVerified?: boolean;
     needsReview?: boolean;
     dataConfidence?: string | null;
+    /** Evita reentrada desde buildListingSummary → getListingPublicViewForFicha. */
+    _inSummaryBuild?: boolean;
   }
 ): OpportunityMetrics {
   const displayRoi =
     opts?.displayRoi ?? summary?.roi.grossRoiPct ?? listing.roi ?? null;
 
   const feedPrecomputed = listing.opportunity_computed_at === "feed";
+
+  if (!opts?._inSummaryBuild && summary == null) {
+    const fromCanonical = resolveListingMetrics({
+      listing: listing as Record<string, unknown>,
+    });
+    if (fromCanonical && (fromCanonical.engineV2 || fromCanonical.discountVerified)) {
+      return listingMetricsToOpportunity(fromCanonical, listing, summary);
+    }
+  }
 
   if (summary?.opportunity?.engineV2) {
     const score = capOpportunityScoreForDisplay(
