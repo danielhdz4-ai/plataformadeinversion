@@ -71,7 +71,7 @@ LOG_CP_COLD_ZONE=0
 
 1. **Actions**: desactivar temporalmente workflows que no sean críticos (`scrape-districts-continuous`, `scrape-kelify-spain`, duplicados…).
 2. **Esperar** al corte del ciclo (p. ej. ~17 dic) — la cuota se reinicia; con los cambios debería aguantar mejor.
-3. **Logs en dashboard**: Settings → si puedes bajar retención / verbosidad, hazlo.
+3. **Logs en dashboard**: Settings → si puedes bajar retención / verbosidad, hazlo. En SQL (una vez): migración `20251225210000_map_rpc_workers_and_log_statement.sql` pone `log_statement = 'ddl'` para que no se guarden todos los `CREATE OR REPLACE FUNCTION` / consultas en Log ingestion al pegar SQL en el editor.
 4. **No lanzar** ingestas masivas manuales desde el agente cada hora.
 
 ## Qué no gastar cuota

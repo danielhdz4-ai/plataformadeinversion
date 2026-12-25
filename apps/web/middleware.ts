@@ -51,8 +51,9 @@ export async function middleware(request: NextRequest) {
 
   let user: { id: string } | null = null;
   try {
-    const { data } = await supabase.auth.getUser();
-    user = data.user;
+    const { data } = await supabase.auth.getClaims();
+    const sub = data?.claims?.sub;
+    user = typeof sub === "string" ? { id: sub } : null;
   } catch {
     if (!isOpenAccess() && request.nextUrl.pathname.startsWith("/app")) {
       const url = request.nextUrl.clone();

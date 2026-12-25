@@ -11,8 +11,7 @@ const nextConfig: NextConfig = {
     return [{ source: "/login", destination: "/iniciar-sesion", permanent: true }];
   },
   images: {
-    // No incluir /api/image-proxy: las fotos de anuncios van con `unoptimized` (cuota Vercel).
-    // /img y /brand también se sirven sin reoptimizar (ya están en WebP/AVIF en el repo).
+    unoptimized: true,
     localPatterns: [{ pathname: "/_next/static/**" }],
   },
   outputFileTracingIncludes: {

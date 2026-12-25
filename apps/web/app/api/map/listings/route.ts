@@ -29,7 +29,30 @@ import { publicDbError } from "@/lib/ops/db-api-errors";
 import { createMemoryStaleCache } from "@/lib/ops/memory-stale-cache";
 import { dedupeByListingFirm } from "@/lib/listing/listing-firm-key";
 import { passesMapPinQualityGate } from "@/lib/map/map-pin-quality";
+import { applyCdnCacheHeaders, CDN_PUBLIC_SHORT } from "@/lib/api/cdn-cache";
+import { nearestPrimaryZoneCacheKey } from "@/lib/map/primary-zone-bboxes";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+async function readZoneCachePayload(
+  bboxKey: string
+): Promise<{ features: unknown[]; ageMs: number } | null> {
+  try {
+    const adminCache = createAdminClient();
+    const { data: cachedZone } = await adminCache
+      .from("map_zone_cache")
+      .select("payload, generated_at")
+      .eq("bbox_key", bboxKey)
+      .maybeSingle();
+    const gen = (cachedZone as { generated_at?: string } | null)?.generated_at;
+    const ageMs = gen ? Date.now() - new Date(gen).getTime() : Infinity;
+    const payload = (cachedZone as { payload?: { features?: unknown[] } } | null)?.payload;
+    const feats = payload?.features;
+    if (!Array.isArray(feats) || feats.length === 0) return null;
+    return { features: feats, ageMs };
+  } catch {
+    return null;
+  }
+}
 
 const mapPayloadCache = createMemoryStaleCache<{ features: unknown[]; totalBeforeFilter?: number }>();
 const bboxResponseCache = new Map<
@@ -62,7 +85,7 @@ export async function GET(req: NextRequest) {
   const cachedBbox = bboxResponseCache.get(bboxKey);
   if (cachedBbox && Date.now() - cachedBbox.at < BBOX_CACHE_TTL_MS) {
     const hit = NextResponse.json(cachedBbox.payload);
-    hit.headers.set("Cache-Control", "private, s-maxage=45, stale-while-revalidate=120");
+    applyCdnCacheHeaders(hit, CDN_PUBLIC_SHORT);
     return hit;
   }
 
@@ -96,29 +119,32 @@ export async function GET(req: NextRequest) {
   const MAP_ZONE_CACHE_STALE_MS = 7 * 24 * 60 * 60_000;
   let staleZonePayload: { features: unknown[] } | null = null;
   let staleZoneAgeMs = Infinity;
-  if (dbCacheEligible) {
-    try {
-      const adminCache = createAdminClient();
-      const { data: cachedZone } = await adminCache
-        .from("map_zone_cache")
-        .select("payload, generated_at")
-        .eq("bbox_key", zoneKey)
-        .maybeSingle();
-      const gen = (cachedZone as { generated_at?: string } | null)?.generated_at;
-      const ageMs = gen ? Date.now() - new Date(gen).getTime() : Infinity;
-      const payload = (cachedZone as { payload?: { features?: unknown[] } } | null)?.payload;
-      const feats = payload?.features;
-      if (Array.isArray(feats) && feats.length > 0 && ageMs < MAP_ZONE_CACHE_STALE_MS) {
-        if (ageMs < MAP_ZONE_CACHE_FRESH_MS) {
-          const hit = NextResponse.json(payload);
-          hit.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=600");
+  if (dbCacheEligible && zoom != null) {
+    const exact = await readZoneCachePayload(zoneKey);
+    if (exact && exact.ageMs < MAP_ZONE_CACHE_STALE_MS) {
+      if (exact.ageMs < MAP_ZONE_CACHE_FRESH_MS) {
+        const hit = NextResponse.json({ features: exact.features });
+        applyCdnCacheHeaders(hit, CDN_PUBLIC_SHORT);
+        return hit;
+      }
+      staleZonePayload = { features: exact.features };
+      staleZoneAgeMs = exact.ageMs;
+    } else {
+      const nearKey = nearestPrimaryZoneCacheKey(minLng, minLat, maxLng, maxLat, zoom);
+      if (nearKey && nearKey !== zoneKey) {
+        const near = await readZoneCachePayload(nearKey);
+        if (near && near.ageMs < MAP_ZONE_CACHE_STALE_MS) {
+          const hit = NextResponse.json({
+            features: near.features,
+            stale: true,
+            cacheAgeMs: near.ageMs,
+            hint: "nearest_primary_zone_cache",
+            cacheKey: nearKey,
+          });
+          applyCdnCacheHeaders(hit, CDN_PUBLIC_SHORT);
           return hit;
         }
-        staleZonePayload = { features: feats };
-        staleZoneAgeMs = ageMs;
       }
-    } catch {
-      /* tabla opcional: si falla, seguimos por el camino vivo */
     }
   }
 
@@ -128,7 +154,7 @@ export async function GET(req: NextRequest) {
       stale: true,
       cacheAgeMs: staleZoneAgeMs,
     });
-    hit.headers.set("Cache-Control", "private, max-age=15, stale-while-revalidate=600");
+    applyCdnCacheHeaders(hit, CDN_PUBLIC_SHORT);
     return hit;
   }
 
@@ -153,7 +179,7 @@ export async function GET(req: NextRequest) {
     const stale = mapPayloadCache.get();
     if (stale) {
       const degraded = NextResponse.json({ ...stale, stale: true, degraded: true });
-      degraded.headers.set("Cache-Control", "private, s-maxage=30, stale-while-revalidate=300");
+      degraded.headers.set("Cache-Control", CDN_PUBLIC_SHORT);
       return degraded;
     }
     return NextResponse.json(
@@ -263,7 +289,7 @@ export async function GET(req: NextRequest) {
       const stale = mapPayloadCache.get();
       if (stale) {
         const degraded = NextResponse.json({ ...stale, stale: true, degraded: true });
-        degraded.headers.set("Cache-Control", "private, s-maxage=30, stale-while-revalidate=300");
+        degraded.headers.set("Cache-Control", CDN_PUBLIC_SHORT);
         return degraded;
       }
       return NextResponse.json(
@@ -492,6 +518,6 @@ export async function GET(req: NextRequest) {
       );
   }
   const res = NextResponse.json(payload);
-  res.headers.set("Cache-Control", "private, s-maxage=45, stale-while-revalidate=120");
+  applyCdnCacheHeaders(res, CDN_PUBLIC_SHORT);
   return res;
 }

@@ -64,11 +64,7 @@ import {
   type FeedCursor,
 } from "@/lib/opportunities/feed-cursor";
 import { loadFeedShowcasePage } from "@/lib/opportunities/load-feed-showcase.server";
-import {
-  FEED_CACHE_CONTROL_PRIVATE,
-  FEED_CACHE_CONTROL_PUBLIC,
-} from "@/lib/opportunities/feed-showcase-row";
-import { isOpenAccess } from "@/lib/open-access";
+import { applyCdnCacheHeaders, cacheControlForCatalogFeed } from "@/lib/api/cdn-cache";
 import {
   isListableColumnReady,
   listableColumnReadyFast,
@@ -606,10 +602,9 @@ export async function GET(req: NextRequest) {
           listableColumnReady,
           listableFilterActive: fastListable,
         });
-        res.headers.set(
-          "Cache-Control",
-          isOpenAccess() ? FEED_CACHE_CONTROL_PUBLIC : FEED_CACHE_CONTROL_PRIVATE
-        );
+        applyCdnCacheHeaders(res, cacheControlForCatalogFeed(req, ent.canViewSourcePortal), {
+          varyCookie: true,
+        });
         return res;
       }
     }
@@ -911,10 +906,9 @@ export async function GET(req: NextRequest) {
       listableColumnReady,
       listableFilterActive: listableReady,
     });
-    res.headers.set(
-      "Cache-Control",
-      isOpenAccess() ? FEED_CACHE_CONTROL_PUBLIC : FEED_CACHE_CONTROL_PRIVATE
-    );
+    applyCdnCacheHeaders(res, cacheControlForCatalogFeed(req, ent.canViewSourcePortal), {
+      varyCookie: true,
+    });
     return res;
   } catch (e) {
     const message = dbErrorFromUnknown(e);

@@ -11,10 +11,12 @@ import {
   unreachableSupabasePayload,
 } from "@/lib/ops/db-api-errors";
 import { probeSupabase } from "@/lib/ops/verify-supabase";
-import { countListableTrue } from "@/lib/listing/backfill-listable.server";
 import { isListableColumnReady } from "@/lib/listing/listable-column-ready";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { requireAppUser } from "@/lib/supabase/request-client";
+import { applyCdnCacheHeaders, cacheControlForCatalogFeed } from "@/lib/api/cdn-cache";
+import { entitlementsFor } from "@/lib/platform/entitlements";
+import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { createMemoryStaleCache } from "@/lib/ops/memory-stale-cache";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -31,88 +33,73 @@ export async function GET(req: NextRequest) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
   }
-  const supabase = await getDbClient();
   const cp = req.nextUrl.searchParams.get("cp")?.replace(/\D/g, "").slice(0, 5) ?? null;
+  const { planId, user, isAdmin } = await getRequestPlanContext();
+  const ent = entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
+  const countCacheCtl = cacheControlForCatalogFeed(req, ent.canViewSourcePortal);
 
   try {
     const listableColumnReady = await isListableColumnReady();
-    // RPC canónico con fallback COUNT: si la RPC falla (timeout/rol), no tumbar el contador.
-    let catalog = await fetchCatalogStatsReliable(cp?.length === 5 ? cp : null);
+  let catalog = await fetchCatalogStatsReliable(cp?.length === 5 ? cp : null);
     if (!catalog) catalog = await fetchCatalogStatsLiteFallback();
     if (!catalog) throw new Error("catalog_stats");
 
-    let listableVisible: number | null = null;
-    if (listableColumnReady) {
-      try {
-        listableVisible = (await countListableTrue(createAdminClient())) ?? null;
-      } catch {
-        listableVisible = null;
-      }
-    }
-
-    // (1) Navegable = contado: en Inicio, "Oportunidades activas" debe coincidir con lo
-    // que se puede recorrer en el feed precalculado, no con el COUNT(*) bruto.
+    const admin = createAdminClient();
     let showcaseVisible: number | null = null;
+    let showcaseRefreshedAt: string | null = null;
     try {
-      const admin = createAdminClient();
       const { data: meta } = await admin
         .from("feed_showcase_meta")
-        .select("showcase_count")
+        .select("showcase_count, refreshed_at")
         .eq("id", 1)
         .maybeSingle();
       if (meta?.showcase_count != null) showcaseVisible = Number(meta.showcase_count);
+      showcaseRefreshedAt = (meta?.refreshed_at as string) ?? null;
     } catch {
       showcaseVisible = null;
     }
 
-    // (6) KPI "Nuevas esta semana": COUNT en vivo (no depender de la RPC catalog_stats
-    // cacheada, que puede quedar obsoleta si el seed/refresco no ha corrido).
-    let new7dFresh: number | null = null;
+    let snapshotNew7d: number | null = null;
+    let snapshotOpportunities: number | null = null;
     try {
-      const admin = createAdminClient();
-      const since = new Date(Date.now() - 7 * 86400000).toISOString();
-      const { count } = await admin
-        .from("feed_showcase")
-        .select("listing_id", { count: "exact", head: true })
-        .eq("verified", true)
-        .gte("scraped_at", since);
-      if (count != null) {
-        new7dFresh = count;
-        if (showcaseVisible != null && new7dFresh > showcaseVisible) {
-          new7dFresh = showcaseVisible;
-        }
+      const { data: snap } = await admin
+        .from("catalog_stats_snapshot")
+        .select("new_7d, opportunities_qualified")
+        .eq("id", 1)
+        .maybeSingle();
+      if (snap?.new_7d != null) snapshotNew7d = Number(snap.new_7d);
+      if (snap?.opportunities_qualified != null) {
+        snapshotOpportunities = Number(snap.opportunities_qualified);
       }
     } catch {
-      new7dFresh = null;
+      /* opcional */
     }
 
-    const primary = primaryCatalogCount(catalog);
+    const navigable = showcaseVisible ?? snapshotOpportunities;
+    const primary = navigable ?? primaryCatalogCount(catalog);
     const body: Record<string, unknown> = {
       total: primary,
       withAnalysis: catalog.withAnalysis,
-      opportunitiesQualified: catalog.opportunitiesQualified,
+      opportunitiesQualified: navigable ?? catalog.opportunitiesQualified,
       municipalities: catalog.municipalities,
       saleActiveTotal: catalog.saleActiveTotal,
       verifiedDiscount: catalog.verifiedDiscount,
-      new7d: new7dFresh ?? catalog.new7d,
-      listableVisible: showcaseVisible ?? listableVisible,
-      listableVisibleRaw: listableVisible,
-      showcaseVisible,
+      new7d: snapshotNew7d ?? catalog.new7d,
+      listableVisible: navigable,
+      showcaseVisible: navigable,
       catalog,
       cp,
-      source: "catalog_stats",
+      source: "feed_showcase_meta",
+      showcaseRefreshedAt,
       listableColumnReady,
       stale: false,
       opportunitiesQualifiedNote:
-        listableVisible != null
-          ? "opportunitiesQualified cuenta is_opportunity=true; listableVisible aplica is_listable estricto (ROI, renta, foto, portal, verificado)."
-          : null,
+        "total, opportunitiesQualified, listableVisible y showcaseVisible salen de feed_showcase_meta (misma fuente que el feed nacional).",
       generatedAt: new Date().toISOString(),
     };
     countBodyCache.set(body);
     const res = NextResponse.json(body);
-    // Caché corta: el contador debe coincidir con el feed (evita servir un total obsoleto).
-    res.headers.set("Cache-Control", "private, max-age=10, stale-while-revalidate=30");
+    applyCdnCacheHeaders(res, countCacheCtl, { varyCookie: true });
     return res;
   } catch (e) {
     const message = dbErrorFromUnknown(e);
@@ -122,7 +109,7 @@ export async function GET(req: NextRequest) {
     const staleFresh = stale && staleMeta && Date.now() - staleMeta.at < 10 * 60_000;
     if (stale && staleFresh) {
       const res = NextResponse.json({ ...stale, stale: true });
-      res.headers.set("Cache-Control", "private, max-age=10, stale-while-revalidate=30");
+      applyCdnCacheHeaders(res, countCacheCtl, { varyCookie: true });
       return res;
     }
     if (lastCatalog) {
@@ -139,7 +126,7 @@ export async function GET(req: NextRequest) {
         stale: true,
         generatedAt: new Date().toISOString(),
       });
-      res.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=600");
+      applyCdnCacheHeaders(res, countCacheCtl, { varyCookie: true });
       return res;
     }
     if (isLikelyUnreachable(message)) {

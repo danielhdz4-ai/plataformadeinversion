@@ -40,6 +40,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           IDEALISTA_PROXY_URL: ${{ secrets.IDEALISTA_PROXY_URL }}
+          IDEALISTA_STORAGE_STATE_PATH: ${{ secrets.IDEALISTA_STORAGE_STATE_PATH }}
+          IDEALISTA_STORAGE_STATE_PATH: ${{ secrets.IDEALISTA_STORAGE_STATE_PATH }}
 
   city:
     if: github.event.inputs.city != 'rotate' && github.event_name == 'workflow_dispatch'
@@ -72,3 +74,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           IDEALISTA_PROXY_URL: ${{ secrets.IDEALISTA_PROXY_URL }}
+          IDEALISTA_STORAGE_STATE_PATH: ${{ secrets.IDEALISTA_STORAGE_STATE_PATH }}

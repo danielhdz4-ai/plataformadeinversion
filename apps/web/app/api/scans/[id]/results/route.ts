@@ -16,6 +16,25 @@ import { fetchListingRowsInChunks } from "@/lib/supabase/fetch-in-chunks";
 const DEFAULT_LIMIT = 80;
 const MAX_LIMIT = 200;
 const MAP_PIN_CHUNK = 400;
+const SCAN_RESULT_CACHE_MS = 45_000;
+const SCAN_RESULT_CACHE_MAX = 64;
+
+type ScanResultsBody = Record<string, unknown>;
+const scanResultCache = new Map<string, { at: number; body: ScanResultsBody }>();
+
+function scanCacheGet(key: string): ScanResultsBody | null {
+  const row = scanResultCache.get(key);
+  if (!row || Date.now() - row.at > SCAN_RESULT_CACHE_MS) return null;
+  return row.body;
+}
+
+function scanCacheSet(key: string, body: ScanResultsBody) {
+  if (scanResultCache.size >= SCAN_RESULT_CACHE_MAX) {
+    const oldest = scanResultCache.keys().next().value;
+    if (oldest) scanResultCache.delete(oldest);
+  }
+  scanResultCache.set(key, { at: Date.now(), body });
+}
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -30,13 +49,19 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   }
 
   const view = req.nextUrl.searchParams.get("view");
-  const forMap = view === "map";
+  const forMapOnly = view === "map";
+  const forListOnly = view === "list";
+  const forBundle = view == null || view === "";
   const includeQualityExcluded =
     req.nextUrl.searchParams.get("includeQualityExcluded") === "1";
-  const limitParam = Number(req.nextUrl.searchParams.get("limit") ?? (forMap ? MAX_LIMIT : DEFAULT_LIMIT));
+  const limitParam = Number(
+    req.nextUrl.searchParams.get("limit") ?? (forMapOnly ? MAX_LIMIT : DEFAULT_LIMIT)
+  );
   const offsetParam = Number(req.nextUrl.searchParams.get("offset") ?? 0);
   const limit = Math.min(MAX_LIMIT, Math.max(1, Number.isFinite(limitParam) ? limitParam : DEFAULT_LIMIT));
   const offset = Math.max(0, Number.isFinite(offsetParam) ? offsetParam : 0);
+
+  const cacheKey = `${id}:${view ?? "bundle"}:${includeQualityExcluded ? 1 : 0}:${limit}:${offset}`;
 
   const { data: scanRow } = await supabase
     .from("scans")
@@ -45,6 +70,16 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     )
     .eq("id", id)
     .single();
+
+  const scanCompleted = scanRow?.status === "completed";
+  if (scanCompleted) {
+    const cached = scanCacheGet(cacheKey);
+    if (cached) {
+      const hit = NextResponse.json(cached);
+      hit.headers.set("Cache-Control", "private, s-maxage=30, stale-while-revalidate=90");
+      return hit;
+    }
+  }
 
   const polygon = parseScanPolygon(scanRow?.polygon);
   const rawScanFilters = (scanRow?.filters ?? {}) as Record<string, unknown>;
@@ -97,8 +132,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     });
   }
 
-  const rangeFrom = forMap ? 0 : offset;
-  const rangeTo = forMap
+  const rankFullRange = forMapOnly || forBundle;
+  const rangeFrom = rankFullRange ? 0 : offset;
+  const rangeTo = rankFullRange
     ? Math.max(0, resultTotal - 1)
     : Math.min(offset + limit - 1, Math.max(offset, resultTotal - 1));
 
@@ -192,7 +228,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         return null;
       }
       if (
-        !forMap &&
+        !forMapOnly &&
         !listingMatchesScanFilters(
           {
             price: Number(l.price),
@@ -293,7 +329,12 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       ? [...validListingIds, ...qualityExcludedIds.filter((eid) => !validListingIds.includes(eid))]
       : validListingIds;
 
-  if (forMap && pinIdList.length > MAP_PIN_CHUNK) {
+  let pagedResults = combinedResults;
+  if (forBundle && !forMapOnly) {
+    pagedResults = combinedResults.slice(offset, offset + limit);
+  }
+
+  if (forMapOnly && pinIdList.length > MAP_PIN_CHUNK) {
     const pinIdSlices: string[][] = [];
     for (let i = 0; i < pinIdList.length; i += MAP_PIN_CHUNK) {
       pinIdSlices.push(pinIdList.slice(i, i + MAP_PIN_CHUNK));
@@ -317,7 +358,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         });
       }
     }
-    return NextResponse.json({
+    const body: ScanResultsBody = {
       results: [],
       pins,
       mapCount: pins.length,
@@ -336,7 +377,11 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       qualityExcludedCount,
       limit,
       offset: 0,
-    });
+    };
+    if (scanCompleted) scanCacheSet(cacheKey, body);
+    const hit = NextResponse.json(body);
+    hit.headers.set("Cache-Control", "private, s-maxage=30, stale-while-revalidate=90");
+    return hit;
   }
 
   const pinIds = pinIdList;
@@ -362,7 +407,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     }
   }
 
-  if (!forMap && pins.length !== combinedResults.length) {
+  if (!forMapOnly && !forBundle && pins.length !== combinedResults.length) {
     const allowed = new Set(
       combinedResults
         .map((r) => (r?.listing as { id?: string } | undefined)?.id)
@@ -371,15 +416,15 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     pins = pins.filter((p) => allowed.has(p.id));
   }
 
-  return NextResponse.json({
-    results: combinedResults,
-    pins,
-    mapCount: forMap ? pins.length : pins.length,
+  const body: ScanResultsBody = {
+    results: forMapOnly ? [] : forListOnly ? combinedResults : pagedResults,
+    pins: forListOnly ? [] : pins,
+    mapCount: pins.length,
     resultTotal,
     zoneTotal,
     zoneTotalKnown,
     zoneMatchingFilters,
-    shownCount: combinedResults.length,
+    shownCount: forMapOnly ? pins.length : pagedResults.length,
     polygon,
     filters: scanFilters,
     usedMapFallback: false,
@@ -389,6 +434,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     completionReason: scanRow?.completion_reason,
     qualityExcludedCount,
     limit,
-    offset,
-  });
+    offset: forMapOnly || forBundle ? 0 : offset,
+  };
+  if (scanCompleted) scanCacheSet(cacheKey, body);
+  const res = NextResponse.json(body);
+  res.headers.set("Cache-Control", "private, s-maxage=30, stale-while-revalidate=90");
+  return res;
 }

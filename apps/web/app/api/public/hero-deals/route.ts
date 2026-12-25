@@ -2,6 +2,7 @@ import { cleanListingTitle } from "@/lib/listing/display-title";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
 import { listingWithinFreshWindow } from "@/lib/listing/opportunity-qualify";
 import { shouldFilterFeedByListable, withListableFilter } from "@/lib/listing/listable-column-ready";
+import { applyCdnCacheHeaders, CDN_PUBLIC_MEDIUM } from "@/lib/api/cdn-cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 
@@ -69,5 +70,7 @@ export async function GET() {
       valuationMid: r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null,
     }));
 
-  return NextResponse.json({ items });
+  const res = NextResponse.json({ items });
+  applyCdnCacheHeaders(res, CDN_PUBLIC_MEDIUM);
+  return res;
 }

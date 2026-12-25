@@ -2,6 +2,7 @@ import { isAdminEmail } from "@/lib/admin";
 import { hasComplimentaryPlus } from "@/lib/plus-grants";
 import { PLANS, type PlanId } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
+import { userFromVerifiedClaims } from "@/lib/supabase/verify-session";
 import type { User } from "@supabase/supabase-js";
 
 /** Plan efectivo del usuario autenticado (o Gratis si no hay sesión). */
@@ -28,10 +29,7 @@ export async function resolvePlanId(user: User | null): Promise<PlanId> {
 
 export async function getOptionalAuthUser(): Promise<User | null> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user;
+  return userFromVerifiedClaims(supabase);
 }
 
 export async function getRequestPlanContext(): Promise<{

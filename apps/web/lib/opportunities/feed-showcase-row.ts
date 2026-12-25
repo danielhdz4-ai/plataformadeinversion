@@ -1,3 +1,4 @@
+import { CDN_PUBLIC_MEDIUM, CDN_PAID_PRIVATE } from "@/lib/api/cdn-cache";
 import { cleanListingTitle, resolveListingPropertyKind } from "@/lib/listing/display-title";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
@@ -39,10 +40,8 @@ export type FeedShowcaseRow = {
   lat: number | null;
 };
 
-export const FEED_CACHE_CONTROL_PUBLIC =
-  "public, s-maxage=60, stale-while-revalidate=300";
-export const FEED_CACHE_CONTROL_PRIVATE =
-  "private, s-maxage=60, stale-while-revalidate=300";
+export const FEED_CACHE_CONTROL_PUBLIC = CDN_PUBLIC_MEDIUM;
+export const FEED_CACHE_CONTROL_PRIVATE = CDN_PAID_PRIVATE;
 
 /** Fila precalculada → tarjeta de escaparate (sin recomputar renta/ROI). */
 export function feedShowcaseRowToCard(row: FeedShowcaseRow): OpportunityFeedListingCard {

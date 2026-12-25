@@ -22,6 +22,7 @@ import {
 } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { applyCdnCacheHeaders, cacheControlForCatalogFeed } from "@/lib/api/cdn-cache";
 import { parseFeedLimitParam } from "@/lib/api/parse-feed-limit";
 import { decodeOffsetCursor, encodeOffsetCursor } from "@/lib/api/offset-cursor";
 import { NextRequest, NextResponse } from "next/server";
@@ -130,7 +131,9 @@ export async function GET(req: NextRequest) {
       preview: ent.previewMode,
       hiddenByPlan: totalHidden,
     });
-    res.headers.set("Cache-Control", "private, s-maxage=90, stale-while-revalidate=180");
+    applyCdnCacheHeaders(res, cacheControlForCatalogFeed(req, ent.canViewSourcePortal), {
+      varyCookie: true,
+    });
     return res;
   } catch (e) {
     const message = dbErrorFromUnknown(e);

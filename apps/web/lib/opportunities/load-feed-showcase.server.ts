@@ -41,9 +41,21 @@ async function loadMeta(): Promise<{ listable: number | null; showcase: number |
     .eq("id", 1)
     .maybeSingle();
   if (error || !data) return { listable: null, showcase: null };
+  let showcase =
+    data.showcase_count != null ? Number(data.showcase_count) : null;
+  try {
+    const { count } = await admin
+      .from("feed_showcase")
+      .select("listing_id", { count: "exact", head: true });
+    if (count != null) {
+      showcase = showcase != null ? Math.min(showcase, count) : count;
+    }
+  } catch {
+    /* fallback meta */
+  }
   return {
     listable: data.listable_count != null ? Number(data.listable_count) : null,
-    showcase: data.showcase_count != null ? Number(data.showcase_count) : null,
+    showcase,
   };
 }
 
@@ -167,10 +179,7 @@ export async function loadFeedShowcasePage(opts: {
     const lastRow = rows[rows.length - 1]!;
     const nextCursorRank = typeof lastRow.rank === "number" ? lastRow.rank : undefined;
 
-    const atEnd =
-      scanned > 0
-        ? offset + rows.length >= scanned || Boolean(opts.cursor && rows.length < limit)
-        : rows.length < limit;
+    const atEnd = rows.length < limit;
 
     const freshRows = rows.filter((r) => listingSeenWithinShowcaseWindow(r.scraped_at));
     return {

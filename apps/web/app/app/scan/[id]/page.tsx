@@ -178,11 +178,8 @@ function ScanResultsPageContent() {
         if (parsedPoly) setPolygon(parsedPoly);
       }
       const qualityQ = includeQualityExcluded ? "&includeQualityExcluded=1" : "";
-      const [listRes, mapRes] = await Promise.all([
-        fetch(`/api/scans/${id}/results?limit=150&offset=0${qualityQ}`),
-        fetch(`/api/scans/${id}/results?view=map${qualityQ}`),
-      ]);
-      if (!listRes.ok || !mapRes.ok) {
+      const listRes = await fetch(`/api/scans/${id}/results?limit=150&offset=0${qualityQ}`);
+      if (!listRes.ok) {
         if (!cancelled && s.ok) {
           const stillRunning = scan.status === "running" || scan.status === "pending";
           if (stillRunning) {
@@ -195,6 +192,8 @@ function ScanResultsPageContent() {
       }
       const data = (await listRes.json()) as {
         results: ResultRow[];
+        pins?: Pin[];
+        mapCount?: number;
         resultTotal?: number;
         zoneTotal?: number;
         zoneTotalKnown?: boolean;
@@ -204,24 +203,19 @@ function ScanResultsPageContent() {
         filters?: ScanRunFilters;
         qualityExcludedCount?: number;
       };
-      const mapData = (await mapRes.json()) as {
-        pins?: Pin[];
-        mapCount?: number;
-        resultTotal?: number;
-      };
       if (!cancelled) {
         setRows(data.results ?? []);
-        setPins(mapData.pins ?? []);
-        const rt = mapData.resultTotal ?? data.resultTotal ?? 0;
-        setMapCount(mapData.mapCount ?? mapData.pins?.length ?? 0);
+        setPins(data.pins ?? []);
+        const rt = data.resultTotal ?? 0;
+        setMapCount(data.mapCount ?? data.pins?.length ?? 0);
         setZoneTotal(data.zoneTotal ?? 0);
         setZoneTotalKnown(data.zoneTotalKnown === true);
         setZoneMatchingFilters(data.zoneMatchingFilters ?? 0);
         setShownCount(data.shownCount ?? data.results?.length ?? 0);
         setQualityExcludedCount(data.qualityExcludedCount ?? 0);
         setMapFallback(false);
-        if (rt > 0 && (mapData.pins?.length ?? 0) !== rt) {
-          console.warn("scan pins mismatch", { pins: mapData.pins?.length, resultTotal: rt });
+        if (rt > 0 && (data.pins?.length ?? 0) !== rt) {
+          console.warn("scan pins mismatch", { pins: data.pins?.length, resultTotal: rt });
         }
         if (data.filters) {
           setScanFilters(data.filters);

@@ -32,7 +32,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         "id, started_at, finished_at, status, portals, listings_fetched, listings_upserted, in_polygon_after, error_message, meta"
       )
       .eq("scan_id", id)
-      .order("created_at", { ascending: false })
+      .order("started_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (ingest) ingestProvenance = ingest as Record<string, unknown>;
