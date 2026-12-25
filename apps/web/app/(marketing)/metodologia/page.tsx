@@ -19,9 +19,21 @@ export default function MetodologiaPage() {
         title="Metodología: cómo se calcula el score de cada oportunidad"
         intro="Publicamos cómo funciona el score para que puedas auditarlo. Si un número no se puede explicar, no debería guiar una decisión de inversión."
         crumbs={[{ name: "Metodología", path: "/metodologia" }]}
-        updated="29 de noviembre de 2026"
+        updated="25 de diciembre de 2026"
       />
       <Prose>
+        <h2>Inventario vivo y guardados</h2>
+        <p>
+          La vitrina nacional solo incluye anuncios con señal del scraper en las últimas tres semanas y descuento o
+          rentabilidad verificables. Los inmuebles que un usuario guarda no se archivan automáticamente por antigüedad:
+          siguen en base de datos y, si cumplen calidad, pueden permanecer en vitrina aunque salgan del ranking general.
+          Si un guardado deja de estar activo, la app lo muestra como «Ya no disponible» sin borrar tu lista.
+        </p>
+        <h2>Variedad de portales</h2>
+        <p>
+          El ranking aplica un cupo por portal (p. ej. Kelify, Fotocasa, pisos.com) para que el escaparate no quede
+          dominado por una sola fuente, sin relajar el gate de verificación A/B ni el ROI sin comparables defendibles.
+        </p>
         <h2>El score de 0 a 100</h2>
         <p>
           El score resume en un número cuánto merece la pena analizar un anuncio. Es la suma de varios factores, cada uno

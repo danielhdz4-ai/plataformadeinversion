@@ -12,11 +12,17 @@ const MARQUEE_TARGET = 22;
 function dedupeCards(cards: OpportunityCardData[], limit: number): OpportunityCardData[] {
   const seen = new Set<string>();
   const seenPhoto = new Set<string>();
+  const seenRoi = new Set<string>();
   const out: OpportunityCardData[] = [];
   for (const c of cards) {
     if (seen.has(c.id)) continue;
     const pk = c.photoUrl?.split("?")[0] ?? c.id;
     if (seenPhoto.has(pk)) continue;
+    if (c.roiNet != null) {
+      const roiKey = `${c.city ?? ""}:${Math.round(c.price / 1000)}:${c.roiNet.toFixed(1)}`;
+      if (seenRoi.has(roiKey)) continue;
+      seenRoi.add(roiKey);
+    }
     seen.add(c.id);
     seenPhoto.add(pk);
     out.push(c);

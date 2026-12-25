@@ -8,9 +8,10 @@ type Props = {
   listingId: string;
   compact?: boolean;
   className?: string;
+  onToggled?: (saved: boolean) => void;
 };
 
-export function SaveListingButton({ listingId, compact, className = "" }: Props) {
+export function SaveListingButton({ listingId, compact, className = "", onToggled }: Props) {
   const { isSaved, needsAuth, setSavedLocal } = useSavedListings();
   const saved = isSaved(listingId);
   const [loading, setLoading] = useState(false);
@@ -23,7 +24,10 @@ export function SaveListingButton({ listingId, compact, className = "" }: Props)
         const res = await fetch(`/api/saved?listingId=${encodeURIComponent(listingId)}`, {
           method: "DELETE",
         });
-        if (res.ok) setSavedLocal(listingId, false);
+        if (res.ok) {
+          setSavedLocal(listingId, false);
+          onToggled?.(false);
+        }
         return;
       }
       const res = await fetch("/api/saved", {
@@ -31,11 +35,14 @@ export function SaveListingButton({ listingId, compact, className = "" }: Props)
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ listingId }),
       });
-      if (res.ok) setSavedLocal(listingId, true);
+      if (res.ok) {
+        setSavedLocal(listingId, true);
+        onToggled?.(true);
+      }
     } finally {
       setLoading(false);
     }
-  }, [listingId, needsAuth, saved, setSavedLocal]);
+  }, [listingId, needsAuth, saved, setSavedLocal, onToggled]);
 
   if (needsAuth) {
     return (

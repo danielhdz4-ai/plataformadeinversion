@@ -7,6 +7,7 @@ import {
 } from "@/lib/opportunities/feed-showcase-row";
 import type { OpportunityFeedListingCard } from "@/lib/opportunities/listing-row-to-feed-card";
 import type { FeedCursor } from "@/lib/opportunities/feed-cursor";
+import { isShowcaseRowAllowed } from "@/lib/listing/showcase-exclusions";
 import { listingSeenWithinShowcaseWindow } from "@/lib/listing/showcase-freshness";
 
 export type FeedShowcasePage = {
@@ -59,7 +60,7 @@ async function filterStillActiveShowcaseRows(rows: FeedShowcaseRow[]): Promise<F
   const { data, error } = await admin.from("listings").select("id").in("id", ids).eq("status", "active");
   if (error) return rows;
   const live = new Set((data ?? []).map((r) => String(r.id)));
-  return rows.filter((r) => live.has(String(r.listing_id)));
+  return rows.filter((r) => live.has(String(r.listing_id))).filter(isShowcaseRowAllowed);
 }
 
 async function loadShowcaseRows(limit: number, afterRank: number): Promise<FeedShowcaseRow[]> {

@@ -239,12 +239,19 @@ function NewScanPageContent() {
     })();
   }, [searchParams]);
 
-  const loadMap = useCallback(async (bbox: [number, number, number, number]) => {
+  const mapZoomRef = useRef(14);
+
+  const loadMap = useCallback(
+    async (bbox: [number, number, number, number], meta?: { zoom: number }) => {
     if (stepRef.current > 3) return;
     visibleBboxRef.current = bbox;
+    if (meta?.zoom != null && Number.isFinite(meta.zoom)) {
+      mapZoomRef.current = Math.round(meta.zoom);
+    }
     const [minLng, minLat, maxLng, maxLat] = bbox;
+    const zoom = mapZoomRef.current;
     const res = await fetch(
-      `/api/map/listings?minLng=${minLng}&minLat=${minLat}&maxLng=${maxLng}&maxLat=${maxLat}`
+      `/api/map/listings?minLng=${minLng}&minLat=${minLat}&maxLng=${maxLng}&maxLat=${maxLat}&zoom=${zoom}`
     );
     if (!res.ok) return;
     const data = (await res.json()) as { features: MapListingPin[] };
@@ -257,7 +264,8 @@ function NewScanPageContent() {
       if (prev.length === next.length && prev.every((p, i) => p.id === next[i]?.id)) return prev;
       return next;
     });
-  }, []);
+  },
+  []);
 
   useEffect(() => {
     if (!polygon || step < 1) return;

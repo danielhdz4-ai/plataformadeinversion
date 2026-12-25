@@ -33,6 +33,8 @@ export default async function PlataformaInvertirPage() {
       heroIntro="Unifica inventario, valoración, renta y score en un solo radar. Plan Gratis con vista previa real; Starter y Plus desbloquean escáner, alertas y fichas completas."
       crumbs={[{ name: "Plataforma", path: PATH }]}
       listingsCount={data.listingsCount}
+      verifiedShowcaseCount={data.verifiedCount > 0 ? data.verifiedCount : null}
+      hasStrictVerified={data.hasStrictVerified}
       heroCards={data.heroCards}
       marqueeCards={data.marqueeCards}
       carouselDiscount={data.carouselDiscount}

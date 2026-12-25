@@ -15,29 +15,35 @@ import { portalBadge } from "@/lib/portals";
 import { ZoneWatchesPanel } from "@/components/zone/ZoneWatchesPanel";
 import { AppEmptyState, AppPillButton } from "@/components/ui/AppPage";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type SavedListing = {
   id: string;
-  title: string;
-  price: number;
-  source_url: string;
+  title: string | null;
+  price: number | null;
+  source_url: string | null;
   source_portal?: string | null;
   bedrooms?: number | null;
   bathrooms?: number | null;
   sqm?: number | null;
   city?: string | null;
+  status?: string | null;
   listing_investment?:
     | { rent_est: number | null; rent_confidence: string | null; roi_gross: number | null }
     | { rent_est: number | null; rent_confidence: string | null; roi_gross: number | null }[]
     | null;
 };
 
-type Saved = { id: string; listing: SavedListing };
+type Saved = {
+  id: string;
+  listingId: string;
+  listing: SavedListing | null;
+  unavailable: boolean;
+};
 
 function invRow(listing: SavedListing) {
-  const inv = Array.isArray(listing.listing_investment) ?
-      listing.listing_investment[0]
+  const inv = Array.isArray(listing.listing_investment)
+    ? listing.listing_investment[0]
     : listing.listing_investment;
   return inv;
 }
@@ -48,8 +54,8 @@ export default function GuardadosPage() {
   const [filters, setFilters] = useState<ScanRunFilters>(() => defaultListingFilters());
   const [sort, setSort] = useState<ListingSort>("score_desc");
 
-  useEffect(() => {
-    fetch("/api/saved")
+  const reload = useCallback(() => {
+    return fetch("/api/saved")
       .then((r) => {
         if (r.status === 401) {
           setNeedsAuth(true);
@@ -62,31 +68,39 @@ export default function GuardadosPage() {
       });
   }, []);
 
-  const listingIds = useMemo(() => items.map((s) => s.listing.id).slice(0, 55), [items]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const activeItems = useMemo(() => items.filter((s) => !s.unavailable && s.listing), [items]);
+  const unavailableItems = useMemo(() => items.filter((s) => s.unavailable), [items]);
+
+  const listingIds = useMemo(
+    () => activeItems.map((s) => s.listingId).slice(0, 55),
+    [activeItems]
+  );
   const { summaries } = useListingSummaries(listingIds, { mode: "whole" });
 
   const filtered = useMemo(() => {
-    const rows = items
-      .map((s) => s.listing)
-      .filter(Boolean)
-      .map((l) => {
-        const inv = invRow(l);
-        return {
-          ...l,
-          id: l.id,
-          price: l.price,
-          sqm: l.sqm,
-          bedrooms: l.bedrooms,
-          bathrooms: l.bathrooms,
-          source_portal: l.source_portal,
-          title: l.title,
-          sourceUrl: l.source_url,
-          roi: inv?.roi_gross ?? null,
-          rentConfidence: inv?.rent_confidence,
-        };
-      });
+    const rows = activeItems.map((s) => {
+      const l = s.listing!;
+      const inv = invRow(l);
+      return {
+        ...l,
+        id: s.listingId,
+        price: l.price ?? 0,
+        sqm: l.sqm,
+        bedrooms: l.bedrooms,
+        bathrooms: l.bathrooms,
+        source_portal: l.source_portal,
+        title: l.title ?? "Inmueble guardado",
+        sourceUrl: l.source_url ?? "",
+        roi: inv?.roi_gross ?? null,
+        rentConfidence: inv?.rent_confidence,
+      };
+    });
     return applyListingViewPipeline(rows, filters, sort, summaries);
-  }, [items, filters, sort, summaries]);
+  }, [activeItems, filters, sort, summaries]);
 
   return (
     <AppScrollPage>
@@ -106,7 +120,7 @@ export default function GuardadosPage() {
         </p>
       )}
 
-      {!needsAuth && items.length > 0 && (
+      {!needsAuth && activeItems.length > 0 && (
         <div className="mt-6 max-w-xl">
           <ListingFiltersPanel
             compact
@@ -115,7 +129,7 @@ export default function GuardadosPage() {
             sort={sort}
             onSortChange={setSort}
             matchedCount={filtered.length}
-            totalCount={items.length}
+            totalCount={activeItems.length}
             onReset={() => {
               setFilters(defaultListingFilters());
               setSort("score_desc");
@@ -132,8 +146,8 @@ export default function GuardadosPage() {
         />
       )}
 
-      {!needsAuth && items.length > 0 && filtered.length === 0 && (
-        <p className="mt-4 text-sm text-lime-900">Ningún guardado cumple los filtros actuales.</p>
+      {!needsAuth && activeItems.length > 0 && filtered.length === 0 && (
+        <p className="mt-4 text-sm text-lime-900">Ningún guardado activo cumple los filtros actuales.</p>
       )}
 
       <ul className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -166,19 +180,75 @@ export default function GuardadosPage() {
               >
                 Ver ficha
               </Link>
-              <a
-                href={l.source_url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs font-medium text-ink-muted underline"
-              >
-                Anuncio original
-              </a>
+              {l.sourceUrl ? (
+                <a
+                  href={l.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs font-medium text-ink-muted underline"
+                >
+                  Anuncio original
+                </a>
+              ) : null}
               <SaveListingButton listingId={l.id} compact className="ml-auto" />
             </div>
           </li>
         ))}
       </ul>
+
+      {!needsAuth && unavailableItems.length > 0 ? (
+        <section className="mt-10" aria-labelledby="guardados-retirados">
+          <h2 id="guardados-retirados" className="text-lg font-semibold text-ink">
+            Ya no disponibles
+          </h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Retirados del radar (vendidos, archivados o fuera de vitrina). Puedes quitarlos de tu lista.
+          </p>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {unavailableItems.map((s) => {
+              const l = s.listing;
+              const title = l?.title ? decodeListingTitle(l.title) : "Inmueble guardado";
+              const price = l?.price;
+              return (
+                <li
+                  key={s.id}
+                  className="flex flex-col justify-between rounded-xl border border-dashed border-line bg-surface/80 p-4 opacity-90"
+                >
+                  <div>
+                    <p className="text-[10px] font-medium uppercase tracking-wide text-amber-800">
+                      Ya no disponible
+                    </p>
+                    <h3 className="mt-1 line-clamp-2 font-medium text-ink-muted">{title}</h3>
+                    {price != null ? (
+                      <p className="mt-2 text-sm tabular-nums text-ink-muted">
+                        Último precio visto: {price.toLocaleString("es-ES")} €
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    {l?.source_url ? (
+                      <a
+                        href={l.source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-ink-muted underline"
+                      >
+                        Probar en portal
+                      </a>
+                    ) : null}
+                    <SaveListingButton
+                      listingId={s.listingId}
+                      compact
+                      className="ml-auto"
+                      onToggled={() => void reload()}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </AppScrollPage>
   );
 }

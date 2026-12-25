@@ -28,8 +28,14 @@ export function SavedListingsProvider({ children }: { children: React.ReactNode 
         return;
       }
       if (!res.ok) return;
-      const data = (await res.json()) as { items?: { listing?: { id: string } }[] };
-      const ids = new Set((data.items ?? []).map((i) => i.listing?.id).filter(Boolean) as string[]);
+      const data = (await res.json()) as {
+        items?: { listingId?: string; listing?: { id: string } | null }[];
+      };
+      const ids = new Set(
+        (data.items ?? [])
+          .map((i) => i.listingId ?? i.listing?.id)
+          .filter((id): id is string => Boolean(id))
+      );
       setSavedIds(ids);
       setNeedsAuth(false);
     } finally {

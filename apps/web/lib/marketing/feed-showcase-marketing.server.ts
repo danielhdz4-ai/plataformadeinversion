@@ -7,6 +7,7 @@ import {
   type FeedShowcaseRow,
 } from "@/lib/opportunities/feed-showcase-row";
 import { listingSeenWithinShowcaseWindow } from "@/lib/listing/showcase-freshness";
+import { isShowcaseRowAllowed } from "@/lib/listing/showcase-exclusions";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type MarketingShowcaseOpts = {
@@ -109,7 +110,9 @@ export async function loadMarketingFromFeedShowcase(
     const meta = await loadFeedShowcaseMetaCounts();
     return { cards: [], totalInShowcase: meta.showcaseCount };
   }
-  let rows = (data as FeedShowcaseRow[]).filter((r) => listingSeenWithinShowcaseWindow(r.scraped_at));
+  let rows = (data as FeedShowcaseRow[])
+    .filter((r) => listingSeenWithinShowcaseWindow(r.scraped_at))
+    .filter(isShowcaseRowAllowed);
   if (opts.bankOnly) {
     rows = rows.filter((r) => isBankServicerPortal(r.source_portal));
   }

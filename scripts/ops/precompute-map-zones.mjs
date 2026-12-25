@@ -30,7 +30,8 @@ export const PRIMARY_ZONES = {
   Zaragoza: { minLng: -1.0, minLat: 41.6, maxLng: -0.8, maxLat: 41.72 },
   Alicante: { minLng: -0.6, minLat: 38.3, maxLng: -0.42, maxLat: 38.4 },
 };
-const ZOOM = "11";
+/** Mismo zoom que Scan/Explorar urbano → misma `bbox_key` en `map_zone_cache`. */
+const ZOOM = "14";
 
 const admin = createClient(url, svc, { auth: { persistSession: false, autoRefreshToken: false } });
 /**

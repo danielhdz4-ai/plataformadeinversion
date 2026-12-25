@@ -1,5 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
+import { loadSavedDealsForUser } from "@/lib/api/saved-listings.server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
+import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -10,25 +11,13 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data, error } = await supabase
-    .from("saved_deals")
-    .select(
-      "id, listing:listings(id, title, price, source_url, source_portal, bedrooms, bathrooms, sqm, city, listing_investment(rent_est, rent_confidence, roi_gross))"
-    )
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    return NextResponse.json(
-      { error: publicDbError("api/saved GET", error.message) },
-      { status: 500 }
-    );
+  try {
+    const items = await loadSavedDealsForUser(user.id);
+    return NextResponse.json({ items });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown";
+    return NextResponse.json({ error: publicDbError("api/saved GET", message) }, { status: 500 });
   }
-  const items = (data ?? []).map((row) => ({
-    id: row.id,
-    listing: Array.isArray(row.listing) ? row.listing[0] : row.listing,
-  }));
-  return NextResponse.json({ items });
 }
 
 const postSchema = z.object({ listingId: z.string().uuid() });

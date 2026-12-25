@@ -10,10 +10,15 @@ export function AnimatedCounter({ value, className }: { value: number; className
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true });
   const reduce = useReducedMotion();
-  const [shown, setShown] = useState(reduce ? value : 0);
+  const [shown, setShown] = useState(0);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (!inView) return;
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted || !inView) return;
     if (reduce) {
       setShown(value);
       return;
@@ -24,11 +29,11 @@ export function AnimatedCounter({ value, className }: { value: number; className
       onUpdate: (v) => setShown(Math.round(v)),
     });
     return () => controls.stop();
-  }, [inView, value, reduce]);
+  }, [mounted, inView, value, reduce]);
 
   return (
-    <span ref={ref} className={className}>
-      {nf.format(shown)}
+    <span ref={ref} className={className} suppressHydrationWarning>
+      {nf.format(mounted && reduce ? value : shown)}
     </span>
   );
 }

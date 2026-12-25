@@ -35,6 +35,11 @@ export default async function CaptureLandingPage({ params }: PageProps) {
 
   const path = captureLandingPath(slug);
   const data = await loadSeoLandingShowcase(config.showcase ?? {});
+  const statsAsOf = data.generatedAt
+    ? new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeZone: "UTC" }).format(
+        new Date(data.generatedAt)
+      )
+    : null;
 
   return (
     <SeoCaptureLanding
@@ -45,6 +50,8 @@ export default async function CaptureLandingPage({ params }: PageProps) {
       crumbs={[{ name: config.eyebrow, path }]}
       listingsCount={data.listingsCount}
       verifiedShowcaseCount={data.verifiedCount > 0 ? data.verifiedCount : null}
+      statsAsOf={statsAsOf}
+      hasStrictVerified={data.hasStrictVerified}
       heroCards={data.heroCards}
       marqueeCards={data.marqueeCards}
       carouselDiscount={data.carouselDiscount}

@@ -48,11 +48,13 @@ export async function runIdealistaDistrictSale(zone) {
 
   try {
     const browser = await chromium.launch(launchOpts);
+    const storageState = process.env.IDEALISTA_STORAGE_STATE_PATH?.trim();
     const context = await browser.newContext({
       locale: "es-ES",
       userAgent:
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
       viewport: { width: 1365, height: 900 },
+      ...(storageState ? { storageState } : {}),
     });
     const page = await context.newPage();
 
@@ -163,13 +165,19 @@ export async function runIdealistaDistrictSale(zone) {
       if (i > 0 && i % 5 === 0) await sleep(200);
     }
 
+    const runStatus = inserted > 0 || parsed.length > 0 ? "completed" : blocked ? "failed" : "completed";
     await supabase
       .from("scrape_runs")
       .update({
-        status: "completed",
+        status: runStatus,
         finished_at: new Date().toISOString(),
         listings_inserted: inserted,
-        error_message: blocked ? "partial: idealista anti-bot on some pages" : null,
+        error_message:
+          blocked
+            ? "partial: idealista anti-bot (usa IDEALISTA_PROXY_URL o IDEALISTA_STORAGE_STATE_PATH)"
+            : inserted === 0 && parsed.length === 0
+              ? "no listings parsed"
+              : null,
       })
       .eq("id", run.id);
 
