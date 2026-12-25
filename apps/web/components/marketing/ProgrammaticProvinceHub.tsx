@@ -19,6 +19,7 @@ export type ProvinceHubProps = {
     path: string;
   }[];
   indexable: boolean;
+  bankRelatedLinks?: { href: string; title: string }[];
 };
 
 export function ProgrammaticProvinceHub(props: ProvinceHubProps) {
@@ -61,6 +62,14 @@ export function ProgrammaticProvinceHub(props: ProvinceHubProps) {
                 </tr>
               </thead>
               <tbody>
+                {props.municipalities.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-8 text-ink-muted">
+                      Todavía no hay municipios con al menos cinco inmuebles verificados en el escaparate
+                      de esta provincia. Vuelve en unos días: el radar se actualiza a diario.
+                    </td>
+                  </tr>
+                ) : null}
                 {props.municipalities.map((m) => (
                   <tr key={m.slug} className="border-t border-line">
                     <td className="px-4 py-3">
@@ -86,14 +95,9 @@ export function ProgrammaticProvinceHub(props: ProvinceHubProps) {
           </div>
         </div>
       </section>
-      <RelatedLinks
-        title="Otros listados"
-        variant="dark"
-        links={props.municipalities.slice(0, 3).map((m) => ({
-          href: `/pisos-de-banco/${props.provinciaSlug}/${m.slug}`,
-          title: `Banco · ${m.name}`,
-        }))}
-      />
+      {props.bankRelatedLinks && props.bankRelatedLinks.length > 0 ? (
+        <RelatedLinks title="Otros listados" variant="dark" links={props.bankRelatedLinks} />
+      ) : null}
       <Disclaimer short className="mx-auto max-w-[720px] px-5 py-8" />
       <FinalCta />
     </>

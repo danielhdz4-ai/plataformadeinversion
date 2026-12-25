@@ -7,6 +7,7 @@ import { buildProgrammaticFaq, buildProgrammaticIntro } from "@/lib/seo/programm
 import { loadProgrammaticPageData } from "@/lib/seo/programmatic/page-data";
 import {
   getProgrammaticPageByPath,
+  registeredProgrammaticPathSet,
   type ProgrammaticPageKind,
 } from "@/lib/seo/programmatic/registry";
 import { provinceBySlug } from "@/lib/seo/programmatic/provinces";
@@ -70,6 +71,9 @@ export async function renderProgrammaticPage(path: string) {
     priceMax: page.priceMax,
   });
 
+  const registered = await registeredProgrammaticPathSet();
+  const keepLink = (href: string) => registered.has(href);
+
   const { cards: pool } = await getProgrammaticShowcasePool();
   const near = pool
     .filter(
@@ -82,24 +86,40 @@ export async function renderProgrammaticPage(path: string) {
       acc.set(c.municipioSlug, c.municipioName);
       return acc;
     }, new Map<string, string>());
-  const related = [
-  ...[...near.entries()].slice(0, 4).map(([slug, name]) => ({
+  const related: { href: string; title: string }[] = [...near.entries()]
+    .map(([slug, name]) => ({
       href: `/oportunidades/${page.provincia}/${slug}`,
       title: name,
-    })),
-    { href: `/oportunidades/${page.provincia}`, title: `Hub ${prov.name}` },
-  ];
+    }))
+    .filter((l) => keepLink(l.href))
+    .slice(0, 4);
+  const hubHref = `/oportunidades/${page.provincia}`;
+  if (keepLink(hubHref)) {
+    related.push({ href: hubHref, title: `Hub ${prov.name}` });
+  }
   if (page.kind !== "pisos-banco-municipio" && page.municipio) {
-    related.push({
-      href: `/pisos-de-banco/${page.provincia}/${page.municipio}`,
-      title: "Pisos de banco",
-    });
+    const href = `/pisos-de-banco/${page.provincia}/${page.municipio}`;
+    if (keepLink(href)) {
+      related.push({ href, title: "Pisos de banco" });
+    }
   }
   if (page.kind !== "pisos-rentables-municipio" && page.municipio) {
-    related.push({
-      href: `/pisos-rentables/${page.provincia}/${page.municipio}`,
-      title: "Pisos rentables",
-    });
+    const href = `/pisos-rentables/${page.provincia}/${page.municipio}`;
+    if (keepLink(href)) {
+      related.push({ href, title: "Pisos rentables" });
+    }
+  }
+  if (page.kind !== "pisos-baratos-precio" && page.municipio) {
+    for (const priceMax of [100_000, 150_000, 200_000] as const) {
+      const href = `/pisos-baratos/${page.provincia}/${page.municipio}/menos-de-${priceMax}`;
+      if (keepLink(href)) {
+        related.push({
+          href,
+          title: `Menos de ${priceMax.toLocaleString("es-ES")} €`,
+        });
+        break;
+      }
+    }
   }
 
   const props: ProgrammaticLandingProps = {

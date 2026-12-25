@@ -183,6 +183,12 @@ export async function getProgrammaticPageByPath(path: string): Promise<Programma
   return pages.find((p) => p.path === path) ?? null;
 }
 
+/** Rutas que existen en el registro (publicables; pueden llevar noindex). */
+export async function registeredProgrammaticPathSet(): Promise<Set<string>> {
+  const { pages } = await getProgrammaticRegistry();
+  return new Set(pages.map((p) => p.path));
+}
+
 export async function pagesForKind(kind: ProgrammaticPageKind): Promise<ProgrammaticPageRef[]> {
   const { pages } = await getProgrammaticRegistry();
   return pages.filter((p) => p.kind === kind && p.indexable);

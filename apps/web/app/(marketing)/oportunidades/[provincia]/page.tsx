@@ -13,6 +13,7 @@ import {
   getProgrammaticPageByPath,
   pagesForKind,
   provinceHubStats,
+  registeredProgrammaticPathSet,
 } from "@/lib/seo/programmatic/registry";
 import { provinceBySlug } from "@/lib/seo/programmatic/provinces";
 import { programmaticMetadata } from "@/lib/seo/programmatic/metadata";
@@ -110,15 +111,26 @@ export default async function OportunidadesProvinciaPage({ params }: { params: P
     );
   }
 
+  const prov = provinceBySlug(provincia);
+  if (!prov) notFound();
   const hub = await provinceHubStats(provincia);
+  if (!hub) notFound();
   const page = await getProgrammaticPageByPath(`/oportunidades/${provincia}`);
-  if (!hub || !page) notFound();
+  const paths = await registeredProgrammaticPathSet();
+  const bankLinks = hub.municipalities
+    .slice(0, 3)
+    .map((m) => ({
+      href: `/pisos-de-banco/${provincia}/${m.slug}`,
+      title: `Banco · ${m.name}`,
+    }))
+    .filter((l) => paths.has(l.href));
   return (
     <ProgrammaticProvinceHub
       provinceName={hub.prov.name}
       provinciaSlug={provincia}
       municipalities={hub.municipalities}
-      indexable={page.indexable}
+      indexable={page?.indexable ?? false}
+      bankRelatedLinks={bankLinks}
     />
   );
 }
