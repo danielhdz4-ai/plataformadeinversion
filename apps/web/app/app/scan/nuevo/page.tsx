@@ -944,9 +944,9 @@ function NewScanPageContent() {
                 {usesRoi && minRoiGross > 0 ? ` · ROI ≥ ${minRoiGross}%` : ""}
               </p>
               {portalsOnMap.length > 0 ? (
-                <p className="text-xs">
+                <p className="flex flex-wrap gap-1 text-xs">
                   {portalsOnMap.map((id) => (
-                    <Badge key={id} tone="success" className="mr-1">
+                    <Badge key={id} tone="success">
                       {PORTAL_LABEL[id] ?? id}
                     </Badge>
                   ))}
