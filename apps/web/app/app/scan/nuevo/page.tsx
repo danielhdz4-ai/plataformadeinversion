@@ -37,6 +37,7 @@ import { PaywallCard } from "@/components/platform/PaywallCard";
 import { markOnboardingStep } from "@/lib/platform/mark-onboarding-step";
 import { usePaywallModal } from "@/components/platform/PaywallModalProvider";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
+import { prefetchPrimaryMapZoneCaches } from "@/lib/map/prefetch-primary-zone-cache";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type MapListingPin = {
@@ -65,6 +66,16 @@ function cpFromGeocodeLabel(label: string | null | undefined): string | null {
 type FilterMode = "entry_budget" | "price_range";
 type PanelTab = "search" | "history";
 type ZoneMode = "search" | "draw" | "near";
+
+const PORTAL_LABEL: Record<string, string> = {
+  kelify: "kelify",
+  pisos_com: "pisos.com",
+  hipoges: "Hipoges",
+  solvia: "Solvia",
+  fotocasa: "Fotocasa",
+  habitaclia: "habitaclia",
+  idealista: "Idealista",
+};
 
 export default function NewScanPage() {
   return (
@@ -130,7 +141,7 @@ function NewScanPageContent() {
   const [sqmMax, setSqmMax] = useState(200);
   const [portalToggles, setPortalToggles] = useState(defaultPortalToggles);
   const [minRoiGross, setMinRoiGross] = useState(0);
-  const [onlyWithRoi, setOnlyWithRoi] = useState(false);
+  const [onlyWithRoi, setOnlyWithRoi] = useState(true);
   const visibleBboxRef = useRef<[number, number, number, number] | null>(null);
   const polygonRef = useRef(polygon);
   polygonRef.current = polygon;
@@ -147,6 +158,14 @@ function NewScanPageContent() {
     if (zoneMode === "draw") return polygonAreaKm2(polygon);
     return areaKm2;
   }, [polygon, zoneMode, areaKm2]);
+
+  const portalsOnMap = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of pins) {
+      if (p.source) set.add(p.source);
+    }
+    return [...set].sort();
+  }, [pins]);
 
   const switchZoneMode = (mode: ZoneMode) => {
     if (mode === "draw" && !ent.canDrawScanZone) {
@@ -250,8 +269,10 @@ function NewScanPageContent() {
     }
     const [minLng, minLat, maxLng, maxLat] = bbox;
     const zoom = mapZoomRef.current;
+    prefetchPrimaryMapZoneCaches(bbox, zoom);
+    const roiQ = onlyWithRoi ? "" : "&onlyWithRoi=0";
     const res = await fetch(
-      `/api/map/listings?minLng=${minLng}&minLat=${minLat}&maxLng=${maxLng}&maxLat=${maxLat}&zoom=${zoom}`
+      `/api/map/listings?minLng=${minLng}&minLat=${minLat}&maxLng=${maxLng}&maxLat=${maxLat}&zoom=${zoom}${roiQ}`
     );
     if (!res.ok) return;
     const data = (await res.json()) as { features: MapListingPin[] };
@@ -265,7 +286,7 @@ function NewScanPageContent() {
       return next;
     });
   },
-  []);
+  [onlyWithRoi]);
 
   useEffect(() => {
     if (!polygon || step < 1) return;
@@ -446,7 +467,9 @@ function NewScanPageContent() {
                   España · EUR (€)
                 </div>
                 <div className="rounded-lg border border-line px-3 py-2 text-xs text-ink-muted">
-                  Fuentes: kelify · pisos.com · Hipoges · Solvia · Fotocasa · habitaclia
+                  {portalsOnMap.length > 0
+                    ? `Fuentes en mapa: ${portalsOnMap.map((id) => PORTAL_LABEL[id] ?? id).join(" · ")}`
+                    : "Fuentes: se listan al cargar el mapa"}
                 </div>
               </div>
               <p className="text-sm text-ink-muted">¿Dónde buscas?</p>
@@ -920,14 +943,15 @@ function NewScanPageContent() {
                 {bedroomsMin}+
                 {usesRoi && minRoiGross > 0 ? ` · ROI ≥ ${minRoiGross}%` : ""}
               </p>
-              <p className="text-xs">
-                <Badge tone="success">kelify</Badge>{" "}
-                <Badge tone="success">pisos.com</Badge>{" "}
-                <Badge tone="success">Hipoges</Badge>{" "}
-                <Badge tone="success">Solvia</Badge>{" "}
-                <Badge tone="success">Fotocasa</Badge>{" "}
-                <Badge tone="success">habitaclia</Badge>
-              </p>
+              {portalsOnMap.length > 0 ? (
+                <p className="text-xs">
+                  {portalsOnMap.map((id) => (
+                    <Badge key={id} tone="success" className="mr-1">
+                      {PORTAL_LABEL[id] ?? id}
+                    </Badge>
+                  ))}
+                </p>
+              ) : null}
 
               <div className="flex gap-2">
                 <button type="button" onClick={() => setStep(1)} className="flex-1 rounded-lg border py-2.5 text-sm">

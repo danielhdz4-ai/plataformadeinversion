@@ -14,6 +14,6 @@ export function defaultListingFilters(): ScanRunFilters {
     // Sin filtro de portal en UI: undefined = todos los portales del inventario.
     sourcePortals: undefined,
     minRoiGross: 0,
-    onlyWithRoi: false,
+    onlyWithRoi: true,
   };
 }

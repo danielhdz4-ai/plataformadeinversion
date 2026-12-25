@@ -27,6 +27,8 @@ import { EXPLORAR_MIN_ZOOM_FOR_BBOX } from "@/lib/map/cp-zone-stock";
 import { NextRequest, NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
 import { createMemoryStaleCache } from "@/lib/ops/memory-stale-cache";
+import { dedupeByListingFirm } from "@/lib/listing/listing-firm-key";
+import { passesMapPinQualityGate } from "@/lib/map/map-pin-quality";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const mapPayloadCache = createMemoryStaleCache<{ features: unknown[]; totalBeforeFilter?: number }>();
@@ -166,9 +168,27 @@ export async function GET(req: NextRequest) {
   }
 
   let rows = loadedRows;
+  if (rows.length > 0) {
+    try {
+      const adminActive = createAdminClient();
+      const { data: activeRows } = await adminActive
+        .from("listings")
+        .select("id")
+        .in(
+          "id",
+          rows.map((r) => r.id)
+        )
+        .eq("status", "active");
+      const active = new Set((activeRows ?? []).map((r) => String(r.id)));
+      if (active.size > 0) rows = rows.filter((r) => active.has(r.id));
+    } catch {
+      /* sin service role: quedan solo los visibles por RLS */
+    }
+  }
   if (zoom != null && zoom >= 14) {
     rows = rows.filter((r) => (r.geocode_quality ?? 1) < 5);
   }
+  const droppedInactive = loadedRows.length - rows.length;
 
   type ListingMetaRow = {
     id: string;
@@ -182,6 +202,7 @@ export async function GET(req: NextRequest) {
     sqm: number | null;
     property_kind: string | null;
     scraped_at: string | null;
+    status?: string | null;
     is_opportunity: boolean | null;
     opportunity_score: number | null;
     rent_est?: number | null;
@@ -233,7 +254,7 @@ export async function GET(req: NextRequest) {
       const meta = await fetchListingRowsInChunks<ListingMetaRow>(
         supabase,
         "listings",
-        "id, source_portal, title, source_url, city, thumbnail_url, bedrooms, bathrooms, sqm, property_kind, scraped_at, is_opportunity, opportunity_score, listing_investment(rent_est, rent_confidence, comparables_count)",
+        "id, source_portal, title, source_url, city, thumbnail_url, bedrooms, bathrooms, sqm, property_kind, scraped_at, status, is_opportunity, opportunity_score, listing_investment(rent_est, rent_confidence, comparables_count)",
         rows.map((row) => row.id)
       );
       for (const m of meta) metaMap.set(m.id, m);
@@ -281,6 +302,7 @@ export async function GET(req: NextRequest) {
     bathrooms: number | null;
     sqm: number | null;
     rentEst: number | null;
+    comparablesCount: number | null;
     scrapedAt: string | null;
     isOpportunity: boolean;
     opportunityScore: number | null;
@@ -341,6 +363,7 @@ export async function GET(req: NextRequest) {
         bathrooms: m?.bathrooms ?? null,
         sqm: resolveListingSqm(m?.sqm ?? null, m?.title ?? null),
         rentEst: rent ?? null,
+        comparablesCount: comps,
         scrapedAt: m?.scraped_at ?? null,
         isOpportunity: Boolean(m?.is_opportunity),
         opportunityScore: m?.opportunity_score != null ? Number(m.opportunity_score) : null,
@@ -394,11 +417,33 @@ export async function GET(req: NextRequest) {
       }
     }
   }
-  const scanFeatures = keepNoRoi
+  const beforeQuality = keepNoRoi
     ? features
     : features.filter((f) => f.roi != null && Number.isFinite(f.roi) && f.roi > 0 && f.roi <= 50);
+  const scanFeatures = keepNoRoi
+    ? beforeQuality
+    : beforeQuality.filter((f) =>
+        passesMapPinQualityGate({
+          roi: f.roi,
+          rentEst: f.rentEst,
+          rentConfidence: f.rentConfidence,
+          comparablesCount: f.comparablesCount,
+        })
+      );
+  const droppedQuality = beforeQuality.length - scanFeatures.length;
 
-  let interleaved = interleaveByPortal(scanFeatures, (f) => f.source);
+  const firmDeduped = dedupeByListingFirm(
+    scanFeatures.map((f) => ({
+      ...f,
+      city: f.city,
+      price: f.price,
+      sqm: f.sqm,
+      bedrooms: f.bedrooms,
+    }))
+  );
+  const droppedDuplicate = scanFeatures.length - firmDeduped.length;
+
+  let interleaved = interleaveByPortal(firmDeduped, (f) => f.source);
 
   const mapFilters = mapFiltersEarly;
   if (mapFilters) {
@@ -414,8 +459,12 @@ export async function GET(req: NextRequest) {
 
   const payload = {
     features: interleaved,
-    totalBeforeFilter: mapFilters ? scanFeatures.length : undefined,
-    droppedNoRoi: keepNoRoi ? 0 : features.length - scanFeatures.length,
+    totalBeforeFilter: mapFilters ? firmDeduped.length : undefined,
+    droppedNoRoi: keepNoRoi ? 0 : features.length - beforeQuality.length,
+    droppedQuality,
+    droppedInactive,
+    droppedDuplicate,
+    shownCount: interleaved.length,
   };
   mapPayloadCache.set(payload);
   if (bboxResponseCache.size >= BBOX_CACHE_MAX) {

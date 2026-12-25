@@ -70,7 +70,9 @@ function ScanResultsPageContent() {
   const [selected, setSelected] = useState<string | null>(null);
   const [mapCount, setMapCount] = useState(0);
   const [zoneTotal, setZoneTotal] = useState(0);
+  const [zoneTotalKnown, setZoneTotalKnown] = useState(false);
   const [zoneMatchingFilters, setZoneMatchingFilters] = useState(0);
+  const [shownCount, setShownCount] = useState(0);
   const [sort, setSort] = useState<ListingSort>("score_desc");
   const [viewFilters, setViewFilters] = useState<ScanRunFilters>(() => defaultListingFilters());
   const [viewFiltersReady, setViewFiltersReady] = useState(false);
@@ -195,7 +197,9 @@ function ScanResultsPageContent() {
         results: ResultRow[];
         resultTotal?: number;
         zoneTotal?: number;
+        zoneTotalKnown?: boolean;
         zoneMatchingFilters?: number;
+        shownCount?: number;
         polygon?: ScanPolygon;
         filters?: ScanRunFilters;
         qualityExcludedCount?: number;
@@ -211,7 +215,9 @@ function ScanResultsPageContent() {
         const rt = mapData.resultTotal ?? data.resultTotal ?? 0;
         setMapCount(mapData.mapCount ?? mapData.pins?.length ?? 0);
         setZoneTotal(data.zoneTotal ?? 0);
+        setZoneTotalKnown(data.zoneTotalKnown === true);
         setZoneMatchingFilters(data.zoneMatchingFilters ?? 0);
+        setShownCount(data.shownCount ?? data.results?.length ?? 0);
         setQualityExcludedCount(data.qualityExcludedCount ?? 0);
         setMapFallback(false);
         if (rt > 0 && (mapData.pins?.length ?? 0) !== rt) {
@@ -529,7 +535,7 @@ function ScanResultsPageContent() {
             </p>
           )}
           {(status === "completed" || status === "completed_empty") &&
-            zoneTotal === 0 &&
+            !zoneTotalKnown &&
             rows.length > 0 && (
               <div className="mx-3 mt-3 rounded-xl border border-mint/35 bg-mint/10 p-3 text-xs text-ink">
                 <p>
@@ -555,17 +561,24 @@ function ScanResultsPageContent() {
             )}
           <AppPanelHeader
             title="Resultados del scan"
-            subtitle={
-              usesRoi
-                ? `${sortedRows.length} mostrados · ${rows.length} en ranking · ${zoneMatchingFilters} en zona (inventario)`
-                : `${sortedRows.length} mostrados · ${rows.length} en scan · ${zoneMatchingFilters} en zona`
-            }
+            subtitle={(() => {
+              const excluded = Math.max(0, (shownCount || rows.length) - sortedRows.length);
+              const parts = [
+                `${sortedRows.length} mostrados`,
+                excluded > 0 ? `${excluded} excluidos por filtros de vista` : null,
+                zoneTotalKnown && zoneMatchingFilters > 0
+                  ? `${zoneMatchingFilters} en zona (con filtros del scan)`
+                  : null,
+                zoneTotalKnown && zoneTotal > 0 ? `${zoneTotal} en polígono (inventario)` : null,
+              ].filter(Boolean);
+              return parts.length ? parts.join(" · ") : `${sortedRows.length} mostrados`;
+            })()}
           />
           {scanFilters && (
             <p className="mx-3 -mt-1 rounded-lg border border-line bg-surface px-3 py-2 text-[11px] text-ink-muted">
               Scan (wizard): {(scanFilters.priceMin ?? 0).toLocaleString("es-ES")}–
               {(scanFilters.priceMax ?? 0).toLocaleString("es-ES")} €
-              {zoneTotal > zoneMatchingFilters ? (
+              {zoneTotalKnown && zoneTotal > zoneMatchingFilters ? (
                 <> · {zoneTotal} en polígono antes de filtros del ranking</>
               ) : null}
             </p>
@@ -574,8 +587,8 @@ function ScanResultsPageContent() {
             <p className="mx-3 rounded-lg border border-mint/30 bg-mint/5 px-3 py-2 text-[11px] text-ink">
               Importación:{" "}
               <strong>{ingestProvenance.listings_upserted ?? 0}</strong> anuncios actualizados
-              {ingestProvenance.in_polygon_after != null
-                ? ` · ${ingestProvenance.in_polygon_after} en zona`
+              {ingestProvenance.in_polygon_after != null && ingestProvenance.in_polygon_after > 0
+                ? ` · ${ingestProvenance.in_polygon_after} en zona importada`
                 : null}
               {ingestProvenance.portals?.length
                 ? ` · ${ingestProvenance.portals.join(", ")}`

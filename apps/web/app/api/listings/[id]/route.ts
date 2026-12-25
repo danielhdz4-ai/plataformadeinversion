@@ -37,9 +37,18 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     );
   }
 
+  const status = String((data as { status?: string }).status ?? "active");
+  if (status !== "active" && status !== "demo") {
+    return NextResponse.json(
+      { error: "Inmueble no disponible.", code: "NOT_ACTIVE" },
+      { status: 404 }
+    );
+  }
+
   const listableFilterActive = await shouldFilterFeedByListable();
   const listable = (data as { is_listable?: boolean }).is_listable;
-  if (listableFilterActive && listable === false && !isAdmin) {
+  // Scan/mapa: cualquier venta activa con ficha; el gate `is_listable` aplica al feed público anónimo.
+  if (listableFilterActive && listable === false && !isAdmin && !user) {
     return NextResponse.json(
       { error: "Inmueble no disponible en el catálogo público.", code: "NOT_LISTABLE" },
       { status: 404 }

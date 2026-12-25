@@ -9,7 +9,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
-import { fetchAllScanResultListingIds } from "@/lib/scan/fetch-scan-result-ids.server";
+import { listingFirmKey } from "@/lib/listing/listing-firm-key";
+import { passesMapPinQualityGate } from "@/lib/map/map-pin-quality";
 import { fetchListingRowsInChunks } from "@/lib/supabase/fetch-in-chunks";
 
 const DEFAULT_LIMIT = 80;
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   }
 
   const resultTotal = scanRow?.result_total ?? resultsCount ?? 0;
+  const zoneTotalKnown = scanRow?.zone_total != null;
   const zoneTotal = scanRow?.zone_total ?? 0;
   const zoneMatchingFilters = scanRow?.zone_matching_filters ?? 0;
 
@@ -80,6 +82,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       mapCount: 0,
       resultTotal: 0,
       zoneTotal,
+      zoneTotalKnown,
       zoneMatchingFilters,
       polygon,
       filters: scanFilters,
@@ -146,12 +149,13 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       bedrooms: number | null;
       bathrooms: number | null;
       sqm: number | null;
+      status: string | null;
     }>(
       admin,
       "listings",
       `id, title, price, source_url, city, postal_code, source_portal, thumbnail_url,
-       bedrooms, bathrooms, sqm,
-       listing_investment ( rent_est, rent_confidence )`,
+       bedrooms, bathrooms, sqm, status,
+       listing_investment ( rent_est, rent_confidence, comparables_count )`,
       listingIds
     );
     listingsById = new Map(rows.map((l) => [l.id, l as unknown as ListingPayload]));
@@ -167,7 +171,26 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         bathrooms?: number | null;
         sqm?: number | null;
         source_portal?: string | null;
+        status?: string | null;
+        listing_investment?:
+          | { rent_est?: number | null; rent_confidence?: string | null; comparables_count?: number | null }
+          | { rent_est?: number | null; rent_confidence?: string | null; comparables_count?: number | null }[]
+          | null;
       };
+      if (l.status && l.status !== "active") return null;
+      const inv = Array.isArray(l.listing_investment) ? l.listing_investment[0] : l.listing_investment;
+      const roi = row.roi_gross != null ? Number(row.roi_gross) : null;
+      const rentEst = inv?.rent_est != null ? Number(inv.rent_est) : row.rent_est != null ? Number(row.rent_est) : null;
+      if (
+        !passesMapPinQualityGate({
+          roi,
+          rentEst,
+          rentConfidence: inv?.rent_confidence ?? row.rent_confidence,
+          comparablesCount: inv?.comparables_count ?? row.comparables_count,
+        })
+      ) {
+        return null;
+      }
       if (
         !forMap &&
         !listingMatchesScanFilters(
@@ -242,35 +265,38 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       }));
     }
   }
-  const combinedResults: ResultItem[] = [
-    ...(displayResults as ResultItem[]),
-    ...extraExcluded,
-  ];
-
-  const allResultIds: string[] = [];
-  if (forMap && resultTotal > ranked.length) {
-    try {
-      allResultIds.push(...(await fetchAllScanResultListingIds(supabase, id)));
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      return NextResponse.json(
-        { error: publicDbError("api/scans/results map ids", msg) },
-        { status: 500 }
-      );
-    }
-  } else {
-    for (const r of ranked) allResultIds.push(r.listing_id as string);
+  const rankedOnly = displayResults as ResultItem[];
+  const firmBest = new Map<string, ResultItem>();
+  for (const row of rankedOnly) {
+    const l = row.listing as {
+      city?: string | null;
+      price?: number;
+      sqm?: number | null;
+      bedrooms?: number | null;
+    };
+    const key = listingFirmKey({
+      city: l.city,
+      price: Number(l.price),
+      sqm: l.sqm,
+      bedrooms: l.bedrooms,
+    });
+    const prev = firmBest.get(key);
+    if (!prev || (row.rank ?? 9999) < (prev.rank ?? 9999)) firmBest.set(key, row);
   }
-  if (includeQualityExcluded && qualityExcludedIds.length > 0) {
-    for (const eid of qualityExcludedIds) {
-      if (!allResultIds.includes(eid)) allResultIds.push(eid);
-    }
-  }
+  const combinedResults: ResultItem[] = [...firmBest.values(), ...extraExcluded];
 
-  if (forMap && allResultIds.length > MAP_PIN_CHUNK) {
+  const validListingIds = combinedResults
+    .map((r) => (r.listing as { id?: string }).id)
+    .filter((pid): pid is string => Boolean(pid));
+  const pinIdList =
+    includeQualityExcluded
+      ? [...validListingIds, ...qualityExcludedIds.filter((eid) => !validListingIds.includes(eid))]
+      : validListingIds;
+
+  if (forMap && pinIdList.length > MAP_PIN_CHUNK) {
     const pinIdSlices: string[][] = [];
-    for (let i = 0; i < allResultIds.length; i += MAP_PIN_CHUNK) {
-      pinIdSlices.push(allResultIds.slice(i, i + MAP_PIN_CHUNK));
+    for (let i = 0; i < pinIdList.length; i += MAP_PIN_CHUNK) {
+      pinIdSlices.push(pinIdList.slice(i, i + MAP_PIN_CHUNK));
     }
     const pins: {
       id: string;
@@ -300,7 +326,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       usedRankFilter: false,
       resultTotal,
       zoneTotal,
+      zoneTotalKnown,
       zoneMatchingFilters,
+      shownCount: pins.length,
       polygon,
       filters: scanFilters,
       status: scanRow?.status,
@@ -311,14 +339,15 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     });
   }
 
-  const pinIds = forMap
-    ? allResultIds
-    : includeQualityExcluded
-      ? [...listingIds, ...qualityExcludedIds.filter((eid) => !listingIds.includes(eid))]
-      : listingIds;
+  const pinIds = pinIdList;
   let pins: { id: string; lng: number; lat: number; price: number; roi: number | null }[] = [];
   if (pinIds.length > 0) {
     const { data: pinRows } = await supabase.rpc("listings_pins_by_ids", { ids: pinIds });
+    const allowedPinIds = new Set(
+      combinedResults
+        .map((r) => (r.listing as { id?: string }).id)
+        .filter((pid): pid is string => Boolean(pid))
+    );
     pins = (pinRows ?? []).map(
       (p: { id: string; lng: number; lat: number; price: number; roi_gross: number | null }) => ({
         id: p.id,
@@ -328,6 +357,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         roi: p.roi_gross != null ? Number(p.roi_gross) : null,
       })
     );
+    if (allowedPinIds.size > 0) {
+      pins = pins.filter((p) => allowedPinIds.has(p.id));
+    }
   }
 
   if (!forMap && pins.length !== combinedResults.length) {
@@ -345,7 +377,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     mapCount: forMap ? pins.length : pins.length,
     resultTotal,
     zoneTotal,
+    zoneTotalKnown,
     zoneMatchingFilters,
+    shownCount: combinedResults.length,
     polygon,
     filters: scanFilters,
     usedMapFallback: false,
