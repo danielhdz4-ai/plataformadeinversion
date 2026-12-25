@@ -14,7 +14,7 @@ import {
 import { probeSupabase } from "@/lib/ops/verify-supabase";
 import { entitlementsFor, applyShowcaseLimit, redactSourceUrl } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
-import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { getCatalogDb, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
     return res;
   }
 
-  const supabase = await getDbClient();
+  const supabase = getCatalogDb();
 
   try {
     const listableReady = await shouldFilterFeedByListable();

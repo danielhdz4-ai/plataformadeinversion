@@ -21,7 +21,7 @@ import {
   redactSourceUrl,
 } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
-import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { getCatalogDb, requireAppUser } from "@/lib/supabase/request-client";
 import { applyCdnCacheHeaders, cacheControlForCatalogFeed } from "@/lib/api/cdn-cache";
 import { parseFeedLimitParam } from "@/lib/api/parse-feed-limit";
 import { decodeOffsetCursor, encodeOffsetCursor } from "@/lib/api/offset-cursor";
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
   );
   const strategy = parseStrategy(p.get("strategy"));
 
-  const supabase = await getDbClient();
+  const supabase = getCatalogDb();
 
   try {
     const { planId, user, isAdmin } = await getRequestPlanContext();

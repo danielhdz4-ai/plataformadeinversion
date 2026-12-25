@@ -2,7 +2,7 @@ import { fetchBuildingFromRc, fetchRcFromCoords } from "@pi/catastro-client";
 import { entitlementsFor } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { getCatalogDb, requireAppUser } from "@/lib/supabase/request-client";
 import { NextResponse } from "next/server";
 
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -18,7 +18,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   }
   const { id } = await ctx.params;
   const admin = createAdminClient();
-  const supabase = await getDbClient();
+  const supabase = getCatalogDb();
 
   const { data: pins, error: pinErr } = await supabase.rpc("listings_pins_by_ids", {
     ids: [id],

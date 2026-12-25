@@ -5,7 +5,7 @@ import { fetchOfficialMarketForPostal } from "@/lib/listing/official-market-quer
 import { fetchNotaryForListing } from "@/lib/notariado/resolve-notary";
 import { entitlementsFor, redactSourceUrl } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
-import { getDbClient } from "@/lib/supabase/request-client";
+import { getCatalogDb } from "@/lib/supabase/request-client";
 import { NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
 import { shouldFilterFeedByListable } from "@/lib/listing/listable-column-ready";
@@ -16,7 +16,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const { id } = await ctx.params;
   const { planId, user, isAdmin } = await getRequestPlanContext();
   const ent = entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
-  const supabase = await getDbClient();
+  const supabase = getCatalogDb();
   const { data, error } = await supabase
     .from("listings")
     .select(

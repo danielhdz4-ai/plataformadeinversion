@@ -11,7 +11,7 @@ import { loadRentComparablesForListings } from "@/lib/listing/load-rent-comparab
 import type { RentComparable } from "@/lib/listing/summary-types";
 import { entitlementsFor } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
-import { getDbClient } from "@/lib/supabase/request-client";
+import { getCatalogDb } from "@/lib/supabase/request-client";
 import { isEngineV2Active } from "@/lib/engine-v2/constants";
 import {
   applyCanonicalOpportunityToSummary,
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
 
   const { planId, user, isAdmin } = await getRequestPlanContext();
   const ent = entitlementsFor(isAdmin ? "plus" : planId, { loggedIn: Boolean(user) });
-  const supabase = await getDbClient();
+  const supabase = getCatalogDb();
   const ids = parsed.data.ids;
   const roomMode = parsed.data.mode === "rooms";
   const light = parsed.data.light === true;

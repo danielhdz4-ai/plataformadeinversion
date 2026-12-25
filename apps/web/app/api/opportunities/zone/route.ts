@@ -25,7 +25,7 @@ import {
 } from "@/lib/ops/db-api-errors";
 import { probeSupabase } from "@/lib/ops/verify-supabase";
 import { allowZoneBackgroundIngest } from "@/lib/ops/zone-live-ingest";
-import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { getCatalogDb, requireAppUser } from "@/lib/supabase/request-client";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
     runBackgroundIngest(0);
   }
 
-  const supabase = await getDbClient();
+  const supabase = getCatalogDb();
   try {
     const maxAgeDays = parsed.data.maxAgeDays ?? 14;
     /** Si hay bbox de CP, el inventario cercano manda: evita "0 de 180" por índices urbanos. */
@@ -233,7 +233,7 @@ export async function GET(req: NextRequest) {
   const cp = p.get("cp") ?? undefined;
   const radiusM = Number(p.get("radiusM") ?? "6500");
   const limit = Math.min(400, Number(p.get("limit") ?? "400"));
-  const supabase = await getDbClient();
+  const supabase = getCatalogDb();
   const feed = await loadZoneOpportunityFeed(supabase, {
     lat,
     lng,

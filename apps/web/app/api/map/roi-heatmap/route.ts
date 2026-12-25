@@ -1,12 +1,12 @@
 import { fetchRoiHeatmapByCp } from "@/lib/map/roi-heatmap.server";
-import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { requireAppUserPrivileged } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 
 const MIN_ZOOM = 7;
 const MAX_ZOOM = 12.5;
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAppUser();
+  const auth = await requireAppUserPrivileged();
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
   }
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const supabase = await getDbClient();
+  const supabase = auth.supabase;
   const { geojson, cells, error } = await fetchRoiHeatmapByCp(supabase, {
     minLng,
     minLat,

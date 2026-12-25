@@ -11,7 +11,7 @@ import { geocodeSpainQuery } from "@/lib/map/geocode-spain";
 import { portalsForCpLiveImport } from "@/lib/scrape/cp-live-portals";
 import { refreshPostalCodeLive } from "@/lib/scrape/scrape-postal-code.server";
 import { fetchListingRowsInChunks } from "@/lib/supabase/fetch-in-chunks";
-import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { requireAppUserPrivileged } from "@/lib/supabase/request-client";
 import { after, NextRequest, NextResponse } from "next/server";
 import { publicDbError } from "@/lib/ops/db-api-errors";
 import { allowZoneBackgroundIngest } from "@/lib/ops/zone-live-ingest";
@@ -21,7 +21,7 @@ import { cpLastScrapeHours, coldZoneHours } from "@/lib/opportunities/cp-freshne
 export const maxDuration = 300;
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAppUser();
+  const auth = await requireAppUserPrivileged();
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
   }
@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const supabase = await getDbClient();
+  const supabase = auth.supabase;
 
   type RpcRow = {
     id: string;

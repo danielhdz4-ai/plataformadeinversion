@@ -21,7 +21,7 @@ import {
   type MapBboxRow,
 } from "@/lib/map/load-bbox-listings";
 import { fetchListingRowsInChunks } from "@/lib/supabase/fetch-in-chunks";
-import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { getCatalogDb, requireAppUserPrivileged } from "@/lib/supabase/request-client";
 import { filterListings, parseMapListingFilterParams } from "@/lib/map/map-listing-filters";
 import { EXPLORAR_MIN_ZOOM_FOR_BBOX } from "@/lib/map/cp-zone-stock";
 import { NextRequest, NextResponse } from "next/server";
@@ -63,12 +63,12 @@ const BBOX_CACHE_TTL_MS = 45_000;
 const BBOX_CACHE_MAX = 64;
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAppUser();
+  const auth = await requireAppUserPrivileged();
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
   }
 
-  const supabase = await getDbClient();
+  const supabase = auth.supabase;
 
   const p = req.nextUrl.searchParams;
   const minLng = Number(p.get("minLng"));
@@ -413,7 +413,7 @@ export async function GET(req: NextRequest) {
     }
     if (missingIdx.length) {
       try {
-        const supabase = await getDbClient();
+        const supabase = getCatalogDb();
         const serpaviByCity = await fetchSerpaviByCity(
           supabase,
           missingIdx.map((i) => features[i].city)

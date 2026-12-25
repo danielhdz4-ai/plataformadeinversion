@@ -347,7 +347,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       roi: number | null;
     }[] = [];
     for (const slice of pinIdSlices) {
-      const { data: pinRows } = await supabase.rpc("listings_pins_by_ids", { ids: slice });
+      const { data: pinRows } = await admin.rpc("listings_pins_by_ids", { ids: slice });
       for (const p of pinRows ?? []) {
         pins.push({
           id: p.id as string,
@@ -387,7 +387,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const pinIds = pinIdList;
   let pins: { id: string; lng: number; lat: number; price: number; roi: number | null }[] = [];
   if (pinIds.length > 0) {
-    const { data: pinRows } = await supabase.rpc("listings_pins_by_ids", { ids: pinIds });
+    const { data: pinRows } = await admin.rpc("listings_pins_by_ids", { ids: pinIds });
     const allowedPinIds = new Set(
       combinedResults
         .map((r) => (r.listing as { id?: string }).id)

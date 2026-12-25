@@ -28,7 +28,7 @@ import {
   type Entitlements,
 } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
-import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { getCatalogDb, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 import { feedOpportunityTriple } from "@/lib/engine-v2/canonical-opportunity";
 import {
@@ -184,7 +184,7 @@ function rowToCard(r: Row) {
 }
 
 async function attachPins(
-  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  supabase: ReturnType<typeof getCatalogDb>,
   items: { id: string; lng: number | null; lat: number | null }[]
 ) {
   const pinIds = items.map((x) => x.id);
@@ -223,7 +223,7 @@ function residential(rows: Row[]) {
 
 /** 1) Feed nacional marcado por el job (camino rápido). */
 async function loadStoredFlags(
-  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  supabase: ReturnType<typeof getCatalogDb>,
   cp: string | undefined,
   max: number,
   listableReady: boolean
@@ -254,7 +254,7 @@ async function loadStoredFlags(
 
 /** Escaparate v2 verificado (prioridad G2). */
 async function loadV2VerifiedEscaparate(
-  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  supabase: ReturnType<typeof getCatalogDb>,
   cp: string | undefined,
   max: number,
   listableReady: boolean
@@ -291,7 +291,7 @@ async function loadV2VerifiedEscaparate(
  *    sin tener que construir resúmenes completos.
  */
 async function loadNationalEscaparate(
-  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  supabase: ReturnType<typeof getCatalogDb>,
   cp: string | undefined,
   max: number,
   listableReady: boolean
@@ -335,7 +335,7 @@ async function loadNationalEscaparate(
 
 /** 3) Último recurso: cualquier vivienda activa en venta (sin recortar por precio). */
 async function loadFallback(
-  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  supabase: ReturnType<typeof getCatalogDb>,
   cp: string | undefined,
   max: number,
   listableReady: boolean
@@ -359,7 +359,7 @@ async function loadFallback(
 /** Recap precalculado para un piso concreto (al abrir la ficha). */
 /** Oportunidades marcadas (rápido); el GET siempre mezcla catálogo nacional después. */
 async function mergeEscaparateRows(
-  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  supabase: ReturnType<typeof getCatalogDb>,
   cp: string | undefined,
   lim: number,
   listableReady: boolean
@@ -391,7 +391,7 @@ const cachedNationalStoredCards = unstable_cache(
 );
 
 async function summarizeOne(
-  supabase: Awaited<ReturnType<typeof getDbClient>>,
+  supabase: ReturnType<typeof getCatalogDb>,
   row: Row
 ) {
   const inv = invRow(row.listing_investment);
@@ -478,7 +478,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: auth.error, code: "AUTH" }, { status: auth.status });
   }
 
-  const supabase = await getDbClient();
+  const supabase = getCatalogDb();
 
   try {
     // Resumen de un solo inmueble (ficha abierta).

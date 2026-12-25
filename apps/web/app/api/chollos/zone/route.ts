@@ -23,7 +23,7 @@ import {
   redactSourceUrl,
 } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
-import { getDbClient, requireAppUser } from "@/lib/supabase/request-client";
+import { getCatalogDb, requireAppUser } from "@/lib/supabase/request-client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   const priceMax = Math.min(CHOLLOS_PRICE_MAX_DEFAULT, parsed.priceMax ?? CHOLLOS_PRICE_MAX_DEFAULT);
   const strategy: CholloStrategy = parsed.strategy ?? "any";
 
-  const supabase = await getDbClient();
+  const supabase = getCatalogDb();
 
   try {
     const { planId, user, isAdmin } = await getRequestPlanContext();
