@@ -413,6 +413,102 @@ export const CAPTURE_LANDINGS: CaptureLandingConfig[] = [
     showcase: { bankOnly: true },
   },
   {
+    slug: "como-funciona-radar-inversion",
+    metaTitle: "Cómo funciona Radar Inversión: plataforma, score y datos",
+    metaDescription:
+      "Guía completa: inventario nacional, valoración, renta comparables, score 0-100 y ROI neto. Empieza gratis o suscríbete con Stripe para escáner y alertas.",
+    eyebrow: "Captación · plataforma",
+    heroTitle: "Cómo funciona Radar Inversión: del anuncio al número que decide",
+    heroIntro:
+      "Recopilamos ventas activas de portales públicos, estimamos valoración y renta con las mismas reglas en toda España, y ordenamos por score explicable. Sin tarjeta en el plan Gratis; pago con Stripe cuando quieras escáner y alertas.",
+    discountCarouselTitle: "Ejemplos reales: mayor descuento verificado",
+    roiCarouselTitle: "Ejemplos reales: mejor ROI neto en vitrina",
+    differentiator: {
+      headline: "La plataforma en tres capas",
+      pillars: [
+        {
+          title: "Catálogo vivo",
+          text: "Anuncios activos geocodificados; lo que deja de verse en portales sale del radar en días, no en meses.",
+        },
+        {
+          title: "Motor de valoración v2",
+          text: "Descuento frente a referencia notarial del CP, con confianza A/B antes de llamarlo verificado.",
+        },
+        {
+          title: "Decisión con ROI neto",
+          text: "ITP autonómico, cierre y vacíos en la misma calculadora en web y app.",
+        },
+      ],
+    },
+    imageStory: [],
+    prose: [],
+    faq: [],
+  },
+  {
+    slug: "escaner-inversion-inmobiliaria",
+    metaTitle: "Escáner de inversión inmobiliaria por mapa y CP",
+    metaDescription:
+      "Dibuja zona o escribe código postal: ordena pisos por score, ROI y descuento. Prueba el escáner gratis; planes de pago con Stripe.",
+    eyebrow: "Captación · escáner producto",
+    heroTitle: "Escáner de inversión: tu barrio en el mapa, ordenado por score",
+    heroIntro:
+      "Importa un CP o dibuja un polígono: el radar lista oportunidades con foto real, enlace al portal y desglose del ranking. Un escaneo al mes en Gratis; ilimitado en planes de pago.",
+    discountCarouselTitle: "Lo que verías al escanear hoy: descuento",
+    roiCarouselTitle: "Lo que verías al escanear hoy: rentabilidad",
+    differentiator: {
+      headline: "Qué hace el escáner que un filtro de Idealista no hace",
+      pillars: [
+        {
+          title: "Misma score card que el nacional",
+          text: "Valoración, renta y ROI neto comparables entre barrios y CCAA.",
+        },
+        {
+          title: "Ingestión por zona",
+          text: "En escaneos profundos refrescamos el polígono y archivamos lo que ya no está publicado.",
+        },
+        {
+          title: "Guardar y alertar",
+          text: "Starter/Plus: guardas la zona y Stripe activa alertas cuando entra un chollo que cumple tus umbrales.",
+        },
+      ],
+    },
+    imageStory: [],
+    prose: [],
+    faq: [],
+  },
+  {
+    slug: "encontrar-chollos-inmobiliarios",
+    metaTitle: "Cómo encontrar chollos inmobiliarios en España",
+    metaDescription:
+      "Descuentos verificados, score alto y alertas por zona. Encuentra pisos bajo mercado sin scroll infinito. Radar Inversión gratis; suscripción Stripe.",
+    eyebrow: "Captación · chollos",
+    heroTitle: "Cómo encontrar chollos inmobiliarios sin vivir en portales",
+    heroIntro:
+      "Un chollo aquí no es un titular: es descuento con confianza A/B, renta defendible y ROI neto en la misma ficha. Vitamina con alertas email en planes de pago.",
+    discountCarouselTitle: "Chollos de hoy: hueco bajo valoración",
+    roiCarouselTitle: "Chollos de hoy: score y ROI",
+    differentiator: {
+      headline: "Tres filtros antes de llamarlo chollo",
+      pillars: [
+        {
+          title: "Descuento verificado",
+          text: "No contamos «-15 %» del anuncio si la valoración del CP no lo respalda.",
+        },
+        {
+          title: "Renta con muestra",
+          text: "Priorizamos comparables; si no hay, etiquetamos confianza baja y bajamos el ranking.",
+        },
+        {
+          title: "Frescura del anuncio",
+          text: "La vitrina prioriza inventario visto en portales en las últimas semanas.",
+        },
+      ],
+    },
+    imageStory: [],
+    prose: [],
+    faq: [],
+  },
+  {
     slug: "radar-sin-ruido-portales",
     metaTitle: "Radar de inversión sin ruido de portales",
     metaDescription:

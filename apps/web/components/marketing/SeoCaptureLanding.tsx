@@ -7,6 +7,7 @@ import { FinalCta } from "@/components/marketing/FinalCta";
 import { HeroFloatingCards } from "@/components/marketing/HeroFloatingCards";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { JsonLd } from "@/components/marketing/JsonLd";
+import { LandingConversionStrip } from "@/components/marketing/LandingConversionStrip";
 import { LandingCtaLink } from "@/components/marketing/LandingCtaLink";
 import { LandingImageStory } from "@/components/marketing/LandingImageStory";
 import { OpportunityCarousel } from "@/components/marketing/OpportunityCarousel";
@@ -104,6 +105,7 @@ export function SeoCaptureLanding(props: SeoLandingProps) {
       {props.differentiator ? (
         <CaptureDifferentiator headline={props.differentiator.headline} pillars={props.differentiator.pillars} />
       ) : null}
+      <LandingConversionStrip variant="compact" />
       {props.carouselDiscount.length > 0 ? (
         <OpportunityCarousel
           title={props.discountCarouselTitle ?? "Más descuento frente a valoración"}
@@ -134,6 +136,7 @@ export function SeoCaptureLanding(props: SeoLandingProps) {
       <HowItWorks />
       <OfficialData />
       {featured ? <ScoreExplained example={featured} /> : null}
+      <LandingConversionStrip />
       <PricingSection />
       <FaqSection items={props.faq} variant="dark" />
       <AboutSection />

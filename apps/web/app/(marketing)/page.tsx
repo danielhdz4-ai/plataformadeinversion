@@ -10,6 +10,7 @@ import { LiveCalculator } from "@/components/marketing/LiveCalculator";
 import { OfficialData } from "@/components/marketing/OfficialData";
 import { OpportunityMarquee } from "@/components/marketing/OpportunityMarquee";
 import { PricingSection } from "@/components/marketing/PricingSection";
+import { RelatedLinks } from "@/components/marketing/RelatedLinks";
 import { ScoreExplained } from "@/components/marketing/ScoreExplained";
 import { ServicesSection } from "@/components/marketing/ServicesSection";
 import { VenderHomeSection } from "@/components/vender/VenderHomeSection";
@@ -43,6 +44,27 @@ export default async function HomePage() {
       <OpportunityMarquee cards={marqueeCards} />
       <FeaturedOpportunity data={featured} />
       <HowItWorks />
+      <RelatedLinks
+        variant="dark"
+        title="Cómo empezar con el radar"
+        links={[
+          {
+            href: "/captacion/como-funciona-radar-inversion",
+            title: "Cómo funciona la plataforma",
+            text: "Inventario vivo, score, valoración y ROI neto en una guía larga.",
+          },
+          {
+            href: "/captacion/escaner-inversion-inmobiliaria",
+            title: "Escáner por mapa y CP",
+            text: "Tu barrio ordenado por datos, no por scroll del portal.",
+          },
+          {
+            href: "/captacion/encontrar-chollos-inmobiliarios",
+            text: "Descuentos verificados, alertas y método sin ruido.",
+            title: "Encontrar chollos",
+          },
+        ]}
+      />
       <ScoreExplained example={featured} />
       <ServicesSection cards={cards} />
       <VenderHomeSection />

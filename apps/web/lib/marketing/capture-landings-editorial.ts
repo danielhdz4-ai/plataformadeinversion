@@ -527,6 +527,272 @@ const PATCHES: Record<string, EditorialPatch> = {
       },
     ],
   },
+  "como-funciona-radar-inversion": {
+    imageStory: [
+      {
+        title: "Una tarjeta, todos los números",
+        paragraphs: [
+          "Precio de anuncio, valoración de referencia, renta mensual estimada, ROI neto y score 0–100 en la misma vista antes de abrir el portal.",
+          "El enlace al anuncio original queda un clic: negocias con el vendedor, no con nosotros.",
+        ],
+        imageId: "edificio-moderno",
+      },
+      {
+        title: "Datos oficiales como ancla, no como decoración",
+        paragraphs: [
+          "Notariado, Catastro e INE alimentan la valoración del CP. Si el dato es débil, el score lo dice — no escondemos incertidumbre.",
+        ],
+        imageId: "interior-calido",
+      },
+      {
+        title: "De la home al ROI en dos minutos",
+        paragraphs: [
+          "Registro sin tarjeta, escaparate real y calculadora. Cuando necesites escáner recurrente o alertas, Stripe cobra Starter o Plus sin permanencia documentada en /precios.",
+        ],
+        imageId: "reunion-1",
+      },
+    ],
+    prose: [
+      {
+        h2: "Paso 1: inventario que se actualiza solo",
+        paragraphs: [
+          "Los scrapers recorren portales públicos de venta (y alquiler para comparables) y marcan cada anuncio con la fecha en que lo vimos. Si deja de publicarse, deja de entrar en el radar: no dependes de limpiar a mano.",
+          "Eso alimenta el mapa nacional, el escaparate de oportunidades y las búsquedas por código postal con la misma taxonomía.",
+        ],
+      },
+      {
+        h2: "Paso 2: valoración y renta en cada ficha",
+        paragraphs: [
+          "Para cada piso residencial calculamos una valoración de referencia con estadísticas del entorno y estimamos alquiler con comparables cercanos cuando hay muestra suficiente.",
+          "El descuento verificado solo aparece si la confianza en valoración y renta alcanza el nivel publicado en /metodologia.",
+        ],
+      },
+      {
+        h2: "Paso 3: score explicable y ROI neto",
+        paragraphs: [
+          "El ranking combina descuento, rentabilidad neta, calidad de datos y frescura. Puedes abrir el desglose punto a punto en la ficha.",
+          "La calculadora suma ITP de tu comunidad autónoma, notaría, registro y una provisión de vacíos para comparar operaciones sin Excel.",
+        ],
+      },
+      {
+        h2: "Qué incluye Gratis frente a planes de pago",
+        ul: [
+          "Gratis: escaparate, score, calculadora y un escaneo de zona al mes.",
+          "Starter: más escaneos, alertas email por umbrales y guardado de zonas.",
+          "Plus: comparables avanzados, habitaciones y límites ampliados.",
+          "Pago: checkout con tarjeta vía Stripe desde /app/premium tras iniciar sesión.",
+        ],
+      },
+      {
+        h2: "Para quién es Radar Inversión",
+        paragraphs: [
+          "Inversores buy-to-let, patrimoniales que diversifican por CCAA y compradores de primer piso que quieren método antes de visitar.",
+          "No somos agencia ni intermediarios: analizamos anuncios públicos y te llevamos al portal para cerrar la operación.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "¿Es legal usar datos de portales?",
+        a: "Trabajamos sobre anuncios públicos y enlazamos al origen. No republicamos el anuncio completo como portal competidor.",
+      },
+      {
+        q: "¿Necesito tarjeta para probar?",
+        a: "No en plan Gratis. Stripe solo entra si eliges Starter o Plus.",
+      },
+      {
+        q: "¿Cómo cancelo la suscripción?",
+        a: "Desde el portal de cliente de Stripe enlazado en tu cuenta; sin llamadas comerciales.",
+      },
+      {
+        q: "¿El score sustituye una tasación?",
+        a: "No. Es priorización para invertir tiempo; el banco o tasador oficial manda en hipoteca.",
+      },
+      {
+        q: "¿Mostráis pisos de bancos y particulares juntos?",
+        a: "Sí, misma score card para servicers y mercado libre.",
+      },
+      {
+        q: "¿Puedo usarlo solo desde el móvil?",
+        a: "Sí, la web está pensada para revisar oportunidades en cualquier dispositivo.",
+      },
+      {
+        q: "¿Con qué frecuencia cambia el escaparate?",
+        a: "A diario, cuando refrescamos catálogo y vitrina tras sincronización de datos.",
+      },
+      {
+        q: "¿Ofrecéis asesoramiento financiero?",
+        a: "No. Mostramos estimaciones basadas en datos públicos; consulta gestoría y abogado antes de firmar.",
+      },
+    ],
+  },
+  "escaner-inversion-inmobiliaria": {
+    imageStory: [
+      {
+        title: "CP de cinco dígitos o polígono a mano",
+        paragraphs: [
+          "Escribes 28029 o dibujas el barrio alrededor del metro: el radar ajusta el radio para no mezclar zonas inconexas.",
+        ],
+        imageId: "skyline-tejados",
+      },
+      {
+        title: "Pins con la misma tarjeta que Oportunidades",
+        paragraphs: [
+          "Clic en el mapa: abres ficha con score, descuento, renta y ROI sin exportar a otra herramienta.",
+        ],
+        imageId: "bloques-arbolado",
+      },
+    ],
+    prose: [
+      {
+        h2: "Cuándo usar el escáner (y cuándo no)",
+        paragraphs: [
+          "Úsalo cuando ya sabes ciudad o barrio y quieres una lista corta ordenada por datos, no por orden aleatorio del portal.",
+          "No sustituye due diligence: después del escaneo visitas, pides nota simple y validas renta en el vecindario.",
+        ],
+      },
+      {
+        h2: "Flujo típico en cinco minutos",
+        ul: [
+          "Regístrate en Gratis (sin tarjeta).",
+          "Ve a Explorar o crea un escaneo nuevo con CP o polígono.",
+          "Ordena por score o por descuento verificado.",
+          "Guarda favoritos y, en Starter/Plus, configura alerta si el precio baja o entra mejor stock.",
+          "Contrata con Stripe solo si necesitas más escaneos o emails automáticos.",
+        ],
+      },
+      {
+        h2: "Frescura en la zona escaneada",
+        paragraphs: [
+          "En ingestión profunda de polígono volvemos a raspar la zona y archivamos anuncios que ya no aparecen en portales, para que el mapa no sea un catálogo muerto.",
+          "A escala nacional un job diario hace lo mismo con ventas sin señal reciente.",
+        ],
+      },
+      {
+        h2: "Límites por plan",
+        paragraphs: [
+          "Consulta cupos actualizados en /precios. La idea es que pruebes el método en Gratis y pagues cuando el escáner sea parte de tu rutina semanal.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "¿Cuántos escaneos incluye el plan Gratis?",
+        a: "Uno al mes para validar el producto en tu CP.",
+      },
+      {
+        q: "¿Puedo escanear toda España de golpe?",
+        a: "Cada escaneo es una zona acotada; para cobertura nacional usa el escaparate y filtros globales.",
+      },
+      {
+        q: "¿Incluye Idealista?",
+        a: "Donde el ingest está activo para cada portal; el detalle por fuente está en /fuentes-de-datos.",
+      },
+      {
+        q: "¿Qué pasa si no hay pisos en mi pueblo?",
+        a: "Verás poca densidad; amplía radio o prueba capital de provincia cercana.",
+      },
+      {
+        q: "¿Cómo pago Starter para más escaneos?",
+        a: "Inicia sesión, entra en Premium y elige plan; Stripe procesa el pago mensual.",
+      },
+      {
+        q: "¿El escáner calcula ITP de mi CCAA?",
+        a: "Sí en ficha y calculadora, según la comunidad del inmueble.",
+      },
+      {
+        q: "¿Puedo compartir el escaneo con mi socio?",
+        a: "Puedes enviar enlaces a fichas; cuentas y alertas son por usuario.",
+      },
+      {
+        q: "¿Exportáis a Excel?",
+        a: "Priorizamos trabajo dentro de la app y alertas; revisa funciones actuales en /servicios.",
+      },
+    ],
+  },
+  "encontrar-chollos-inmobiliarios": {
+    imageStory: [
+      {
+        title: "Chollo ≠ titular en mayúsculas",
+        paragraphs: [
+          "Filtramos garajes, locales y rentas heurísticas sin comparables. Lo que queda tiene foto real y números auditables.",
+        ],
+        imageId: "piso-a-reformar-salon",
+      },
+      {
+        title: "Alertas cuando el mercado se mueve",
+        paragraphs: [
+          "Configuras descuento mínimo y precio tope por CP; el email llega con enlace a ficha y al portal para no perder el timing.",
+        ],
+        imageId: "torre-oscura",
+      },
+    ],
+    prose: [
+      {
+        h2: "Definición de chollo en Radar Inversión",
+        paragraphs: [
+          "Usamos «oportunidad» solo cuando descuento verificado, rentabilidad neta razonable y score alto coinciden. Un precio bajo por estado ruinoso no es chollo automático: la calculadora te deja cargar reforma.",
+        ],
+      },
+      {
+        h2: "Dónde buscar primero",
+        ul: [
+          "Escaparate nacional ordenado por score (entrada sin fricción).",
+          "Escáner del barrio donde ya tienes financiación o gestoría.",
+          "Alertas en Starter/Plus para CP concretos.",
+          "Landings /oportunidades por ciudad cuando buscas SEO local.",
+        ],
+      },
+      {
+        h2: "Errores que matan la rentabilidad",
+        paragraphs: [
+          "Comparar solo precio de anuncio sin ITP, confiar en rentas «de boca» del vendedor o ignorar vacíos anualiza pérdidas mayores que un 5 % de descuento extra.",
+          "El radar estandariza esos costes para que descartes antes de reservar visita.",
+        ],
+      },
+      {
+        h2: "De la alerta a la oferta",
+        paragraphs: [
+          "Cuando llega el email, abre ficha, comprueba confianza A/B, revisa comparables y pasa al portal en el mismo día si el núcleo urbano es líquido.",
+          "Los mejores descuentos en servicers y particulares suelen durar pocos días en mercados calientes.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "¿Garantizáis que sea chollo?",
+        a: "No. Ofrecemos datos para priorizar; la operación la cierras tú con due diligence.",
+      },
+      {
+        q: "¿Cuántas oportunidades hay hoy?",
+        a: "La vitrina verificada se actualiza a diario; el contador en home y API refleja el snapshot.",
+      },
+      {
+        q: "¿Puedo filtrar solo pisos de banco?",
+        a: "Sí, por portal y fichas; también tenemos landings de servicers.",
+      },
+      {
+        q: "¿Hay permanencia en la suscripción?",
+        a: "Consulta condiciones en /legal/terminos y portal Stripe; el producto apuesta por baja fricción.",
+      },
+      {
+        q: "¿Los chollos son solo reformas?",
+        a: "No: entran bien cotizados con descuento, alta renta relativa o mixtos; reforma se modela en calculadora.",
+      },
+      {
+        q: "¿Por qué no veo el mismo piso que en Fotocasa?",
+        a: "Si archivamos por baja o filtros de calidad, deja de listarse aunque recuerdes el histórico.",
+      },
+      {
+        q: "¿Puedo probar alertas sin pagar?",
+        a: "Las alertas email están en planes de pago; Gratis sirve para ver escaparate y calibrar umbrales.",
+      },
+      {
+        q: "¿Cómo mejoro el ranking en Google de mi búsqueda?",
+        a: "Usa nuestras guías en /guias y /metodologia; las landings de captación enlazan intención comercial con contenido útil.",
+      },
+    ],
+  },
   "radar-sin-ruido-portales": {
     imageStory: [
       {
