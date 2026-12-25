@@ -64,6 +64,12 @@ import {
   type FeedCursor,
 } from "@/lib/opportunities/feed-cursor";
 import { loadFeedShowcasePage } from "@/lib/opportunities/load-feed-showcase.server";
+import { loadFilteredFeedShowcasePage } from "@/lib/opportunities/filtered-feed-showcase.server";
+import {
+  emptyFeedMessageForFilters,
+  feedFiltersFromParams,
+  hasServerFeedFilters,
+} from "@/lib/listing/feed-filters-server";
 import { applyCdnCacheHeaders, cacheControlForCatalogFeed } from "@/lib/api/cdn-cache";
 import {
   isListableColumnReady,
@@ -538,9 +544,63 @@ export async function GET(req: NextRequest) {
 
     const entPromise = loadEntitlements();
     const fastListable = listableColumnReadyFast();
+    const serverFilters = feedFiltersFromParams(p);
+    const serverFiltersActive = hasServerFeedFilters(serverFilters);
 
     /** Nacional: tabla precalculada (verificados primero). CP / fallback siguen el camino vivo. */
     if (!cp) {
+      if (serverFiltersActive) {
+        const filtered = await loadFilteredFeedShowcasePage({
+          limit: max,
+          cursor: feedCursor,
+          filters: serverFilters,
+        });
+        const ent = await entPromise;
+        const listableColumnReady = fastListable;
+        let pageItems = filtered.items;
+        if (showcaseDiversify) {
+          pageItems = capFeedByCityAndPortal(pageItems, max, {
+            maxPerCity: 2,
+            maxPortalFraction: 0.28,
+          });
+        }
+        const itemsWithThumbs = pageItems.map((c) => ({
+          ...c,
+          lng: c.lng ?? null,
+          lat: c.lat ?? null,
+          thumbnail_url: c.thumbnailUrl ?? null,
+        }));
+        const packaged = packageItems(itemsWithThumbs, ent);
+        const missingPins = packaged.items.some((i) => i.lng == null || i.lat == null);
+        if (withPins && missingPins) await attachPins(supabase, packaged.items);
+        const res = NextResponse.json({
+          items: packaged.items,
+          totalQualified: filtered.totalQualified,
+          scanned: filtered.totalQualified,
+          catalogListableTotal: filtered.totalQualified,
+          source: "feed_showcase",
+          cp: null,
+          offset: feedCursor ? 0 : offset,
+          cursor: feedCursor ? cursorRaw : null,
+          nextCursor: filtered.nextCursor,
+          hasMore: filtered.hasMore,
+          preview: ent.previewMode,
+          plan: ent.planId,
+          showcaseLimit: ent.showcaseLimit,
+          hiddenByPlan: packaged.hiddenByPlan,
+          engineV2Preview: isEngineV2Preview(),
+          listableColumnReady,
+          listableFilterActive: fastListable,
+          ...(packaged.items.length === 0
+            ? { emptyFilterHint: emptyFeedMessageForFilters(serverFilters) }
+            : {}),
+        });
+        applyCdnCacheHeaders(res, cacheControlForCatalogFeed(req, ent.canViewSourcePortal), {
+          varyCookie: true,
+        });
+        return res;
+      }
+
       const pre = await loadFeedShowcasePage({
         limit: showcaseDiversify ? Math.min(FEED_LIMIT_MAX, max * 3) : max,
         offset,

@@ -9,6 +9,8 @@ import { isPriceSuspect } from "@/lib/listing/price-suspect";
 export type CholloStrategy = "any" | "rent" | "flip";
 
 export const CHOLLOS_PRICE_MIN_DEFAULT = 15_000;
+/** Tope del selector de precio en UI. */
+export const CHOLLOS_PRICE_MAX_CEILING = 500_000;
 export const CHOLLOS_PRICE_MAX_DEFAULT = 150_000;
 export const CHOLLOS_MAX_AGE_DAYS = 60;
 /** Techo €/m² para considerar el anuncio “barato” en su contexto. */

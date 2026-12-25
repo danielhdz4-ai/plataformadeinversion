@@ -22,6 +22,8 @@ export type ServerFeedFilters = Pick<
   | "minRoiGross"
   | "onlyWithRoi"
   | "maxScrapedAgeDays"
+  | "minDiscountPct"
+  | "minOpportunityScore"
 >;
 
 function num(v: string | null): number | undefined {
@@ -40,10 +42,13 @@ function list(v: string | null): number[] | undefined {
 }
 
 export function feedFiltersFromParams(p: URLSearchParams): ServerFeedFilters {
-  const portals = p.get("portals")?.split(",").filter(Boolean);
+  const portals =
+    p.get("portals")?.split(",").filter(Boolean) ??
+    p.get("portal")?.split(",").filter(Boolean);
+  const sc = num(p.get("scmin")) ?? num(p.get("score"));
   return {
-    priceMin: num(p.get("pmin")),
-    priceMax: num(p.get("pmax")),
+    priceMin: num(p.get("pmin")) ?? num(p.get("priceMin")),
+    priceMax: num(p.get("pmax")) ?? num(p.get("priceMax")),
     allowedBedrooms: list(p.get("beds")),
     bedroomsMinPlus: p.get("beds4") === "1" ? 4 : undefined,
     bedroomsMin: num(p.get("bedrooms")),
@@ -55,6 +60,8 @@ export function feedFiltersFromParams(p: URLSearchParams): ServerFeedFilters {
     minRoiGross: num(p.get("roi")),
     onlyWithRoi: p.get("roiOnly") === "1",
     maxScrapedAgeDays: num(p.get("fresh")),
+    minDiscountPct: num(p.get("disc")) ?? num(p.get("discountMin")),
+    minOpportunityScore: sc,
   };
 }
 
@@ -69,7 +76,12 @@ export function hasServerFeedFilters(f: ServerFeedFilters): boolean {
       f.sqmMax ||
       f.allowedBathrooms?.length ||
       f.bathroomsMinPlus ||
-      f.sourcePortals?.length
+      f.sourcePortals?.length ||
+      (f.minRoiGross != null && f.minRoiGross > 0) ||
+      f.onlyWithRoi ||
+      (f.maxScrapedAgeDays != null && f.maxScrapedAgeDays > 0) ||
+      (f.minDiscountPct != null && f.minDiscountPct > 0) ||
+      (f.minOpportunityScore != null && f.minOpportunityScore > 0)
   );
 }
 
@@ -137,4 +149,87 @@ export function matchesRoiFilter(roi: number | null | undefined, f: ServerFeedFi
   if (f.onlyWithRoi && (roi == null || roi <= 0)) return false;
   if (min > 0 && (roi == null || roi < min)) return false;
   return true;
+}
+
+export function matchesDiscountFilter(
+  discountPct: number | null | undefined,
+  f: ServerFeedFilters
+): boolean {
+  const min = f.minDiscountPct ?? 0;
+  if (min <= 0) return true;
+  if (discountPct == null || discountPct < min) return false;
+  return true;
+}
+
+export function matchesScoreFilter(score: number | null | undefined, f: ServerFeedFilters): boolean {
+  const min = f.minOpportunityScore ?? 0;
+  if (min <= 0) return true;
+  if (score == null || score < min) return false;
+  return true;
+}
+
+export type FeedCardFilterShape = {
+  id: string;
+  price: number;
+  sqm: number | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  sourcePortal: string | null;
+  scrapedAt: string | null;
+  roi: number | null;
+  discountPct: number | null;
+  score: number | null;
+};
+
+export function cardMatchesServerFeedFilters(card: FeedCardFilterShape, f: ServerFeedFilters): boolean {
+  if (
+    !matchesServerFeedFilters(
+      {
+        price: card.price,
+        sqm: card.sqm,
+        bedrooms: card.bedrooms,
+        bathrooms: card.bathrooms,
+        source_portal: card.sourcePortal,
+        scraped_at: card.scrapedAt,
+      },
+      f
+    )
+  ) {
+    return false;
+  }
+  if (!matchesRoiFilter(card.roi, f)) return false;
+  if (!matchesDiscountFilter(card.discountPct, f)) return false;
+  if (!matchesScoreFilter(card.score, f)) return false;
+  return true;
+}
+
+/** Mensaje para estado vacío cuando el pool filtrado queda en 0. */
+export function emptyFeedMessageForFilters(f: ServerFeedFilters): string {
+  const parts: string[] = [];
+  if (f.minRoiGross != null && f.minRoiGross > 0) {
+    parts.push(`rentabilidad bruta ≥ ${f.minRoiGross} %`);
+  }
+  if (f.onlyWithRoi) parts.push("con rentabilidad publicada");
+  if (f.minDiscountPct != null && f.minDiscountPct > 0) {
+    parts.push(`descuento ≥ ${f.minDiscountPct} %`);
+  }
+  if (f.minOpportunityScore != null && f.minOpportunityScore > 0) {
+    parts.push(`score ≥ ${f.minOpportunityScore}`);
+  }
+  if (f.priceMin != null && f.priceMin > 0) {
+    parts.push(`precio ≥ ${Math.round(f.priceMin).toLocaleString("es-ES")} €`);
+  }
+  if (f.priceMax != null && f.priceMax > 0 && f.priceMax < 2_000_000) {
+    parts.push(`precio ≤ ${Math.round(f.priceMax).toLocaleString("es-ES")} €`);
+  }
+  if (f.sqmMin != null && f.sqmMin > 0) parts.push(`superficie ≥ ${f.sqmMin} m²`);
+  if (f.sqmMax != null && f.sqmMax > 0) parts.push(`superficie ≤ ${f.sqmMax} m²`);
+  if (f.allowedBedrooms?.length) parts.push(`habitaciones ${f.allowedBedrooms.join(", ")}`);
+  if (f.bedroomsMinPlus === 4) parts.push("4+ habitaciones");
+  if (f.sourcePortals?.length) parts.push(`portales: ${f.sourcePortals.join(", ")}`);
+  if (f.maxScrapedAgeDays != null && f.maxScrapedAgeDays > 0) {
+    parts.push(`publicados ≤ ${f.maxScrapedAgeDays} días`);
+  }
+  if (!parts.length) return "Ningún inmueble cumple los filtros activos.";
+  return `Ningún inmueble cumple: ${parts.join("; ")}.`;
 }

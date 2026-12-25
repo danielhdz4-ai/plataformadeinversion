@@ -8,6 +8,7 @@ import { listingIdsInZone } from "@/lib/opportunities/load-zone-feed.server";
 import type { getDbClient } from "@/lib/supabase/request-client";
 import {
   CHOLLOS_MAX_AGE_DAYS,
+  CHOLLOS_PRICE_MAX_CEILING,
   CHOLLOS_PRICE_MAX_DEFAULT,
   CHOLLOS_PRICE_MIN_DEFAULT,
   qualifiesAsChollo,
@@ -147,7 +148,7 @@ export async function queryChollosRows(
   const maxAge = opts.maxAgeDays ?? CHOLLOS_MAX_AGE_DAYS;
   const offset = Math.max(0, opts.offset ?? 0);
   const priceFloor = Math.max(CHOLLOS_PRICE_MIN_DEFAULT, opts.priceMin);
-  const priceCeil = Math.min(CHOLLOS_PRICE_MAX_DEFAULT, opts.priceMax);
+  const priceCeil = Math.min(CHOLLOS_PRICE_MAX_CEILING, opts.priceMax);
   const freshCut = Date.parse(freshSinceIso(maxAge));
 
   const base = await loadShowcaseCholloBase();
