@@ -2,6 +2,7 @@ import { CAPTURE_LANDING_SLUGS, captureLandingPath } from "@/lib/marketing/captu
 import { BANK_PROVINCE_LANDINGS } from "@/lib/marketing/pisos-banco-seo";
 import { countShowcaseVerified } from "@/lib/marketing/showcase-verified.server";
 import { isSeoLaunchEnabled, SEO_LOCAL_INDEX_MIN_VERIFIED } from "@/lib/seo/launch";
+import { getProgrammaticRegistry } from "@/lib/seo/programmatic/registry";
 
 export const STATIC_SEO_PATHS = [
   "/pisos-de-banco",
@@ -14,7 +15,15 @@ export const STATIC_SEO_PATHS = [
 export function isSeoLandingPath(path: string): boolean {
   if (STATIC_SEO_PATHS.includes(path as (typeof STATIC_SEO_PATHS)[number])) return true;
   if (path.startsWith("/pisos-de-banco/")) return true;
+  if (path.startsWith("/pisos-rentables/")) return true;
+  if (path.startsWith("/pisos-baratos/")) return true;
+  if (/^\/oportunidades\/[a-z-]+\/[a-z0-9-]+$/.test(path)) return true;
   return false;
+}
+
+export async function indexableProgrammaticPaths(): Promise<string[]> {
+  const { pages } = await getProgrammaticRegistry();
+  return pages.filter((p) => p.indexable).map((p) => p.path);
 }
 
 /** Landings de captación: indexables y en sitemap aunque `SEO_LAUNCH=off`. */
@@ -33,5 +42,6 @@ export async function indexableSeoPaths(): Promise<string[]> {
       provinces.push(`/pisos-de-banco/${p.slug}`);
     }
   }
-  return [...STATIC_SEO_PATHS, ...provinces];
+  const programmatic = await indexableProgrammaticPaths();
+  return [...STATIC_SEO_PATHS, ...provinces, ...programmatic];
 }

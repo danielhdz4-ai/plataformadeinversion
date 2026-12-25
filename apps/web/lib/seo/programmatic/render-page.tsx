@@ -1,0 +1,131 @@
+import {
+  ProgrammaticMunicipioLanding,
+  type ProgrammaticLandingProps,
+} from "@/components/marketing/ProgrammaticMunicipioLanding";
+import { notFound } from "next/navigation";
+import { buildProgrammaticFaq, buildProgrammaticIntro } from "@/lib/seo/programmatic/copy";
+import { loadProgrammaticPageData } from "@/lib/seo/programmatic/page-data";
+import {
+  getProgrammaticPageByPath,
+  type ProgrammaticPageKind,
+} from "@/lib/seo/programmatic/registry";
+import { provinceBySlug } from "@/lib/seo/programmatic/provinces";
+import { getProgrammaticShowcasePool } from "@/lib/seo/programmatic/showcase-pool";
+
+export async function renderProgrammaticPage(path: string) {
+  const page = await getProgrammaticPageByPath(path);
+  if (!page) notFound();
+  const prov = provinceBySlug(page.provincia);
+  if (!prov) notFound();
+
+  const data = await loadProgrammaticPageData(page);
+  if (!data.qualifies) notFound();
+
+  const municipioName =
+    data.municipioName ??
+    (page.municipio
+      ? page.municipio.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase())
+      : prov.name);
+
+  const titles: Record<ProgrammaticPageKind, { title: string; hero: string; eyebrow: string }> = {
+    "oportunidades-municipio": {
+      eyebrow: `Oportunidades · ${prov.name}`,
+      hero: `Pisos baratos y oportunidades en ${municipioName}`,
+      title: `Oportunidades verificadas en ${municipioName} (${prov.name})`,
+    },
+    "pisos-banco-municipio": {
+      eyebrow: `Pisos de banco · ${municipioName}`,
+      hero: `Pisos de banco en ${municipioName}`,
+      title: `Pisos de banco en ${municipioName}, ${prov.name}`,
+    },
+    "pisos-rentables-municipio": {
+      eyebrow: `Rentabilidad · ${municipioName}`,
+      hero: `Pisos rentables en ${municipioName}`,
+      title: `Pisos rentables en ${municipioName} (ROI neto ≥ 5 %)`,
+    },
+    "pisos-baratos-precio": {
+      eyebrow: `Precio · ${municipioName}`,
+      hero: `Pisos en ${municipioName} por menos de ${(page.priceMax ?? 0).toLocaleString("es-ES")} €`,
+      title: `Pisos baratos en ${municipioName} hasta ${(page.priceMax ?? 0).toLocaleString("es-ES")} €`,
+    },
+    "oportunidades-provincia": {
+      eyebrow: `Oportunidades · ${prov.name}`,
+      hero: `Oportunidades en ${prov.name}`,
+      title: `Oportunidades inmobiliarias en ${prov.name}`,
+    },
+  };
+  const copy = titles[page.kind];
+  const bodyParagraphs = buildProgrammaticIntro({
+    kind: page.kind,
+    municipioName,
+    provinceName: prov.name,
+    stats: data.stats,
+    priceMax: page.priceMax,
+  });
+  const faq = buildProgrammaticFaq({
+    kind: page.kind,
+    municipioName,
+    provinceName: prov.name,
+    stats: data.stats,
+    priceMax: page.priceMax,
+  });
+
+  const { cards: pool } = await getProgrammaticShowcasePool();
+  const near = pool
+    .filter(
+      (c) =>
+        c.postalPrefix === prov.postalPrefix &&
+        c.municipioSlug !== page.municipio &&
+        c.municipioSlug.length > 0
+    )
+    .reduce((acc, c) => {
+      acc.set(c.municipioSlug, c.municipioName);
+      return acc;
+    }, new Map<string, string>());
+  const related = [
+  ...[...near.entries()].slice(0, 4).map(([slug, name]) => ({
+      href: `/oportunidades/${page.provincia}/${slug}`,
+      title: name,
+    })),
+    { href: `/oportunidades/${page.provincia}`, title: `Hub ${prov.name}` },
+  ];
+  if (page.kind !== "pisos-banco-municipio" && page.municipio) {
+    related.push({
+      href: `/pisos-de-banco/${page.provincia}/${page.municipio}`,
+      title: "Pisos de banco",
+    });
+  }
+  if (page.kind !== "pisos-rentables-municipio" && page.municipio) {
+    related.push({
+      href: `/pisos-rentables/${page.provincia}/${page.municipio}`,
+      title: "Pisos rentables",
+    });
+  }
+
+  const props: ProgrammaticLandingProps = {
+    path,
+    title: copy.title,
+    description: bodyParagraphs[0] ?? copy.hero,
+    eyebrow: copy.eyebrow,
+    heroTitle: copy.hero,
+    heroIntro: bodyParagraphs[0] ?? copy.hero,
+    crumbs: (() => {
+      const c = [
+        { name: "Oportunidades", path: "/oportunidades" },
+        { name: prov.name, path: `/oportunidades/${page.provincia}` },
+      ];
+      if (page.municipio) c.push({ name: municipioName, path });
+      return c;
+    })(),
+    stats: data.stats,
+    openCards: data.openCards,
+    lockedCount: data.lockedCount,
+    bodyParagraphs: bodyParagraphs.slice(1),
+    faq,
+    related,
+    indexable: page.indexable,
+    canonicalPath: page.canonicalPath,
+  };
+
+  return <ProgrammaticMunicipioLanding {...props} />;
+}
