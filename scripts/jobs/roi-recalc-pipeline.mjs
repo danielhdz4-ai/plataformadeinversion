@@ -25,6 +25,13 @@ const skip = new Set(
     .filter(Boolean)
 );
 
+if (
+  process.env.ENGINE_V2_ACTIVE === "1" &&
+  steps.includes("scripts/jobs/sync-listing-opportunities.mjs")
+) {
+  skip.add("scripts/jobs/sync-listing-opportunities.mjs");
+}
+
 for (const step of steps) {
   if (skip.has(step)) {
     console.log("skip", step);

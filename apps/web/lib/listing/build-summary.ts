@@ -236,6 +236,7 @@ export function buildListingSummary(
           discountVerified: Boolean(row.opportunity_discount_verified),
           needsReview: Boolean(row.opportunity_needs_review),
           dataConfidence: row.opportunity_data_confidence ?? null,
+          _inSummaryBuild: true,
         }
       )
     : computeOpportunityMetrics(
