@@ -44,5 +44,6 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ENGINE_V2_ACTIVE: "1"
           OPPORTUNITY_CONCURRENCY: "8"
           OPPORTUNITY_PAGE_SIZE: "200"
