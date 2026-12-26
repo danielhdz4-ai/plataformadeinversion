@@ -1,8 +1,20 @@
+import { isAdminEmail } from "@/lib/admin";
+
 /** Solo rutas internas: evita redirecciones abiertas con `next`. */
 export function safeNext(raw: string | null | undefined, fallback = "/app/inicio"): string {
   if (!raw) return fallback;
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) return fallback;
   return raw;
+}
+
+export const ADMIN_CONSOLE_HOME = "/admin";
+
+/** Tras login: la cuenta admin siempre entra en la consola, no en /app/inicio. */
+export function postLoginPath(email: string | null | undefined, requestedNext: string | null | undefined): string {
+  const next = safeNext(requestedNext);
+  if (!isAdminEmail(email)) return next;
+  if (next === ADMIN_CONSOLE_HOME || next.startsWith("/admin/")) return next;
+  return ADMIN_CONSOLE_HOME;
 }
 
 const ERRORS: [RegExp, string][] = [

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminConsoleLink } from "@/components/admin/AdminConsoleLink";
 import { AccountMenu } from "@/components/app/AccountMenu";
 import { AppSidebar } from "@/components/app/AppSidebar";
 import { ScanQuotaChip } from "@/components/app/ScanQuotaChip";
@@ -47,6 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <AdminConsoleLink />
             <ScanQuotaChip />
             <AccountMenu />
           </div>

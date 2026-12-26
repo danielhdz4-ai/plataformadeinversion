@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { GOOGLE_AUTH_ENABLED, authErrorMessage, safeNext } from "@/lib/auth-helpers";
+import { GOOGLE_AUTH_ENABLED, authErrorMessage, postLoginPath, safeNext } from "@/lib/auth-helpers";
 import { createClient } from "@/lib/supabase/client";
 import { Divider, Field, FormMessage } from "./fields";
 import { GoogleButton } from "./GoogleButton";
@@ -42,7 +42,8 @@ export function LoginForm() {
     } catch {
       /* */
     }
-    router.replace(next);
+    const { data: userData } = await createClient().auth.getUser();
+    router.replace(postLoginPath(userData.user?.email, params.get("next")));
     router.refresh();
   }
 
