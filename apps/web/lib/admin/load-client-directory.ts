@@ -7,7 +7,16 @@ import {
   type SubscriptionSnapshot,
 } from "@/lib/admin/client-segments";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { User } from "@supabase/supabase-js";
+
+/** Campos mínimos de auth.users para el directorio (RPC o GoTrue). */
+type AuthDirectoryUser = {
+  id: string;
+  email: string;
+  fullName: string;
+  createdAt: string;
+  emailConfirmed: boolean;
+  lastSignInAt: string | null;
+};
 
 type SubRow = {
   user_id: string;
@@ -34,34 +43,47 @@ type ScanStatsRow = {
   last_scan_at: string | null;
 };
 
-async function listAuthUsersViaRpc(admin: ReturnType<typeof createAdminClient>): Promise<User[] | null> {
+function mapSnapshotRow(row: AuthSnapshotRow): AuthDirectoryUser {
+  return {
+    id: row.user_id,
+    email: row.email ?? "",
+    fullName: (row.full_name ?? "").trim(),
+    createdAt: row.created_at,
+    emailConfirmed: Boolean(row.email_confirmed_at),
+    lastSignInAt: row.last_sign_in_at,
+  };
+}
+
+async function listAuthUsersViaRpc(
+  admin: ReturnType<typeof createAdminClient>
+): Promise<AuthDirectoryUser[] | null> {
   const { data, error } = await admin.rpc("admin_auth_users_snapshot");
   if (error) {
     if (/function.*does not exist|42883/i.test(error.message)) return null;
     throw new Error(error.message);
   }
-  return (data as AuthSnapshotRow[]).map(
-    (row) =>
-      ({
-        id: row.user_id,
-        email: row.email ?? undefined,
-        created_at: row.created_at,
-        email_confirmed_at: row.email_confirmed_at ?? undefined,
-        last_sign_in_at: row.last_sign_in_at ?? undefined,
-        user_metadata: { full_name: row.full_name ?? "" },
-      }) as User
-  );
+  return (data as AuthSnapshotRow[]).map(mapSnapshotRow);
 }
 
-async function listAuthUsersViaGoTrue(admin: ReturnType<typeof createAdminClient>): Promise<User[]> {
-  const users: User[] = [];
+/** GoTrue falla con perPage > ~30 en este proyecto; solo respaldo si falta la RPC. */
+async function listAuthUsersViaGoTrue(admin: ReturnType<typeof createAdminClient>): Promise<AuthDirectoryUser[]> {
+  const users: AuthDirectoryUser[] = [];
   let page = 1;
-  const perPage = 100;
+  const perPage = 25;
   for (;;) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
     if (error) throw new Error(error.message);
     const batch = data.users ?? [];
-    users.push(...batch);
+    for (const u of batch) {
+      users.push({
+        id: u.id,
+        email: u.email ?? "",
+        fullName: (u.user_metadata?.full_name as string | undefined)?.trim() ?? "",
+        createdAt: u.created_at ?? new Date().toISOString(),
+        emailConfirmed: Boolean(u.email_confirmed_at),
+        lastSignInAt: u.last_sign_in_at ?? null,
+      });
+    }
     if (batch.length < perPage) break;
     page += 1;
     if (page > 200) break;
@@ -69,7 +91,7 @@ async function listAuthUsersViaGoTrue(admin: ReturnType<typeof createAdminClient
   return users;
 }
 
-async function listAllAuthUsers(admin: ReturnType<typeof createAdminClient>): Promise<User[]> {
+async function listAllAuthUsers(admin: ReturnType<typeof createAdminClient>): Promise<AuthDirectoryUser[]> {
   const fromRpc = await listAuthUsersViaRpc(admin);
   if (fromRpc) return fromRpc;
   return listAuthUsersViaGoTrue(admin);
@@ -160,15 +182,14 @@ export async function loadClientDirectory(filter: ClientFilter = "all"): Promise
   }
 
   const rows = users.map((u) => {
-    const email = u.email ?? "";
     const activity = activityByUser.get(u.id) ?? { scanCount: 0, savedCount: 0, lastScanAt: null };
     return buildClientRow({
       id: u.id,
-      email,
-      fullName: (u.user_metadata?.full_name as string | undefined)?.trim() ?? "",
-      createdAt: u.created_at ?? new Date().toISOString(),
-      emailConfirmed: Boolean(u.email_confirmed_at),
-      lastSignInAt: u.last_sign_in_at ?? null,
+      email: u.email,
+      fullName: u.fullName,
+      createdAt: u.createdAt,
+      emailConfirmed: u.emailConfirmed,
+      lastSignInAt: u.lastSignInAt,
       subscription: subByUser.get(u.id) ?? defaultSubscription(),
       activity: {
         scanCount: activity.scanCount,
