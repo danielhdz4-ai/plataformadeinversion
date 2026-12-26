@@ -19,11 +19,44 @@ type SubRow = {
   current_period_end: string | null;
 };
 
+type AuthSnapshotRow = {
+  user_id: string;
+  email: string | null;
+  full_name: string | null;
+  created_at: string;
+  email_confirmed_at: string | null;
+  last_sign_in_at: string | null;
+};
 
-async function listAllAuthUsers(admin: ReturnType<typeof createAdminClient>): Promise<User[]> {
+type ScanStatsRow = {
+  user_id: string;
+  scan_count: number;
+  last_scan_at: string | null;
+};
+
+async function listAuthUsersViaRpc(admin: ReturnType<typeof createAdminClient>): Promise<User[] | null> {
+  const { data, error } = await admin.rpc("admin_auth_users_snapshot");
+  if (error) {
+    if (/function.*does not exist|42883/i.test(error.message)) return null;
+    throw new Error(error.message);
+  }
+  return (data as AuthSnapshotRow[]).map(
+    (row) =>
+      ({
+        id: row.user_id,
+        email: row.email ?? undefined,
+        created_at: row.created_at,
+        email_confirmed_at: row.email_confirmed_at ?? undefined,
+        last_sign_in_at: row.last_sign_in_at ?? undefined,
+        user_metadata: { full_name: row.full_name ?? "" },
+      }) as User
+  );
+}
+
+async function listAuthUsersViaGoTrue(admin: ReturnType<typeof createAdminClient>): Promise<User[]> {
   const users: User[] = [];
   let page = 1;
-  const perPage = 500;
+  const perPage = 100;
   for (;;) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
     if (error) throw new Error(error.message);
@@ -34,6 +67,40 @@ async function listAllAuthUsers(admin: ReturnType<typeof createAdminClient>): Pr
     if (page > 200) break;
   }
   return users;
+}
+
+async function listAllAuthUsers(admin: ReturnType<typeof createAdminClient>): Promise<User[]> {
+  const fromRpc = await listAuthUsersViaRpc(admin);
+  if (fromRpc) return fromRpc;
+  return listAuthUsersViaGoTrue(admin);
+}
+
+async function loadScanStats(
+  admin: ReturnType<typeof createAdminClient>
+): Promise<Map<string, { scanCount: number; lastScanAt: string | null }>> {
+  const map = new Map<string, { scanCount: number; lastScanAt: string | null }>();
+  const { data, error } = await admin.rpc("admin_user_scan_stats");
+  if (!error && data) {
+    for (const row of data as ScanStatsRow[]) {
+      map.set(row.user_id, {
+        scanCount: Number(row.scan_count) || 0,
+        lastScanAt: row.last_scan_at,
+      });
+    }
+    return map;
+  }
+
+  const { data: scans, error: scanErr } = await admin.from("scans").select("user_id, created_at");
+  if (scanErr) throw new Error(scanErr.message);
+  for (const s of scans ?? []) {
+    const uid = s.user_id as string;
+    const prev = map.get(uid) ?? { scanCount: 0, lastScanAt: null };
+    prev.scanCount += 1;
+    const created = s.created_at as string;
+    if (!prev.lastScanAt || created > prev.lastScanAt) prev.lastScanAt = created;
+    map.set(uid, prev);
+  }
+  return map;
 }
 
 function defaultSubscription(): SubscriptionSnapshot {
@@ -54,14 +121,14 @@ export async function loadClientDirectory(filter: ClientFilter = "all"): Promise
 }> {
   const admin = createAdminClient();
 
-  const [users, subsRes, scanRes, savedRes] = await Promise.all([
+  const [users, subsRes, scanStats, savedRes] = await Promise.all([
     listAllAuthUsers(admin),
     admin
       .from("subscriptions")
       .select(
         "user_id, plan, status, provider, provider_subscription_id, cancel_at_period_end, current_period_end"
       ),
-    admin.from("scans").select("user_id, created_at"),
+    loadScanStats(admin),
     admin.from("saved_deals").select("user_id"),
   ]);
 
@@ -81,14 +148,8 @@ export async function loadClientDirectory(filter: ClientFilter = "all"): Promise
 
   const activityByUser = new Map<string, { scanCount: number; savedCount: number; lastScanAt: string | null }>();
 
-  if (scanRes.error) throw new Error(scanRes.error.message);
-  for (const s of scanRes.data ?? []) {
-    const uid = s.user_id as string;
-    const prev = activityByUser.get(uid) ?? { scanCount: 0, savedCount: 0, lastScanAt: null };
-    prev.scanCount += 1;
-    const created = s.created_at as string;
-    if (!prev.lastScanAt || created > prev.lastScanAt) prev.lastScanAt = created;
-    activityByUser.set(uid, prev);
+  for (const [uid, stats] of scanStats) {
+    activityByUser.set(uid, { scanCount: stats.scanCount, savedCount: 0, lastScanAt: stats.lastScanAt });
   }
 
   for (const row of savedRes.data ?? []) {
