@@ -43,7 +43,12 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     images: ["/opengraph-image"],
   },
-  verification: { google: googleSiteVerification },
+  verification: {
+    google: googleSiteVerification,
+    other: {
+      "msvalidate.01": "3EC1597BD2AC5F8A6CB4819DE8D48AAD",
+    },
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
