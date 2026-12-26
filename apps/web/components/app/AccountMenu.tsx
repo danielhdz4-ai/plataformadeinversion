@@ -90,6 +90,11 @@ export function AccountMenu() {
           <Link role="menuitem" href="/app/configuracion" className={item} onClick={() => setOpen(false)}>
             Cuenta y facturación
           </Link>
+          {isAdmin ? (
+            <Link role="menuitem" href="/app/admin" className={item} onClick={() => setOpen(false)}>
+              Panel de administración
+            </Link>
+          ) : null}
           <Link role="menuitem" href="/app/guardados" className={item} onClick={() => setOpen(false)}>
             Guardados
           </Link>

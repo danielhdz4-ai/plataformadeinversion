@@ -40,9 +40,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           ? "Ficha del inmueble"
                           : pathname.startsWith("/app/premium")
                             ? "Planes"
-                            : pathname.startsWith("/app/ajustes") || pathname.startsWith("/app/configuracion")
-                              ? "Ajustes"
-                              : "Inicio"}
+                            : pathname.startsWith("/app/admin")
+                              ? "Administración"
+                              : pathname.startsWith("/app/ajustes") || pathname.startsWith("/app/configuracion")
+                                ? "Ajustes"
+                                : "Inicio"}
             </span>
           </div>
 
