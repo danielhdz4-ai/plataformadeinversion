@@ -10,8 +10,10 @@ import {
   qualifiesAsOpportunity,
 } from "./lib/opportunity-score.mjs";
 
-if (process.env.ENGINE_V2_PUBLISH === "1" || process.env.ENGINE_V2_ACTIVE === "1") {
-  console.log("sync-listing-opportunities: omitido (motor v2 publica vía sync-engine-v2-to-listings)");
+if (process.env.LEGACY_OPPORTUNITY_SYNC !== "1") {
+  console.log(
+    "sync-listing-opportunities: deshabilitado (motor v2 vía sync-engine-v2-to-listings; LEGACY_OPPORTUNITY_SYNC=1 para forzar)"
+  );
   process.exit(0);
 }
 

@@ -197,62 +197,78 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     listingsById = new Map(rows.map((l) => [l.id, l as unknown as ListingPayload]));
   }
 
-  const displayResults = ranked
-    .map((row) => {
-      const listing = listingsById.get(row.listing_id as string);
-      if (!listing) return null;
-      const l = listing as {
-        price?: number;
-        bedrooms?: number | null;
-        bathrooms?: number | null;
-        sqm?: number | null;
-        source_portal?: string | null;
-        status?: string | null;
-        listing_investment?:
-          | { rent_est?: number | null; rent_confidence?: string | null; comparables_count?: number | null }
-          | { rent_est?: number | null; rent_confidence?: string | null; comparables_count?: number | null }[]
-          | null;
-      };
-      if (l.status && l.status !== "active") return null;
-      const inv = Array.isArray(l.listing_investment) ? l.listing_investment[0] : l.listing_investment;
-      const roi = row.roi_gross != null ? Number(row.roi_gross) : null;
-      const rentEst = inv?.rent_est != null ? Number(inv.rent_est) : row.rent_est != null ? Number(row.rent_est) : null;
-      if (
-        !passesMapPinQualityGate({
-          roi,
-          rentEst,
-          rentConfidence: inv?.rent_confidence ?? row.rent_confidence,
-          comparablesCount: inv?.comparables_count ?? row.comparables_count,
-        })
-      ) {
-        return null;
-      }
-      if (
-        !forMapOnly &&
-        !listingMatchesScanFilters(
-          {
-            price: Number(l.price),
-            bedrooms: l.bedrooms ?? null,
-            bathrooms: l.bathrooms ?? null,
-            sqm: l.sqm ?? null,
-            source_portal: l.source_portal ?? null,
-          },
-          scanFilters
-        )
-      ) {
-        return null;
-      }
-      return {
-        rank: row.rank,
-        roi_gross: row.roi_gross,
-        rent_est: row.rent_est,
-        rent_confidence: row.rent_confidence,
-        comparables_count: row.comparables_count,
-        ranking_relaxed: row.ranking_relaxed,
-        listing,
-      };
-    })
-    .filter(Boolean);
+  const mapRankedToDisplay = (skipScanFilters: boolean) =>
+    ranked
+      .map((row) => {
+        const listing = listingsById.get(row.listing_id as string);
+        if (!listing) return null;
+        const l = listing as {
+          price?: number;
+          bedrooms?: number | null;
+          bathrooms?: number | null;
+          sqm?: number | null;
+          source_portal?: string | null;
+          status?: string | null;
+          listing_investment?:
+            | { rent_est?: number | null; rent_confidence?: string | null; comparables_count?: number | null }
+            | { rent_est?: number | null; rent_confidence?: string | null; comparables_count?: number | null }[]
+            | null;
+        };
+        if (l.status && l.status !== "active") return null;
+        const inv = Array.isArray(l.listing_investment) ? l.listing_investment[0] : l.listing_investment;
+        const roi = row.roi_gross != null ? Number(row.roi_gross) : null;
+        const rentEst =
+          inv?.rent_est != null ? Number(inv.rent_est) : row.rent_est != null ? Number(row.rent_est) : null;
+        if (
+          !passesMapPinQualityGate({
+            roi,
+            rentEst,
+            rentConfidence: inv?.rent_confidence ?? row.rent_confidence,
+            comparablesCount: inv?.comparables_count ?? row.comparables_count,
+          })
+        ) {
+          return null;
+        }
+        if (
+          !skipScanFilters &&
+          !forMapOnly &&
+          !listingMatchesScanFilters(
+            {
+              price: Number(l.price),
+              bedrooms: l.bedrooms ?? null,
+              bathrooms: l.bathrooms ?? null,
+              sqm: l.sqm ?? null,
+              source_portal: l.source_portal ?? null,
+            },
+            scanFilters
+          )
+        ) {
+          return null;
+        }
+        return {
+          rank: row.rank,
+          roi_gross: row.roi_gross,
+          rent_est: row.rent_est,
+          rent_confidence: row.rent_confidence,
+          comparables_count: row.comparables_count,
+          ranking_relaxed: row.ranking_relaxed,
+          listing,
+        };
+      })
+      .filter(Boolean);
+
+  let displayResults = mapRankedToDisplay(false);
+  let usedPersistedResultsFallback = false;
+  if (
+    !forMapOnly &&
+    scanCompleted &&
+    resultTotal > 0 &&
+    ranked.length > 0 &&
+    displayResults.length === 0
+  ) {
+    displayResults = mapRankedToDisplay(true);
+    usedPersistedResultsFallback = displayResults.length > 0;
+  }
 
   type ResultItem = {
     rank: number | null;
@@ -363,7 +379,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       pins,
       mapCount: pins.length,
       usedMapFallback: false,
-      usedRelaxedZoneFallback: false,
+      usedRelaxedZoneFallback: usedPersistedResultsFallback,
       usedRankFilter: false,
       resultTotal,
       zoneTotal,
@@ -428,7 +444,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     polygon,
     filters: scanFilters,
     usedMapFallback: false,
-    usedRelaxedZoneFallback: false,
+    usedRelaxedZoneFallback: usedPersistedResultsFallback,
     usedRankFilter: false,
     status: scanRow?.status,
     completionReason: scanRow?.completion_reason,

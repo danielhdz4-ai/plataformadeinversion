@@ -52,6 +52,24 @@ export async function GET() {
       { status: 500 }
     );
   }
+
+  const STALE_SCAN_MS = 10 * 60 * 1000;
+  const now = Date.now();
+  for (const row of data ?? []) {
+    const st = String(row.status ?? "");
+    if (st !== "pending" && st !== "running") continue;
+    const created = row.created_at ? Date.parse(String(row.created_at)) : NaN;
+    if (!Number.isFinite(created) || now - created <= STALE_SCAN_MS) continue;
+    await supabase
+      .from("scans")
+      .update({
+        status: "failed",
+        completion_reason: "stale_timeout",
+      })
+      .eq("id", row.id as string)
+      .eq("user_id", auth.user.id);
+    (row as { status?: string }).status = "failed";
+  }
   const ids = (data ?? []).map((s) => s.id as string);
   const counts = new Map<string, number>();
   if (ids.length) {
@@ -68,6 +86,7 @@ export async function GET() {
       status: s.status as string,
       operation: s.operation as string,
       createdAt: s.created_at as string,
+      created_at: s.created_at as string,
       resultsCount: counts.get(s.id as string) ?? 0,
       radiusKm: typeof filters.radiusKm === "number" ? filters.radiusKm : null,
       placeLabel: typeof filters.placeLabel === "string" ? filters.placeLabel : null,

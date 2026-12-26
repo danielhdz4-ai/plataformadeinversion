@@ -11,6 +11,11 @@ import { publicDbError } from "@/lib/ops/db-api-errors";
 import { shouldFilterFeedByListable } from "@/lib/listing/listable-column-ready";
 import { getListingPublicViewForFicha } from "@/lib/listing/get-listing-public-view";
 import { showcaseRowToListingRecord } from "@/lib/listing/showcase-parity";
+import {
+  displayDiscountFromShowcaseRow,
+  displayRoiFromShowcaseRow,
+} from "@/lib/listing/showcase-surface-policy";
+import type { FeedShowcaseRow } from "@/lib/opportunities/feed-showcase-row";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -139,14 +144,29 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
   // Paridad G12 (feed_showcase ↔ ficha): si la fila está en el escaparate, sus valores
   // precalculados son la fuente de verdad de score/descuento/ROI/renta.
-  const showcaseParity = showcaseRow
+  const showcaseAsFeed = showcaseRow as FeedShowcaseRow | null;
+  const showcaseParity = showcaseAsFeed
     ? {
-        score: showcaseRow.score != null ? Number(showcaseRow.score) : null,
-        discountPct: showcaseRow.discount_pct != null ? Number(showcaseRow.discount_pct) : null,
-        roi: showcaseRow.roi_gross != null ? Number(showcaseRow.roi_gross) : null,
-        rentEst: showcaseRow.rent_est != null ? Number(showcaseRow.rent_est) : null,
+        score: showcaseAsFeed.score != null ? Number(showcaseAsFeed.score) : null,
+        discountPct: displayDiscountFromShowcaseRow(showcaseAsFeed),
+        roi: displayRoiFromShowcaseRow(showcaseAsFeed),
+        rentEst: showcaseAsFeed.rent_est != null ? Number(showcaseAsFeed.rent_est) : null,
+        valuationMid:
+          showcaseAsFeed.valuation_mid != null ? Number(showcaseAsFeed.valuation_mid) : null,
       }
     : null;
+
+  const publicView = {
+    score: showcaseParity?.score ?? canonical?.view.score ?? null,
+    roi: showcaseParity?.roi ?? canonical?.view.roi ?? null,
+    rentEst: showcaseParity?.rentEst ?? canonical?.view.rentEst ?? null,
+    discountPct: showcaseParity?.discountPct ?? canonical?.view.discountPct ?? null,
+    valuationMid: showcaseParity?.valuationMid ?? canonical?.view.valuationMid ?? null,
+    discountVerified: canonical?.view.discountVerified ?? false,
+    engineVersion: canonical?.view.engineVersion ?? null,
+    dataConfidence: canonical?.view.dataConfidence ?? null,
+    opportunity: canonical?.fichaOpportunity ?? null,
+  };
 
   const payload = {
     ...data,
@@ -155,17 +175,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     enrichment: enrich,
     notary,
     officialMarket: official,
-    publicView: {
-      score: showcaseParity?.score ?? canonical?.view.score ?? null,
-      roi: showcaseParity?.roi ?? canonical?.view.roi ?? null,
-      rentEst: showcaseParity?.rentEst ?? canonical?.view.rentEst ?? null,
-      discountPct: showcaseParity?.discountPct ?? canonical?.view.discountPct ?? null,
-      valuationMid: canonical?.view.valuationMid ?? null,
-      discountVerified: canonical?.view.discountVerified ?? false,
-      engineVersion: canonical?.view.engineVersion ?? null,
-      dataConfidence: canonical?.view.dataConfidence ?? null,
-      opportunity: canonical?.fichaOpportunity ?? null,
-    },
+    publicView,
+    opportunity_score: publicView.score,
+    opportunity_discount_pct: publicView.discountPct,
+    opportunity_valuation_mid: publicView.valuationMid,
   };
   return NextResponse.json(
     redactSourceUrl(payload as { source_url?: string | null }, ent)

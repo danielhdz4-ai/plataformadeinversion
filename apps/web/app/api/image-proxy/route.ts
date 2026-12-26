@@ -1,36 +1,57 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const ALLOW_SUFFIX = [
+/** Hosts exactos (sin comodines tipo *.cloudfront.net). */
+const ALLOWED_HOSTS = new Set([
   "pisos.com",
+  "www.pisos.com",
   "kelify.com",
+  "www.kelify.com",
   "static.pisos.com",
   "images.pisos.com",
   "img.pisos.com",
   "hipoges.azureedge.net",
   "hipoges.com",
+  "www.hipoges.com",
   "cdnsolvproep.solvia.es",
   "solvia.es",
+  "www.solvia.es",
   "static.fotocasa.es",
   "frtassets.fotocasa.es",
   "fotocasa.es",
+  "www.fotocasa.es",
   "assets.gw.habitaclia.com",
   "habitaclia.com",
+  "www.habitaclia.com",
   "altamirainmuebles.com",
+  "www.altamirainmuebles.com",
   "servihabitat.com",
+  "www.servihabitat.com",
   "idealista.com",
-  "idealista.static",
   "idealista.es",
+  "www.idealista.com",
+  "www.idealista.es",
   "images.idealista.com",
-  "cloudfront.net",
-  "azureedge.net",
-];
+  "img3.idealista.com",
+  "img4.idealista.com",
+]);
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+function isBlockedHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (h === "localhost" || h.endsWith(".localhost")) return true;
+  if (h === "127.0.0.1" || h.startsWith("127.")) return true;
+  if (h === "169.254.169.254" || h.startsWith("169.254.")) return true;
+  if (h === "::1" || h === "0.0.0.0") return true;
+  if (/^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\./.test(h)) return true;
+  return false;
+}
+
 function allowed(u: URL) {
   if (u.protocol !== "https:" && u.protocol !== "http:") return false;
-  return ALLOW_SUFFIX.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
+  if (isBlockedHost(u.hostname)) return false;
+  return ALLOWED_HOSTS.has(u.hostname.toLowerCase());
 }
 
 function refererFor(hostname: string): string {
