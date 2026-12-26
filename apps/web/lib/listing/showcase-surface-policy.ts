@@ -28,6 +28,23 @@ export function displayRoiFromShowcaseRow(row: FeedShowcaseRow): number | null {
   return roi;
 }
 
+const SHOWCASE_MIN_DISPLAY_DISCOUNT = 4;
+
+/** Descuento implícito frente a la valoración mostrada (única fuente para UI pública). */
+export function impliedDiscountFromValuation(price: number, valuationMid: number): number | null {
+  if (!Number.isFinite(price) || !Number.isFinite(valuationMid) || valuationMid <= 0) return null;
+  const implied = ((valuationMid - price) / valuationMid) * 100;
+  if (!Number.isFinite(implied) || implied <= 0) return null;
+  return Math.round(implied * 10) / 10;
+}
+
+export function displayDiscountFromShowcaseRow(row: FeedShowcaseRow): number | null {
+  const price = Number(row.price);
+  const val = row.valuation_mid != null ? Number(row.valuation_mid) : null;
+  if (val == null || val <= 0) return null;
+  return impliedDiscountFromValuation(price, val);
+}
+
 export function discountCoherentWithValuation(
   price: number,
   valuationMid: number,
@@ -36,7 +53,8 @@ export function discountCoherentWithValuation(
 ): boolean {
   if (!Number.isFinite(price) || !Number.isFinite(valuationMid) || valuationMid <= 0) return false;
   if (!Number.isFinite(discountPct)) return false;
-  const implied = ((valuationMid - price) / valuationMid) * 100;
+  const implied = impliedDiscountFromValuation(price, valuationMid);
+  if (implied == null) return false;
   return Math.abs(implied - discountPct) <= tolerancePts;
 }
 
@@ -77,11 +95,11 @@ export function passesShowcaseSurfacePolicy(
     return false;
   }
 
-  if (row.discount_pct == null || Number(row.discount_pct) <= 0) return false;
-  if (row.valuation_mid == null || Number(row.valuation_mid) <= 0) return false;
-  if (!discountCoherentWithValuation(price, Number(row.valuation_mid), Number(row.discount_pct))) {
-    return false;
-  }
+  const displayDiscount = displayDiscountFromShowcaseRow(row);
+  if (displayDiscount == null || displayDiscount < SHOWCASE_MIN_DISPLAY_DISCOUNT) return false;
+  const storedDiscount = row.discount_pct != null ? Number(row.discount_pct) : null;
+  // Conservador en BD puede ser menor; nunca publicar un % por encima del implícito con la valoración.
+  if (storedDiscount != null && storedDiscount > displayDiscount + 1.5) return false;
 
   if (!(row.thumbnail_url ?? "").trim()) return false;
 

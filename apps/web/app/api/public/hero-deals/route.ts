@@ -1,6 +1,9 @@
 import { cleanListingTitle } from "@/lib/listing/display-title";
 import { isResidentialPropertyKind } from "@/lib/listing/residential-kind";
-import { displayRoiFromShowcaseRow } from "@/lib/listing/showcase-surface-policy";
+import {
+  displayDiscountFromShowcaseRow,
+  displayRoiFromShowcaseRow,
+} from "@/lib/listing/showcase-surface-policy";
 import { applyCdnCacheHeaders, CDN_PUBLIC_MEDIUM } from "@/lib/api/cdn-cache";
 import { loadVerifiedShowcaseSurfaceRows } from "@/lib/opportunities/load-verified-showcase-surface.server";
 import { NextResponse } from "next/server";
@@ -27,6 +30,7 @@ export async function GET() {
     .slice(0, HERO_LIMIT)
     .map((r) => {
       const roi = displayRoiFromShowcaseRow(r);
+      const discountPct = displayDiscountFromShowcaseRow(r);
       return {
         id: String(r.listing_id),
         title: cleanListingTitle((r.title as string) ?? "", r.property_kind as string | null),
@@ -37,7 +41,7 @@ export async function GET() {
         sourcePortal: (r.source_portal as string) ?? null,
         bedrooms: (r.bedrooms as number) ?? null,
         sqm: (r.sqm as number) ?? null,
-        discountPct: r.discount_pct != null ? Number(r.discount_pct) : null,
+        discountPct,
         valuationMid: r.valuation_mid != null ? Number(r.valuation_mid) : null,
         roiGross: roi,
         discountVerified: true,

@@ -21,7 +21,11 @@ import {
   PLACEHOLDER_ROUND_PRICES,
   portalPriceRepeatCount,
 } from "@/lib/listing/price-suspect";
-import { displayRoiFromShowcaseRow, passesShowcaseSurfacePolicy } from "@/lib/listing/showcase-surface-policy";
+import {
+  displayDiscountFromShowcaseRow,
+  displayRoiFromShowcaseRow,
+  passesShowcaseSurfacePolicy,
+} from "@/lib/listing/showcase-surface-policy";
 import { loadVerifiedShowcaseSurfaceRows } from "@/lib/opportunities/load-verified-showcase-surface.server";
 import type { FeedShowcaseRow } from "@/lib/opportunities/feed-showcase-row";
 import { FEED_LIMIT_MAX } from "@/lib/api/parse-feed-limit";
@@ -104,7 +108,7 @@ function showcaseRowToCholloListingRow(r: FeedShowcaseRow): Row {
     scraped_at: r.scraped_at,
     property_kind: r.property_kind,
     opportunity_score: r.score ?? r.engine_score,
-    opportunity_discount_pct: r.discount_pct,
+    opportunity_discount_pct: displayDiscountFromShowcaseRow(r) ?? r.discount_pct,
     opportunity_discount_verified: true,
     listing_investment: {
       rent_est: r.rent_est,

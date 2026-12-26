@@ -2,6 +2,7 @@ import { CDN_PUBLIC_MEDIUM, CDN_PAID_PRIVATE } from "@/lib/api/cdn-cache";
 import { cleanListingTitle, resolveListingPropertyKind } from "@/lib/listing/display-title";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
+import { displayDiscountFromShowcaseRow } from "@/lib/listing/showcase-surface-policy";
 import type { OpportunityFeedListingCard } from "@/lib/opportunities/listing-row-to-feed-card";
 
 export const FEED_SHOWCASE_SELECT =
@@ -75,7 +76,9 @@ export function feedShowcaseRowToCard(row: FeedShowcaseRow): OpportunityFeedList
     roi,
     rentEst: rent,
     rentConfidence: row.rent_confidence ?? null,
-    discountPct: row.discount_pct != null ? Number(row.discount_pct) : null,
+    discountPct:
+      displayDiscountFromShowcaseRow(row) ??
+      (row.discount_pct != null ? Number(row.discount_pct) : null),
     valuationMid: row.valuation_mid != null ? Number(row.valuation_mid) : null,
     score,
     engineScore,

@@ -54,9 +54,14 @@ function checkItem(label, item, showcase) {
   if (roi != null && Number(roi) > ROI_CAP + 0.001) issues.push(`roi_above_cap_${roi}`);
   if (synthetic780(roi)) issues.push(`roi_synthetic_780_${roi}`);
   const price = Number(item.price);
-  const disc = item.discountPct != null ? Number(item.discountPct) : Number(row?.discount_pct);
   const val = item.valuationMid != null ? Number(item.valuationMid) : Number(row?.valuation_mid);
-  if (!discountOk(price, val, disc)) issues.push("discount_valuation_mismatch");
+  const disc =
+    item.discountPct != null
+      ? Number(item.discountPct)
+      : val > 0
+        ? ((val - price) / val) * 100
+        : null;
+  if (disc == null || !discountOk(price, val, disc)) issues.push("discount_valuation_mismatch");
   return { id, label, ok: issues.length === 0, issues };
 }
 
