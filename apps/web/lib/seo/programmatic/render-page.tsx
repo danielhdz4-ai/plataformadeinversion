@@ -109,22 +109,6 @@ export async function renderProgrammaticPage(path: string) {
       related.push({ href, title: "Pisos rentables" });
     }
   }
-  if (page.kind !== "pisos-baratos-precio" && page.municipio) {
-    for (const priceMax of [100_000, 150_000, 200_000] as const) {
-      const href = `/pisos-baratos/${page.provincia}/${page.municipio}/menos-de-${priceMax}`;
-      if (!keepLink(href)) continue;
-      const bandPage = await getProgrammaticPageByPath(href);
-      if (!bandPage) continue;
-      const bandData = await loadProgrammaticPageData(bandPage);
-      if (!bandData.qualifies) continue;
-      related.push({
-        href,
-        title: `Menos de ${priceMax.toLocaleString("es-ES")} €`,
-      });
-      break;
-    }
-  }
-
   const props: ProgrammaticLandingProps = {
     path,
     title: copy.title,

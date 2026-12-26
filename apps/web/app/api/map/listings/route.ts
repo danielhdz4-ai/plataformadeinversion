@@ -284,7 +284,7 @@ export async function GET(req: NextRequest) {
         const invMeta = await fetchListingRowsInChunks<
           Pick<ListingMetaRow, "id" | "listing_investment">
         >(
-          supabase,
+          createAdminClient(),
           "listings",
           "id, listing_investment(rent_est, rent_confidence, comparables_count)",
           rows.map((row) => row.id)
@@ -504,6 +504,33 @@ export async function GET(req: NextRequest) {
   const droppedDuplicate = scanFeatures.length - firmDeduped.length;
 
   let interleaved = interleaveByPortal(firmDeduped, (f) => f.source);
+
+  if (!keepNoRoi && interleaved.length === 0 && beforeQuality.length > 0) {
+    const rescue = beforeQuality.filter(
+      (f) =>
+        f.roi != null &&
+        Number.isFinite(f.roi) &&
+        f.roi > 0 &&
+        f.roi <= 7.8 &&
+        f.rentEst != null &&
+        Number.isFinite(f.rentEst) &&
+        f.rentEst >= 150
+    );
+    if (rescue.length > 0) {
+      interleaved = interleaveByPortal(
+        dedupeByListingFirm(
+          rescue.map((f) => ({
+            ...f,
+            city: f.city,
+            price: f.price,
+            sqm: f.sqm,
+            bedrooms: f.bedrooms,
+          }))
+        ).slice(0, MAP_LISTINGS_LIMIT),
+        (f) => f.source
+      );
+    }
+  }
 
   const mapFilters = mapFiltersEarly;
   if (mapFilters) {
