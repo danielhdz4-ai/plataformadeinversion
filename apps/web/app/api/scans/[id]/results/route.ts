@@ -197,7 +197,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     listingsById = new Map(rows.map((l) => [l.id, l as unknown as ListingPayload]));
   }
 
-  const mapRankedToDisplay = (skipScanFilters: boolean) =>
+  const mapRankedToDisplay = (opts: { skipScanFilters: boolean; skipQualityGate: boolean }) =>
     ranked
       .map((row) => {
         const listing = listingsById.get(row.listing_id as string);
@@ -220,6 +220,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         const rentEst =
           inv?.rent_est != null ? Number(inv.rent_est) : row.rent_est != null ? Number(row.rent_est) : null;
         if (
+          !opts.skipQualityGate &&
           !passesMapPinQualityGate({
             roi,
             rentEst,
@@ -230,7 +231,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
           return null;
         }
         if (
-          !skipScanFilters &&
+          !opts.skipScanFilters &&
           !forMapOnly &&
           !listingMatchesScanFilters(
             {
@@ -257,7 +258,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       })
       .filter(Boolean);
 
-  let displayResults = mapRankedToDisplay(false);
+  let displayResults = mapRankedToDisplay({ skipScanFilters: false, skipQualityGate: false });
   let usedPersistedResultsFallback = false;
   if (
     !forMapOnly &&
@@ -266,7 +267,17 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     ranked.length > 0 &&
     displayResults.length === 0
   ) {
-    displayResults = mapRankedToDisplay(true);
+    displayResults = mapRankedToDisplay({ skipScanFilters: true, skipQualityGate: false });
+    usedPersistedResultsFallback = displayResults.length > 0;
+  }
+  if (
+    !forMapOnly &&
+    scanCompleted &&
+    resultTotal > 0 &&
+    ranked.length > 0 &&
+    displayResults.length === 0
+  ) {
+    displayResults = mapRankedToDisplay({ skipScanFilters: true, skipQualityGate: true });
     usedPersistedResultsFallback = displayResults.length > 0;
   }
 
