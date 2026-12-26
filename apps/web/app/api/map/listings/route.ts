@@ -75,11 +75,21 @@ export async function GET(req: NextRequest) {
   const minLat = Number(p.get("minLat"));
   const maxLng = Number(p.get("maxLng"));
   const maxLat = Number(p.get("maxLat"));
-  const zoom = p.get("zoom") != null ? Number(p.get("zoom")) : null;
+  const zoomParam = p.get("zoom") != null ? Number(p.get("zoom")) : null;
   const cpHint = p.get("cp")?.trim();
   if ([minLng, minLat, maxLng, maxLat].some((n) => Number.isNaN(n))) {
     return NextResponse.json({ error: "Invalid bbox", code: "VALIDATION" }, { status: 400 });
   }
+
+  const spanLng = Math.abs(maxLng - minLng);
+  const spanLat = Math.abs(maxLat - minLat);
+  /** Puerta QA y clientes sin `zoom`: bbox urbano ≈ misma clave que precálculo (zoom 14). */
+  const zoom =
+    zoomParam != null && Number.isFinite(zoomParam)
+      ? zoomParam
+      : !cpHint && spanLng <= 0.35 && spanLat <= 0.25
+        ? 14
+        : null;
 
   const bboxKey = `${minLng.toFixed(3)},${minLat.toFixed(3)},${maxLng.toFixed(3)},${maxLat.toFixed(3)},${zoom ?? ""},${cpHint ?? ""},${p.toString()}`;
   const cachedBbox = bboxResponseCache.get(bboxKey);
