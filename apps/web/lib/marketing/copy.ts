@@ -216,7 +216,7 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "¿Cuál es la diferencia entre Starter y Plus?",
-    a: "Starter da acceso al escaparate completo, fichas con score desglosado, 15 scans al mes, 100 guardados, 3 alertas y 10 análisis con IA al mes. Plus añade scans ilimitados, guardados y alertas ilimitados y diarios, histórico de precios, alquiler por habitaciones, datos por sección censal en detalle, CRM ligero e informe PDF.",
+    a: "Starter da acceso al escaparate completo, fichas con score desglosado, 15 scans al mes, 100 guardados, 3 alertas y 10 análisis con IA al mes. Plus añade scans ilimitados, guardados y alertas ilimitados, evolución de valoración en ficha, alquiler por habitaciones y datos por sección censal cuando hay fuente INE.",
   },
   {
     q: "¿Puedo cancelar cuando quiera?",

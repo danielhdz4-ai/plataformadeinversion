@@ -275,6 +275,40 @@ export async function GET(req: NextRequest) {
         listing_investment: null,
       });
     }
+    const needsInv = rows.some((row) => {
+      const conf = String(row.rent_confidence ?? "").trim();
+      return conf === "" || row.rent_est == null;
+    });
+    if (needsInv) {
+      try {
+        const invMeta = await fetchListingRowsInChunks<
+          Pick<ListingMetaRow, "id" | "listing_investment">
+        >(
+          supabase,
+          "listings",
+          "id, listing_investment(rent_est, rent_confidence, comparables_count)",
+          rows.map((row) => row.id)
+        );
+        for (const m of invMeta) {
+          const prev = metaMap.get(m.id);
+          if (!prev) continue;
+          const inv = Array.isArray(m.listing_investment)
+            ? m.listing_investment[0]
+            : m.listing_investment;
+          metaMap.set(m.id, {
+            ...prev,
+            rent_est: prev.rent_est ?? (inv?.rent_est != null ? Number(inv.rent_est) : null),
+            rent_confidence: prev.rent_confidence ?? inv?.rent_confidence ?? null,
+            comparables_count:
+              prev.comparables_count ??
+              (inv?.comparables_count != null ? Number(inv.comparables_count) : null),
+            listing_investment: m.listing_investment,
+          });
+        }
+      } catch {
+        /* best-effort */
+      }
+    }
   } else if (rows.length > 0) {
     try {
       const meta = await fetchListingRowsInChunks<ListingMetaRow>(

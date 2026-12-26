@@ -8,7 +8,7 @@ import { RelatedLinks } from "@/components/marketing/RelatedLinks";
 import { OpportunityCard, type OpportunityCardData } from "@/components/ui/OpportunityCard";
 import { collectionPageLd } from "@/lib/seo/programmatic/collection-ld";
 import type { MunicipioStats } from "@/lib/seo/programmatic/page-data";
-import { breadcrumbLd, faqLd } from "@/lib/seo";
+import { breadcrumbLd } from "@/lib/seo";
 import Link from "next/link";
 
 export type ProgrammaticLandingProps = {
@@ -66,7 +66,6 @@ export function ProgrammaticMunicipioLanding(props: ProgrammaticLandingProps) {
           }),
         ]}
       />
-      {props.faq.length > 0 ? <JsonLd data={faqLd(props.faq, props.path)} /> : null}
       <PageHero
         eyebrow={props.eyebrow}
         title={props.heroTitle}

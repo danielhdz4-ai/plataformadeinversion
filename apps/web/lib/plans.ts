@@ -63,8 +63,8 @@ export const PLAN_ROW_LABELS: Record<PlanRowKey, string> = {
   rooms: "Alquiler por habitaciones",
   ai: "Análisis IA del anuncio",
   census: "Datos notariales / INE por sección censal",
-  crm: "CRM ligero de seguimiento",
-  pdf: "Informe PDF",
+  crm: "Seguimiento de contactos",
+  pdf: "Exportación de ficha",
 };
 
 export const PLAN_ROW_ORDER: PlanRowKey[] = [
@@ -188,7 +188,7 @@ export const PLANS: Record<PlanId, Plan> = {
     },
     rows: {
       showcase: "Completo",
-      detail: "Completa + histórico de precios",
+      detail: "Completa con evolución de valoración",
       scans: "Ilimitados",
       calculator: "Completa + escenarios guardados",
       saved: "Ilimitados",

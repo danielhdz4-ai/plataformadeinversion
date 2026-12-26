@@ -28,7 +28,7 @@ export function buildProgrammaticIntro(opts: {
 
   if (kind === "oportunidades-municipio") {
     paras.push(
-      `En ${municipioName} (${provinceName}) el radar tiene hoy ${n} oportunidades verificadas en vitrina: anuncios con descuento contrastado, renta estimada y score del motor v2, no un volcado bruto de portales.`
+      `En ${municipioName} (${provinceName}) el radar tiene hoy ${n} oportunidades verificadas en vitrina: anuncios con descuento contrastado, renta estimada y score unificado, no un volcado bruto de portales.`
     );
     if (discount && roi) {
       paras.push(
@@ -42,7 +42,7 @@ export function buildProgrammaticIntro(opts: {
     }
     if (stats.bankSharePct != null && stats.portalSharePct != null) {
       paras.push(
-        `La mezcla actual: aproximadamente ${stats.bankSharePct} % procede de servicers o banca y ${stats.portalSharePct} % de portales generalistas, siempre filtrados por confianza ≥ B y foto verificable.`
+        `La mezcla actual: aproximadamente ${stats.bankSharePct} % procede de servicers o banca y ${stats.portalSharePct} % de portales generalistas, siempre con foto verificable y datos de renta trazables.`
       );
     }
     return paras;
@@ -98,7 +98,7 @@ export function buildProgrammaticFaq(opts: {
   const base = [
     {
       q: `¿De dónde salen los números de ${municipioName}?`,
-      a: "Del escaparate feed_showcase: mismas filas que la app de Oportunidades, con motor v2 verificado y confianza A o B. No mezclamos anuncios sin valoración ni fotos dudosas.",
+      a: "Del mismo escaparate que la app de Oportunidades: filas verificadas con valoración y renta contrastada. No mezclamos anuncios sin valoración ni fotos dudosas.",
     },
     {
       q: "¿Puedo ver el anuncio original?",
