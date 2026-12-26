@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AppScrollPage } from "@/components/app/AppScrollPage";
+import { AdminScrollPage } from "@/components/admin/AdminScrollPage";
+import Link from "next/link";
 
 const OWNER_STATUSES = [
   "nuevo",
@@ -200,8 +201,11 @@ export default function AdminLeadsPage() {
   }
 
   return (
-    <AppScrollPage>
-      <h1 className="text-2xl font-bold text-ink">Leads — captación</h1>
+    <AdminScrollPage>
+      <Link href="/admin" className="text-xs text-lime underline">
+        ← Resumen
+      </Link>
+      <h1 className="mt-2 text-2xl font-bold text-ink">Leads — captación</h1>
       <p className="mt-2 text-sm text-ink-muted">Solo administración. Presentación manual a inversores.</p>
 
       <div className="mt-6 flex flex-wrap items-end gap-4">
@@ -381,6 +385,6 @@ export default function AdminLeadsPage() {
           </tbody>
         </table>
       </div>
-    </AppScrollPage>
+    </AdminScrollPage>
   );
 }

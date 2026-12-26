@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AppScrollPage } from "@/components/app/AppScrollPage";
+import { AdminScrollPage } from "@/components/admin/AdminScrollPage";
 import type { ClientFilter } from "@/lib/admin/client-segments";
 
 type ApiClient = {
@@ -155,11 +155,11 @@ export default function AdminClientsPage() {
   );
 
   return (
-    <AppScrollPage>
+    <AdminScrollPage>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link href="/app/admin" className="text-xs text-lime underline">
-            ← Administración
+          <Link href="/admin" className="text-xs text-lime underline">
+            ← Resumen
           </Link>
           <h1 className="mt-2 text-2xl font-bold text-ink">Clientes</h1>
           <p className="mt-2 text-sm text-ink-muted">
@@ -340,6 +340,6 @@ export default function AdminClientsPage() {
           </tbody>
         </table>
       </div>
-    </AppScrollPage>
+    </AdminScrollPage>
   );
 }

@@ -8,7 +8,11 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@pi/roi-engine", "@pi/db-types"],
   outputFileTracingRoot: root,
   async redirects() {
-    return [{ source: "/login", destination: "/iniciar-sesion", permanent: true }];
+    return [
+      { source: "/login", destination: "/iniciar-sesion", permanent: true },
+      { source: "/app/admin", destination: "/admin", permanent: false },
+      { source: "/app/admin/:path*", destination: "/admin/:path*", permanent: false },
+    ];
   },
   images: {
     unoptimized: true,

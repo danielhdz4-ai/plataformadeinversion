@@ -25,7 +25,10 @@ export async function middleware(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
   if (!supabaseUrl || !supabaseAnon) {
-    if (request.nextUrl.pathname.startsWith("/app") && !isOpenAccess()) {
+    if (
+      (request.nextUrl.pathname.startsWith("/app") || request.nextUrl.pathname.startsWith("/admin")) &&
+      !isOpenAccess()
+    ) {
       const url = request.nextUrl.clone();
       url.pathname = "/iniciar-sesion";
       return NextResponse.redirect(url);
@@ -55,7 +58,10 @@ export async function middleware(request: NextRequest) {
     const sub = data?.claims?.sub;
     user = typeof sub === "string" ? { id: sub } : null;
   } catch {
-    if (!isOpenAccess() && request.nextUrl.pathname.startsWith("/app")) {
+    if (
+      !isOpenAccess() &&
+      (request.nextUrl.pathname.startsWith("/app") || request.nextUrl.pathname.startsWith("/admin"))
+    ) {
       const url = request.nextUrl.clone();
       url.pathname = "/iniciar-sesion";
       return NextResponse.redirect(url);
@@ -63,7 +69,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  if (request.nextUrl.pathname.startsWith("/app") && !user && !isOpenAccess()) {
+  const needsAuth =
+    request.nextUrl.pathname.startsWith("/app") || request.nextUrl.pathname.startsWith("/admin");
+  if (needsAuth && !user && !isOpenAccess()) {
     const url = request.nextUrl.clone();
     url.pathname = "/iniciar-sesion";
     const returnTo = `${request.nextUrl.pathname}${request.nextUrl.search}`;
@@ -75,5 +83,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/api/map/:path*", "/api/scans", "/api/scans/:path*"],
+  matcher: ["/app/:path*", "/admin", "/admin/:path*", "/api/map/:path*", "/api/scans", "/api/scans/:path*"],
 };
