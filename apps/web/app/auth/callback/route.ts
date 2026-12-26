@@ -2,6 +2,7 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { postLoginPath } from "@/lib/auth-helpers";
 import { sendAccountWelcomeOnce } from "@/lib/email/account-welcome";
+import { notifyAdminNewSignupOnce } from "@/lib/email/notify-admin-new-signup";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -37,9 +38,9 @@ export async function GET(request: Request) {
 
   if (userId) {
     try {
-      await sendAccountWelcomeOnce(userId);
+      await Promise.all([sendAccountWelcomeOnce(userId), notifyAdminNewSignupOnce(userId)]);
     } catch (e) {
-      console.warn("[auth] welcome email", e);
+      console.warn("[auth] post-signup emails", e);
     }
   }
 

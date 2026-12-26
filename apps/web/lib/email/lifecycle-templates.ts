@@ -144,6 +144,43 @@ export function ownerLeadOpsEmail(fields: Record<string, unknown>) {
   return { subject, html: emailLayout({ title: subject, preheader: "Lead desde /vender", body }) };
 }
 
+/** Aviso interno: nuevo registro de cliente (correo real). */
+export function adminNewSignupEmail(opts: {
+  email: string;
+  name?: string;
+  planIntent?: string | null;
+  createdAt?: string;
+  provider?: string | null;
+}) {
+  const subject = `[Cliente nuevo] ${opts.email}`;
+  const when = opts.createdAt
+    ? new Date(opts.createdAt).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })
+    : "—";
+  const rows = [
+    ["Correo", opts.email],
+    ["Nombre", opts.name?.trim() || "—"],
+    ["Plan al registrarse", opts.planIntent?.trim() || "Gratis"],
+    ["Alta", when],
+    ["Proveedor", opts.provider || "email"],
+  ]
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:8px 12px 8px 0;font-weight:700;vertical-align:top;color:${EMAIL_BRAND.muted};font-size:12px;text-transform:uppercase">${escapeHtml(k)}</td><td style="padding:8px 0;font-size:14px">${escapeHtml(v)}</td></tr>`,
+    )
+    .join("");
+  const body = `
+    ${emailHeroEyebrow("Nuevo registro")}
+    ${emailHeading("Cliente real registrado", "Un usuario ha creado cuenta en Radar Inversión (excluye probes QA).")}
+    <table role="presentation" style="margin-top:12px;width:100%">${rows}</table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:16px 0 4px">
+      ${emailButton(`${EMAIL_BRAND.site}/admin/clientes`, "Ver consola admin")}
+    </td></tr></table>`;
+  return {
+    subject,
+    html: emailLayout({ title: subject, preheader: `Nuevo cliente: ${opts.email}`, body }),
+  };
+}
+
 export function investorLeadOpsEmail(fields: Record<string, unknown>) {
   const rows = Object.entries(fields)
     .filter(([, v]) => v != null && v !== "")
