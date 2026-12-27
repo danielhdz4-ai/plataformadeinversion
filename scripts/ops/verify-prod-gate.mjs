@@ -11,7 +11,8 @@
  *   PLUS_COOKIE                    cabecera Cookie completa de una sesión Plus (DevTools > Application > Cookies,
  *                                  o Network > cualquier /api/* > Request Headers > cookie). Sin ella se saltan los checks con sesión.
  *   NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY   para el check de bloqueo anónimo
- *   FEED_MIN (def. 90) · DISC_MIN (def. 5) · ROI_CAP (def. 7.8) · MAP_COLD_FAIL_MS (def. 20000)
+ *   FEED_MIN (def. 300) · FEED_PORTAL_MAX_PCT (def. 60) · CHOLLOS_MIN (def. 15)
+ *   DISC_MIN (def. 5) · ROI_CAP (def. 7.8) · MAP_COLD_FAIL_MS (def. 20000)
  *   ALLOW_COPY=1                   desactiva el check de copy de planes
  *
  * Salida: tabla PASS/WARN/FAIL/SKIP y código de salida 1 si hay algún FAIL.
@@ -22,7 +23,9 @@ const SITE = (process.env.SITE_URL || 'https://radarinversion.com').replace(/\/$
 const COOKIE = process.env.PLUS_COOKIE || '';
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-const FEED_MIN = Number(process.env.FEED_MIN || 90);
+const FEED_MIN = Number(process.env.FEED_MIN || 300);
+const FEED_PORTAL_MAX_PCT = Number(process.env.FEED_PORTAL_MAX_PCT || 60);
+const CHOLLOS_MIN = Number(process.env.CHOLLOS_MIN || 15);
 const DISC_MIN = Number(process.env.DISC_MIN || 5);
 const ROI_CAP = Number(process.env.ROI_CAP || 7.8);
 const MAP_COLD_FAIL_MS = Number(process.env.MAP_COLD_FAIL_MS || 20000);
@@ -101,7 +104,10 @@ async function checkFeed() {
   const items = [...feed.map.values()];
   const dupes = feed.items.length - items.length;
   feed.plan === 'plus' ? pass('B1 plan', 'plan: plus') : fail('B1 plan', `plan=${feed.plan} (la sesión no es Plus o la caché sirvió la respuesta free)`);
-  items.length >= FEED_MIN ? pass('B2 tamaño', `${items.length} inmuebles únicos (total API ${feed.total})`) : fail('B2 tamaño', `${items.length} < FEED_MIN ${FEED_MIN}`);
+  const qualified = feed.total ?? items.length;
+  qualified >= FEED_MIN
+    ? pass('B2 tamaño', `${items.length} inmuebles únicos (total API ${feed.total})`)
+    : fail('B2 tamaño', `verificados ${qualified} < FEED_MIN ${FEED_MIN} (items únicos ${items.length})`);
   dupes === 0 ? pass('B3 duplicados', '0 duplicados por id') : fail('B3 duplicados', `${dupes} duplicados`);
   if (feed.total !== null && feed.total !== items.length) warn('B3b total', `totalQualified=${feed.total} ≠ items únicos=${items.length}`);
 
@@ -124,7 +130,14 @@ async function checkFeed() {
 
   const byPortal = items.reduce((a, i) => ((a[i.sourcePortal] = (a[i.sourcePortal] || 0) + 1), a), {});
   const top = Math.max(...Object.values(byPortal));
-  pct(top, items.length) > 80 ? warn('B8 diversidad portales', `${pct(top, items.length)} % de un solo portal ${JSON.stringify(byPortal)}`) : pass('B8 diversidad portales', JSON.stringify(byPortal));
+  const topPct = pct(top, items.length);
+  if (items.length >= FEED_MIN && topPct > FEED_PORTAL_MAX_PCT) {
+    fail('B8 diversidad portales', `${topPct} % de un solo portal (máx ${FEED_PORTAL_MAX_PCT} % con ≥${FEED_MIN} verificados) ${JSON.stringify(byPortal)}`);
+  } else if (topPct > 80) {
+    warn('B8 diversidad portales', `${topPct} % de un solo portal ${JSON.stringify(byPortal)}`);
+  } else {
+    pass('B8 diversidad portales', JSON.stringify(byPortal));
+  }
   const sc = new Set(items.map((i) => i.score)).size;
   sc >= 12 ? pass('B9 scores distintos', `${sc} valores distintos`) : warn('B9 scores distintos', `solo ${sc} valores distintos`);
   const sorted = [...feed.msList].sort((a, b) => a - b);
@@ -186,7 +199,8 @@ async function checkHeroChollos() {
   const cj = ch.json(); const ci = (cj && (cj.items || cj)) || [];
   const notIn = ci.filter((c) => !feed.map.has(c.id));
   ci.length === 0 ? warn('D6 chollos', 'sin items') : notIn.length ? fail('D6 chollos en feed', `${notIn.length}/${ci.length} fuera del feed verificado`) : pass('D6 chollos en feed', `${ci.length}/${ci.length}`);
-  if (ci.length < 15) warn('D7 chollos volumen', `solo ${ci.length} chollos (poco para vender)`);
+  if (ci.length < CHOLLOS_MIN) fail('D7 chollos volumen', `solo ${ci.length} chollos (mínimo ${CHOLLOS_MIN})`);
+  else pass('D7 chollos volumen', `${ci.length} chollos`);
 }
 
 /* ───────── E. Filtros de servidor y contadores ───────── */

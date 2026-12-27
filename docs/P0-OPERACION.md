@@ -54,3 +54,27 @@ Mientras falle: valoraciones usan MIVAU VDP006 + `notary_stats` estimados (`es_e
 1. Run **Sync official CSV**.
 2. Run **Sync INE census** `08` luego `28`.
 3. Monitor **watch-penotariado** hasta verde → reactivar fetch notarial.
+
+## 5. Runbook datos → vitrina (`feed_showcase` v17)
+
+**Embudo por portal (sin tocar umbrales G2):**
+
+```bash
+node --env-file=.env.local scripts/ops/portal-g2-funnel.mjs
+```
+
+Etapas: activos → `is_listable` → `listing_analysis` v2-shadow-0.4.2 → confianza A/B → renta trazable → G2 verificado → filas `valid` v17 → cupo/dedupe/frescura → `feed_showcase.verified`.
+
+**Cuello típico hoy:** Fotocasa concentra listables pero muchos caen en `discount_verified=false` (notariado/INE por CP) o en `valid` v17 (descuento &lt;8 % sin ROI≥6 con ≥3 comps). Idealista/habitaclia con 0 activos = sin ingestión CI. Pisos.com: activos altos pero `is_listable` casi cero (`sqm`, `discount`, `valuation`, `rent_basis`).
+
+**Ciclo de impacto (coste cero):**
+
+1. `ENGINE_V2=1 node --env-file=.env.local scripts/jobs/backfill-engine-v2-listables.mjs --limit=500` (prioriza `ENGINE_BACKFILL_PORTALS=fotocasa,...`).
+2. `ENGINE_V2=1 node --env-file=.env.local scripts/jobs/analyze-listings-shadow-pages.mjs` (recencia).
+3. `node scripts/jobs/bootstrap-notary-from-listings.mjs` / `sync-notary-estimated-all-cp.mjs` si faltan CP.
+4. `sync-listable` / tier1 scrapes (pisos + Fotocasa + habitaclia workflow `scrape-p1-portals.yml`).
+5. El backfill/shadow llaman `rpc('refresh_feed_showcase')` — **no SQL manual** si la migración v17 está aplicada.
+
+**Gate producción:** `pnpm verify:prod` — `FEED_MIN=300`, `CHOLLOS_MIN=15`, `FEED_PORTAL_MAX_PCT=60` (fail diversidad cuando hay ≥300 verificados). Siguiente escalón: `FEED_MIN=1000`.
+
+**SQL manual:** solo si `refresh_feed_showcase` no existe en prod o hay que aplicar una migración nueva; entonces pegar bloque en Supabase SQL Editor y registrar en `supabase/manual/p0-prod-sql-registry.md`.

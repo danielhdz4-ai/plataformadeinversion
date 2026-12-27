@@ -50,21 +50,58 @@ const supabase = createClient(url, key);
 
 const PAGE = 1000;
 
-async function fetchAllListableIds() {
+const PORTAL_RAW = {
+  kelify: ["kelify"],
+  servihabitat: ["servihabitat"],
+  fotocasa: ["fotocasa"],
+  "pisos.com": ["pisos_com", "pisos.com"],
+  idealista: ["idealista", "idealista.es"],
+  habitaclia: ["habitaclia"],
+};
+
+async function fetchListableIdsForPortals(portals) {
   const ids = [];
-  for (let off = 0; ; off += PAGE) {
-    const { data, error } = await supabase
-      .from("listings")
-      .select("id")
-      .eq("status", "active")
-      .eq("operation", "sale")
-      .eq("is_listable", true)
-      .order("scraped_at", { ascending: false })
-      .range(off, off + PAGE - 1);
-    if (error) throw error;
-    if (!data?.length) break;
-    ids.push(...data.map((r) => r.id));
-    if (data.length < PAGE) break;
+  for (const p of portals) {
+    const raw = PORTAL_RAW[p];
+    if (!raw?.length) continue;
+    for (let off = 0; ; off += PAGE) {
+      const { data, error } = await supabase
+        .from("listings")
+        .select("id")
+        .eq("status", "active")
+        .eq("operation", "sale")
+        .eq("is_listable", true)
+        .in("source_portal", raw)
+        .order("scraped_at", { ascending: false })
+        .range(off, off + PAGE - 1);
+      if (error) throw error;
+      if (!data?.length) break;
+      ids.push(...data.map((r) => r.id));
+      if (data.length < PAGE) break;
+    }
+  }
+  return ids;
+}
+
+async function fetchAllListableIds() {
+  const order = (process.env.ENGINE_BACKFILL_PORTALS ?? "fotocasa,kelify,servihabitat,pisos.com")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const ids = await fetchListableIdsForPortals(order);
+  if (ids.length >= maxIds) return ids;
+  const { data, error } = await supabase
+    .from("listings")
+    .select("id")
+    .eq("status", "active")
+    .eq("operation", "sale")
+    .eq("is_listable", true)
+    .order("scraped_at", { ascending: false })
+    .limit(PAGE * 4);
+  if (error) throw error;
+  const seen = new Set(ids);
+  for (const r of data ?? []) {
+    if (!seen.has(r.id)) ids.push(r.id);
   }
   return ids;
 }

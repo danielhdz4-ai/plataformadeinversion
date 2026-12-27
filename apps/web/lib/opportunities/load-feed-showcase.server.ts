@@ -33,14 +33,18 @@ function isMissingShowcase(message: string | undefined): boolean {
   return msg.includes("feed_showcase");
 }
 
-async function loadMeta(): Promise<{ listable: number | null; showcase: number | null }> {
+async function loadMeta(): Promise<{
+  listable: number | null;
+  showcase: number | null;
+  verified: number | null;
+}> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("feed_showcase_meta")
-    .select("listable_count, showcase_count")
+    .select("listable_count, showcase_count, verified_count")
     .eq("id", 1)
     .maybeSingle();
-  if (error || !data) return { listable: null, showcase: null };
+  if (error || !data) return { listable: null, showcase: null, verified: null };
   let showcase =
     data.showcase_count != null ? Number(data.showcase_count) : null;
   try {
@@ -56,8 +60,62 @@ async function loadMeta(): Promise<{ listable: number | null; showcase: number |
   return {
     listable: data.listable_count != null ? Number(data.listable_count) : null,
     showcase,
+    verified: data.verified_count != null ? Number(data.verified_count) : null,
   };
 }
+
+type ListingSeen = { scraped_at: string | null; last_seen_at: string | null };
+
+function rowSeenFresh(row: FeedShowcaseRow, seen: ListingSeen | undefined): boolean {
+  return listingSeenWithinShowcaseWindow(
+    seen?.scraped_at ?? row.scraped_at,
+    seen?.last_seen_at ?? null
+  );
+}
+
+async function loadListingSeenMap(ids: string[]): Promise<Map<string, ListingSeen>> {
+  const out = new Map<string, ListingSeen>();
+  if (!ids.length) return out;
+  const admin = createAdminClient();
+  const CHUNK = 50;
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const chunk = ids.slice(i, i + CHUNK);
+    const { data, error } = await admin
+      .from("listings")
+      .select("id, scraped_at, last_seen_at")
+      .in("id", chunk)
+      .eq("status", "active");
+    if (error) continue;
+    for (const r of data ?? []) {
+      out.set(String(r.id), {
+        scraped_at: r.scraped_at ?? null,
+        last_seen_at: r.last_seen_at ?? null,
+      });
+    }
+  }
+  return out;
+}
+
+/** Filas vitrina aún activas y navegables (alineado con `refresh_feed_showcase`). */
+export async function countNavigableShowcaseVerified(): Promise<number> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("feed_showcase")
+    .select(FEED_SHOWCASE_SELECT)
+    .eq("verified", true)
+    .order("rank", { ascending: true })
+    .limit(500);
+  if (error || !data?.length) return 0;
+  const rows = (data as FeedShowcaseRow[]).filter(isShowcaseRowAllowed);
+  const seenMap = await loadListingSeenMap(rows.map((r) => String(r.listing_id)));
+  return rows.filter((r) => rowSeenFresh(r, seenMap.get(String(r.listing_id)))).length;
+}
+
+const cachedNavigableVerified = unstable_cache(
+  countNavigableShowcaseVerified,
+  ["feed-showcase-navigable-verified-v1"],
+  { revalidate: 120 }
+);
 
 const cachedMeta = unstable_cache(loadMeta, ["feed-showcase-meta-v1"], { revalidate: 60 });
 
@@ -67,18 +125,18 @@ const SHOWCASE_MEM_MS = 120_000;
 /** Vitrina precalculada puede quedar desfasada tras `archive_stale_active_sales`. */
 async function filterStillActiveShowcaseRows(rows: FeedShowcaseRow[]): Promise<FeedShowcaseRow[]> {
   if (!rows.length) return rows;
-  const admin = createAdminClient();
-  const ids = rows.map((r) => r.listing_id);
-  const { data, error } = await admin.from("listings").select("id").in("id", ids).eq("status", "active");
-  if (error) return rows;
-  const live = new Set((data ?? []).map((r) => String(r.id)));
-  return rows.filter((r) => live.has(String(r.listing_id))).filter(isShowcaseRowAllowed);
+  const ids = rows.map((r) => String(r.listing_id));
+  const seenMap = await loadListingSeenMap(ids);
+  return rows
+    .filter((r) => seenMap.has(String(r.listing_id)))
+    .filter(isShowcaseRowAllowed)
+    .filter((r) => rowSeenFresh(r, seenMap.get(String(r.listing_id))));
 }
 
-async function loadShowcaseRows(limit: number, afterRank: number): Promise<FeedShowcaseRow[]> {
-  const memKey = `${afterRank}:${limit}`;
+async function loadShowcaseRowsRaw(limit: number, afterRank: number): Promise<FeedShowcaseRow[]> {
+  const memKey = `raw:${afterRank}:${limit}`;
   const hit = showcaseRowsMem.get(memKey);
-  if (hit && Date.now() - hit.at < SHOWCASE_MEM_MS) return hit.rows;
+  if (hit && Date.now() - hit.at < SHOWCASE_MEM_MS) return hit.rows as FeedShowcaseRow[];
 
   const admin = createAdminClient();
   let q = admin
@@ -92,10 +150,15 @@ async function loadShowcaseRows(limit: number, afterRank: number): Promise<FeedS
     if (isMissingShowcase(error.message)) return [];
     throw error;
   }
-  const rows = await filterStillActiveShowcaseRows((data ?? []) as FeedShowcaseRow[]);
-  if (showcaseRowsMem.size > 32) showcaseRowsMem.clear();
+  const rows = (data ?? []) as FeedShowcaseRow[];
+  if (showcaseRowsMem.size > 48) showcaseRowsMem.clear();
   showcaseRowsMem.set(memKey, { at: Date.now(), rows });
   return rows;
+}
+
+async function loadShowcaseRows(limit: number, afterRank: number): Promise<FeedShowcaseRow[]> {
+  const raw = await loadShowcaseRowsRaw(limit, afterRank);
+  return filterStillActiveShowcaseRows(raw);
 }
 
 async function loadShowcaseRowsByOffset(offset: number, limit: number): Promise<FeedShowcaseRow[]> {
@@ -130,8 +193,8 @@ async function rankAfterCursor(cursor: FeedShowcaseCursor): Promise<number | nul
 
 /** Primera página nacional (gate + home): solo 100 filas, sin cargar 10k. */
 const cachedFirstPage = unstable_cache(
-  async () => loadShowcaseRows(100, 0),
-  ["feed-showcase-first-100-v6-active"],
+  async () => filterStillActiveShowcaseRows(await loadShowcaseRowsRaw(120, 0)),
+  ["feed-showcase-first-100-v9-paginate"],
   { revalidate: 120 }
 );
 
@@ -152,41 +215,55 @@ export async function loadFeedShowcasePage(opts: {
 
   try {
     const meta = await cachedMeta();
-    const scanned = meta.showcase ?? meta.listable ?? 0;
+    const navigable = await cachedNavigableVerified();
+    const scanned = navigable > 0 ? navigable : meta.verified ?? meta.showcase ?? meta.listable ?? 0;
 
-    let rows: FeedShowcaseRow[];
-    if (!opts.cursor && offset === 0 && limit <= 100) {
-      const all = await cachedFirstPage();
-      rows = all.slice(0, limit);
-    } else if (opts.cursor) {
-      const after = (await rankAfterCursor(opts.cursor)) ?? Number.MAX_SAFE_INTEGER;
-      if (after < 700 && limit <= 100) {
-        rows = await cachedShowcaseAfter(after, limit)();
-      } else {
-        rows = await loadShowcaseRows(limit, after);
-      }
+    let afterRank = 0;
+    if (opts.cursor) {
+      afterRank = (await rankAfterCursor(opts.cursor)) ?? Number.MAX_SAFE_INTEGER;
     } else if (offset > 0) {
-      rows = await loadShowcaseRowsByOffset(offset, limit);
-    } else {
-      rows = await loadShowcaseRows(limit, 0);
+      afterRank = offset;
     }
 
-    if (!rows.length) {
+  const pageRows: FeedShowcaseRow[] = [];
+    let cursorRank = afterRank;
+    let exhausted = false;
+    const BATCH = Math.min(100, Math.max(limit, 40));
+
+    while (pageRows.length < limit && !exhausted) {
+      const useCache =
+        !opts.cursor && offset === 0 && pageRows.length === 0 && limit <= 100;
+      const rawBatch = useCache
+        ? await loadShowcaseRowsRaw(120, 0)
+        : await loadShowcaseRowsRaw(BATCH, cursorRank);
+      if (!rawBatch.length) {
+        exhausted = true;
+        break;
+      }
+      const batch = await filterStillActiveShowcaseRows(rawBatch);
+      for (const r of batch) {
+        pageRows.push(r);
+        if (pageRows.length >= limit) break;
+      }
+      const lastRaw = rawBatch[rawBatch.length - 1]!;
+      cursorRank = typeof lastRaw.rank === "number" ? lastRaw.rank : cursorRank;
+      if (rawBatch.length < (useCache ? 120 : BATCH)) exhausted = true;
+    }
+
+    if (!pageRows.length) {
       return offset > 0 || opts.cursor
         ? { ...EMPTY, scanned, catalogListableTotal: meta.listable ?? meta.showcase }
         : null;
     }
-    const lastRow = rows[rows.length - 1]!;
+
+    const lastRow = pageRows[pageRows.length - 1]!;
     const nextCursorRank = typeof lastRow.rank === "number" ? lastRow.rank : undefined;
 
-    const atEnd = rows.length < limit;
-
-    const freshRows = rows.filter((r) => listingSeenWithinShowcaseWindow(r.scraped_at));
     return {
-      items: freshRows.map(feedShowcaseRowToCard),
+      items: pageRows.map(feedShowcaseRowToCard),
       scanned,
       catalogListableTotal: meta.listable ?? meta.showcase,
-      exhausted: atEnd,
+      exhausted,
       nextRank: typeof nextCursorRank === "number" ? nextCursorRank : undefined,
       source: "feed_showcase",
     };

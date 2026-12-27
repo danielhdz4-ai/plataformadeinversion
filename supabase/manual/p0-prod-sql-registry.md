@@ -19,6 +19,14 @@ select column_name from information_schema.columns
 where table_name = 'scan_results' and column_name = 'rent_basis';
 ```
 
+## Pendiente / referencia chat
+
+| Pieza | Archivo | Estado | Notas |
+|-------|---------|--------|-------|
+| Admin correo + mapa anon | `admin-panel-and-lockdown.sql` | Pendiente verificar | Pegar en SQL Editor; el agente lo repite en el chat al cerrar tareas |
+
 ## Próxima acción datos
 
 Tras merge P0 en `main`: workflow **Launch gate — ENGINE v2 sync 0.4.2** (IDs prioritarios primero).
+
+| v18 vitrina cap ciudad 60 + RPC diag | `20261226183000_feed_showcase_v18_city_cap60.sql` | **Pendiente** | 2026-12-26 | Pegar en SQL Editor (Fase A1 Prompt 27); luego `refresh_feed_showcase()` |

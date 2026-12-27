@@ -34,6 +34,23 @@ function toFilterShape(c: OpportunityFeedListingCard) {
   };
 }
 
+async function loadListingSeenMap(ids: string[]): Promise<Map<string, { scraped_at: string | null; last_seen_at: string | null }>> {
+  const out = new Map<string, { scraped_at: string | null; last_seen_at: string | null }>();
+  const admin = createAdminClient();
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const { data } = await admin
+      .from("listings")
+      .select("id, scraped_at, last_seen_at")
+      .in("id", chunk)
+      .eq("status", "active");
+    for (const r of data ?? []) {
+      out.set(String(r.id), { scraped_at: r.scraped_at ?? null, last_seen_at: r.last_seen_at ?? null });
+    }
+  }
+  return out;
+}
+
 async function loadAllShowcaseCards(): Promise<OpportunityFeedListingCard[]> {
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -42,9 +59,14 @@ async function loadAllShowcaseCards(): Promise<OpportunityFeedListingCard[]> {
     .order("rank", { ascending: true })
     .limit(MAX_SCAN_ROWS);
   if (error || !data?.length) return [];
-  const rows = (data as FeedShowcaseRow[]).filter(
-    (r) => isShowcaseRowAllowed(r) && listingSeenWithinShowcaseWindow(r.scraped_at)
-  );
+  const raw = data as FeedShowcaseRow[];
+  const seenMap = await loadListingSeenMap(raw.map((r) => String(r.listing_id)));
+  const rows = raw.filter((r) => {
+    if (!isShowcaseRowAllowed(r)) return false;
+    const seen = seenMap.get(String(r.listing_id));
+    if (!seen) return false;
+    return listingSeenWithinShowcaseWindow(seen.scraped_at ?? r.scraped_at, seen.last_seen_at);
+  });
   return rows.map(feedShowcaseRowToCard);
 }
 
