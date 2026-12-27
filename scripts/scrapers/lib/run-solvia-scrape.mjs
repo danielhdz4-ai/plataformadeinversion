@@ -47,21 +47,39 @@ export async function runSolviaSale(options = {}) {
   const maxPages = Number(options.maxPages ?? process.env.SOLVIA_MAX_PAGES ?? "8");
   const provinceFilter = process.env.SOLVIA_PROVINCE_IDS?.split(",").map((s) => s.trim()).filter(Boolean);
 
+  const maxProvinces = Number(process.env.SOLVIA_MAX_PROVINCES ?? "0");
+  const priorityNames = (process.env.SOLVIA_PRIORITY_PROVINCES ?? "madrid,barcelona,valencia,sevilla,málaga,malaga,zaragoza,bilbao,vizcaya,alicante,murcia")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
   let provinces = await fetchSolviaProvinces();
   if (provinceFilter?.length) {
     provinces = provinces.filter((p) => provinceFilter.includes(String(p.id)));
   }
   if (postalCodeTarget) {
     provinces = provinces.filter((p) => provinceMatchesPostal(p.nombre, postalCodeTarget));
+  } else if (maxProvinces > 0 && provinces.length > maxProvinces) {
+    const score = (p) => {
+      const n = String(p.nombre ?? "").toLowerCase();
+      const i = priorityNames.findIndex((pref) => n.includes(pref) || pref.includes(n));
+      return i >= 0 ? i : 1000;
+    };
+    provinces = [...provinces].sort((a, b) => score(a) - score(b)).slice(0, maxProvinces);
   }
+
+  const deadlineMs = Number(process.env.SCRAPE_JOB_DEADLINE_MS ?? "0");
+  const deadlineAt = deadlineMs > 0 ? Date.now() + deadlineMs : 0;
+  const timedOut = () => deadlineAt > 0 && Date.now() > deadlineAt;
 
   let inserted = 0;
   let cards = 0;
 
   try {
     for (const prov of provinces) {
-      if (inserted >= limit) break;
+      if (inserted >= limit || timedOut()) break;
       for (let page = 0; page < maxPages && inserted < limit; page++) {
+        if (timedOut()) break;
         const data = await searchSolviaProvince(prov.id, { page, pageSize });
         const rows = data.inmuebles ?? [];
         if (rows.length === 0) break;
@@ -141,7 +159,15 @@ export async function runSolviaSale(options = {}) {
       })
       .eq("id", run.id);
 
-    return { ok: true, portal: PORTAL, provinces: provinces.length, cards, inserted, dryRun: dryRun() };
+    return {
+      ok: true,
+      portal: PORTAL,
+      provinces: provinces.length,
+      cards,
+      inserted,
+      dryRun: dryRun(),
+      timedOut: timedOut(),
+    };
   } catch (e) {
     await supabase
       .from("scrape_runs")

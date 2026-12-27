@@ -14,7 +14,7 @@ on:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,13 +24,16 @@ jobs:
       - name: Bank portals Spain
         run: node scripts/jobs/scrape-bank-portals-spain.mjs
         env:
-          MAX_LISTINGS: ${{ github.event.inputs.max_listings || '1500' }}
+          MAX_LISTINGS: ${{ github.event.inputs.max_listings || '800' }}
           PORTALS: ${{ github.event.inputs.portals || 'hipoges,solvia,altamira,servihabitat' }}
           HIPOGES_PAGE_SIZE: "40"
+          HIPOGES_MAX_PAGES: "25"
           SOLVIA_PAGE_SIZE: "24"
-          SOLVIA_MAX_PAGES: "24"
-          ALTAMIRA_MAX_PAGES: "16"
-          SERVIHABITAT_MAX_SECTIONS: "12"
+          SOLVIA_MAX_PAGES: "6"
+          SOLVIA_MAX_PROVINCES: "18"
+          SCRAPE_JOB_DEADLINE_MS: "2100000"
+          ALTAMIRA_MAX_PAGES: "10"
+          SERVIHABITAT_MAX_SECTIONS: "10"
           PAUSE_MS: "700"
           SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
