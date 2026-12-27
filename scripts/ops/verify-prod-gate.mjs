@@ -196,7 +196,8 @@ async function checkHeroChollos() {
   clamp.length ? fail('D5 hero sin recorte', `${clamp.length} con ROI ≈ ${ROI_CAP}`) : pass('D5 hero sin recorte', 'sin ROI recortado');
 
   const ch = await get('/api/chollos', { cookie: true });
-  const cj = ch.json(); const ci = (cj && (cj.items || cj)) || [];
+  const cj = ch.json();
+  const ci = Array.isArray(cj?.items) ? cj.items : Array.isArray(cj) ? cj : [];
   const notIn = ci.filter((c) => !feed.map.has(c.id));
   ci.length === 0 ? warn('D6 chollos', 'sin items') : notIn.length ? fail('D6 chollos en feed', `${notIn.length}/${ci.length} fuera del feed verificado`) : pass('D6 chollos en feed', `${ci.length}/${ci.length}`);
   if (ci.length < CHOLLOS_MIN) fail('D7 chollos volumen', `solo ${ci.length} chollos (mínimo ${CHOLLOS_MIN})`);

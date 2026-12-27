@@ -250,6 +250,17 @@ export async function loadFeedShowcasePage(opts: {
       if (rawBatch.length < (useCache ? 120 : BATCH)) exhausted = true;
     }
 
+    if (pageRows.length > 0 && !exhausted) {
+      const lastRank =
+        typeof pageRows[pageRows.length - 1]!.rank === "number"
+          ? pageRows[pageRows.length - 1]!.rank
+          : cursorRank;
+      const tail = await loadShowcaseRowsRaw(1, lastRank);
+      if (!tail.length) exhausted = true;
+    } else if (pageRows.length > 0 && pageRows.length < limit) {
+      exhausted = true;
+    }
+
     if (!pageRows.length) {
       return offset > 0 || opts.cursor
         ? { ...EMPTY, scanned, catalogListableTotal: meta.listable ?? meta.showcase }

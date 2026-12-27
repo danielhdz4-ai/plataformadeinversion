@@ -583,7 +583,7 @@ export async function GET(req: NextRequest) {
           offset: feedCursor ? 0 : offset,
           cursor: feedCursor ? cursorRaw : null,
           nextCursor: filtered.nextCursor,
-          hasMore: filtered.hasMore,
+          hasMore: Boolean(filtered.nextCursor),
           preview: ent.previewMode,
           plan: ent.planId,
           showcaseLimit: ent.showcaseLimit,

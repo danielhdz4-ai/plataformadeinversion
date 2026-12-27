@@ -319,7 +319,9 @@ function OportunidadesPageContent() {
         setHiddenByPlan(body.hiddenByPlan ?? 0);
         const nextCur = body.nextCursor ?? null;
         setFeedCursor(nextCur);
-        setHasMoreFeed(Boolean(body.hasMore ?? nextCur) || incoming.length >= FEED_LIMIT);
+        setHasMoreFeed(
+          typeof body.hasMore === "boolean" ? body.hasMore : Boolean(nextCur)
+        );
         setFeedOffset((body.offset ?? offset) + incoming.length);
         if (typeof window !== "undefined") {
           try {

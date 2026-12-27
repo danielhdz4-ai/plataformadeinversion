@@ -18,6 +18,7 @@ import { applyCdnCacheHeaders, cacheControlForCatalogFeed } from "@/lib/api/cdn-
 import { entitlementsFor } from "@/lib/platform/entitlements";
 import { getRequestPlanContext } from "@/lib/platform/plan-context";
 import { createMemoryStaleCache } from "@/lib/ops/memory-stale-cache";
+import { countNavigableShowcaseVerified } from "@/lib/opportunities/load-feed-showcase.server";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -75,7 +76,16 @@ export async function GET(req: NextRequest) {
       /* opcional */
     }
 
-    const navigable = showcaseVisible ?? snapshotOpportunities;
+    let navigableFeed: number | null = null;
+    try {
+      navigableFeed = await countNavigableShowcaseVerified();
+    } catch {
+      navigableFeed = null;
+    }
+    const navigable =
+      navigableFeed != null && navigableFeed > 0
+        ? navigableFeed
+        : showcaseVisible ?? snapshotOpportunities;
     const primary = navigable ?? primaryCatalogCount(catalog);
     const body: Record<string, unknown> = {
       total: primary,

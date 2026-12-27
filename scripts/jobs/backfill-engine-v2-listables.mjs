@@ -53,6 +53,9 @@ const PAGE = 1000;
 const PORTAL_RAW = {
   kelify: ["kelify"],
   servihabitat: ["servihabitat"],
+  hipoges: ["hipoges"],
+  solvia: ["solvia"],
+  altamira: ["altamira"],
   fotocasa: ["fotocasa"],
   "pisos.com": ["pisos_com", "pisos.com"],
   idealista: ["idealista", "idealista.es"],

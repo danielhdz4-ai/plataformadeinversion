@@ -208,7 +208,9 @@ function ChollosPageContent() {
         }
         const nextCur = body.nextCursor ?? null;
         setFeedCursor(nextCur);
-        setHasMoreFeed(Boolean(body.hasMore ?? nextCur) || incoming.length >= FEED_LIMIT);
+        setHasMoreFeed(
+          typeof body.hasMore === "boolean" ? body.hasMore : Boolean(nextCur)
+        );
         setTotalQualified(body.totalQualified ?? 0);
         setHiddenByPlan(body.hiddenByPlan ?? 0);
       } catch {

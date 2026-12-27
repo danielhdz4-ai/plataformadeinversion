@@ -99,10 +99,12 @@ export async function loadFilteredFeedShowcasePage(opts: {
       ? encodeFeedCursor({ score: last.score ?? -1, id: last.id })
       : null;
 
+  const hasNext = Boolean(nextCursor);
+
   return {
     items: page,
     totalQualified: matching.length,
-    hasMore,
+    hasMore: hasNext,
     nextCursor,
   };
 }
