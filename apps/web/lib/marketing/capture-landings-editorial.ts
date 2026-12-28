@@ -858,6 +858,236 @@ const PATCHES: Record<string, EditorialPatch> = {
       },
     ],
   },
+  "que-es-radar-inversion": {
+    imageStory: [
+      {
+        title: "Un solo sitio para todo el recorrido de inversión",
+        paragraphs: [
+          "Antes abrías Idealista, un Excel de rentas, el PDF del notariado y tres calculadoras distintas. Radar Inversión concentra inventario activo, valoración orientativa, renta estimada y score en la misma ficha navegable.",
+          "Puedes empezar en el escaparate nacional, pasar por chollos económicos, lanzar un escáner en un barrio que te interese o filtrar pisos de banca —siempre con las mismas reglas de ranking.",
+        ],
+        imageId: "skyline-tejados",
+      },
+      {
+        title: "Registro en un paso, prueba real antes de pagar",
+        paragraphs: [
+          "Crea cuenta con email o Google: en minutos ves oportunidades verificadas del escaparate (plan Gratis). Cuando necesites escáner recurrente, alertas o fichas completas, contratas Starter o Plus por Stripe sin permanencia.",
+        ],
+        imageId: "reunion-1",
+      },
+    ],
+    prose: [
+      {
+        h2: "Qué es Radar Inversión en una frase",
+        paragraphs: [
+          "Radar Inversión es una plataforma web diseñada para buscar las mejores oportunidades en el sector inmobiliario español: vivienda para alquilar, reformar, comprar bajo valoración o analizar en cartera, con datos publicados y score explicable.",
+          "No somos intermediarios de la compraventa: somos software de inteligencia para inversores particulares, patrimoniales y pequeños fondos que quieren dejar de comparar anuncios a ojo.",
+        ],
+      },
+      {
+        h2: "Todo el sector inmobiliario español, un solo radar",
+        paragraphs: [
+          "Agregamos señal de portales generalistas, especializados, bancos y servicers cuando hay listado geocodificable. El motor descarta ruido (garajes mal clasificados, precios imposibles, rentas sin muestra) antes de puntuar.",
+          "El resultado es un abanico de posibilidades: desde pisos en Sevilla con ROI defendible hasta locales o naves si activas filtros avanzados; el foco del escaparate principal es residencial verificado para inversión.",
+        ],
+        ul: [
+          "Oportunidades: ranking nacional con descuento y score.",
+          "Chollos: línea de precio bajo para comprar, reformar o alquilar.",
+          "Escáner: análisis por polígono o código postal.",
+          "Mapa y fichas con enlace al anuncio fuente para pujar con datos.",
+        ],
+      },
+      {
+        h2: "Por qué los mejores inmuebles no están en la portada de un portal",
+        paragraphs: [
+          "Los portales ordenan por relevancia comercial y frescura del anunciante. Nosotros ordenamos por mérito del dato: ¿el precio está por debajo de la valoración del CP con confianza A/B? ¿La renta tiene comparables? ¿El anuncio sigue vivo?",
+          "Eso no garantiza que el «mejor» piso sea el más barato en euros absolutos, sino el que mejor combina precio, riesgo y rentabilidad según metodología publicada en /metodologia.",
+        ],
+      },
+      {
+        h2: "Cómo entrar en la plataforma y registrarte",
+        paragraphs: [
+          "Visita radarinversion.com y pulsa «Registro» o empieza desde esta landing. No necesitas tarjeta para el plan Gratis: validas si el escaparate y un escaneo al mes encajan con tu forma de trabajar.",
+          "Si ya inviertes con frecuencia, el siguiente paso natural es elegir entre los dos planes de pago (Starter o Plus): mismos datos, más límites de escáner, guardados, alertas e IA.",
+        ],
+        ul: [
+          "Paso 1 — Crear cuenta (email o Google).",
+          "Paso 2 — Explorar /oportunidades y guardar favoritos.",
+          "Paso 3 — Opcional: suscribirte a Starter o Plus en /precios.",
+        ],
+      },
+      {
+        h2: "Dos precios de suscripción (más plan Gratis)",
+        paragraphs: [
+          "Plan Gratis (0 €): vista previa del escaparate, límites claros en fichas y un escaneo al mes —suficiente para entender el producto.",
+          "Plan Starter (29 €/mes): escaparate completo, fichas con score desglosado, 15 escaneos al mes, guardados y alertas —el estándar para invertir con método.",
+          "Plan Plus (39 €/mes): para inversión recurrente: escaneos y guardados sin tope práctico, más análisis IA y herramientas avanzadas. Cancelas en cualquier momento desde tu cuenta Stripe.",
+        ],
+      },
+      {
+        h2: "Para quién tiene sentido Radar Inversión",
+        paragraphs: [
+          "Si compras uno o dos pisos al año, si gestionas patrimonio familiar, si eres asesor que necesita shortlist rápida o si vienes de quemarte comparando 400 pestañas sin criterio, la plataforma está pensada para ti.",
+          "Si buscas promesas de rentabilidad garantizada o listings off-market exclusivos sin due diligence, no encajamos: mostramos anuncios públicos mejor filtrados y puntuados.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "¿Qué es exactamente Radar Inversión?",
+        a: "Software español de búsqueda y ranking de inmuebles para inversión, con valoración, renta estimada y score sobre anuncios activos en múltiples fuentes.",
+      },
+      {
+        q: "¿Cubre toda España?",
+        a: "Sí. El escaparate y los escáneres funcionan con inventario geocodificado nacional; la densidad varía por ciudad según fuentes activas.",
+      },
+      {
+        q: "¿Cuál es la diferencia con Fotocasa o Idealista?",
+        a: "Ellos publican; nosotros priorizamos y explicamos con datos (descuento verificado, ROI, confianza de renta). Siempre enlazamos al anuncio original.",
+      },
+      {
+        q: "¿Cómo me registro?",
+        a: "Desde /registro con email o Google. En menos de dos minutos puedes ver oportunidades reales del plan Gratis.",
+      },
+      {
+        q: "¿Cuánto cuestan los planes de pago?",
+        a: "Dos suscripciones mensuales: Starter 29 €/mes y Plus 39 €/mes (IVA según facturación). Plan Gratis 0 €. Detalle en /precios.",
+      },
+      {
+        q: "¿Puedo probar sin tarjeta?",
+        a: "Sí. El plan Gratis no pide tarjeta y muestra vista previa real del escaparate.",
+      },
+      {
+        q: "¿Qué incluye el plan Starter frente al Plus?",
+        a: "Starter cubre la mayoría de inversores: escaparate completo y escaneos limitados. Plus amplía escaneos, guardados, alertas e IA para cartera activa.",
+      },
+      {
+        q: "¿Hay permanencia?",
+        a: "No. Suscripción mensual cancelable desde el panel de usuario.",
+      },
+      {
+        q: "¿Es asesoramiento financiero?",
+        a: "No. Información y estimaciones basadas en datos públicos y modelo documentado; tú decides y asumes la operación.",
+      },
+      {
+        q: "¿Dónde leo la metodología del score?",
+        a: "En /metodologia y /fuentes-de-datos: pesos, fuentes notariales y reglas de renta.",
+      },
+    ],
+  },
+  "mejores-inmuebles-para-invertir-espana": {
+    imageStory: [
+      {
+        title: "Mejor precio no siempre es el número más bajo",
+        paragraphs: [
+          "Un piso a 60.000 € en un pueblo con vacío estructural puede ser peor que otro a 95.000 € con renta verificable y descuento frente al notariado del CP.",
+          "Radar Inversión ordena por score compuesto: precio relativo, rentabilidad bruta/neta orientativa y calidad del dato.",
+        ],
+        imageId: "bloques-arbolado",
+      },
+      {
+        title: "De la lista nacional a tu shortlist en una tarde",
+        paragraphs: [
+          "Filtra por precio máximo, ROI mínimo o ciudad. Guarda ocho fichas, comparte con tu socio y programa alertas en Starter/Plus cuando aparezca algo mejor.",
+        ],
+        imageId: "interior-claro",
+      },
+    ],
+    prose: [
+      {
+        h2: "Los mejores inmuebles para invertir en España, según datos —no según titulares",
+        paragraphs: [
+          "Google está lleno de artículos genéricos sobre «las mejores ciudades para invertir». Radar Inversión va un paso más allá: te muestra anuncios concretos hoy, con precio, m², valoración de referencia, renta estimada y enlace al portal para actuar.",
+          "Esa es la promesa defendible: los mejores inmuebles a los mejores precios relativos que nuestro motor puede detectar en el inventario actual, no una lista teórica de barrios de moda.",
+        ],
+      },
+      {
+        h2: "Qué buscamos cuando decimos «mejor oportunidad»",
+        ul: [
+          "Descuento frente a valoración del código postal con confianza alta cuando es posible.",
+          "Renta estimada con comparables o etiqueta honesta de confianza baja.",
+          "ROI bruto y neto orientativo con ITP de la comunidad autónoma del inmueble.",
+          "Anuncio fresco: priorizamos lo visto recientemente en fuentes.",
+          "Foto y datos mínimos para descartar basura antes de visitar.",
+        ],
+      },
+      {
+        h2: "Abanico de inversiones inmobiliarias en un solo producto",
+        paragraphs: [
+          "Comprar para alquilar tradicional, buscar margen de reforma, cazar chollos por debajo del mercado o ampliar cartera en varias CCAA: el mismo escaparate admite filtros distintos sin cambiar de herramienta.",
+          "Pisos de banca, kelificados y portales generalistas compiten en igualdad de condiciones una vez pasan el filtro de calidad del motor v2.",
+        ],
+      },
+      {
+        h2: "Radar Inversión: plataforma para no perderse en el ruido",
+        paragraphs: [
+          "El sector inmobiliario español mueve millones de anuncios al año. La plataforma está diseñada para que inviertas tiempo en analizar diez fichas serias, no en scroll infinito.",
+          "Cada tarjeta enlaza a metodología, fuentes y ficha completa (según plan) para que justifiques la oferta ante banco o socio.",
+        ],
+      },
+      {
+        h2: "Entra, regístrate y empieza gratis",
+        paragraphs: [
+          "Crea tu cuenta en /registro. Explora /oportunidades y comprueba si el ranking coincide con tu criterio. El plan Gratis tiene límites transparentes; si necesitas escáner mensual recurrente y alertas, elige Starter (29 €/mes) o Plus (39 €/mes) —dos precios de suscripción para dos niveles de intensidad.",
+        ],
+      },
+      {
+        h2: "SEO para humanos: preguntas que la gente busca en Google",
+        paragraphs: [
+          "«Mejores pisos para invertir», «inmuebles rentables España», «oportunidades inmobiliarias 2026» o «comprar piso bajo mercado» apuntan a la misma necesidad: encontrar activos accionables. Esta landing y el producto responden con listados vivos, no con copy vacío.",
+          "Actualizamos la vitrina con jobs diarios; la fecha de los datos aparece en la propia interfaz cuando hay escaparate verificado.",
+        ],
+      },
+      {
+        h2: "Ciudades y precios: contexto sin prometer magia",
+        paragraphs: [
+          "Barcelona, Madrid, Valencia, Málaga, Zaragoza o capitales de provincia media tienen dinámicas distintas de precio por m² y renta. El ranking nacional no sustituye conocer el barrio en persona, pero evita que un piso caro en zona floja compita arriba solo porque «suena» Madrid en el titular.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "¿Dónde están los mejores inmuebles para invertir ahora mismo?",
+        a: "En el escaparate /oportunidades, ordenado por score y actualizado con scraping y análisis. La mezcla geográfica cambia cada día.",
+      },
+      {
+        q: "¿Cómo sé si el precio es realmente bueno?",
+        a: "Mira descuento verificado y valoración de referencia en la ficha. Un precio bajo sin descuento real puede ser simplemente mercado del barrio.",
+      },
+      {
+        q: "¿Radar Inversión vende pisos?",
+        a: "No. Mostramos análisis y enlazamos al anuncio del vendedor o portal origen.",
+      },
+      {
+        q: "¿Necesito pagar para ver oportunidades?",
+        a: "No para empezar: plan Gratis con vista previa. Starter y Plus desbloquean profundidad y automatización.",
+      },
+      {
+        q: "¿Cuánto cuesta Starter vs Plus?",
+        a: "29 €/mes Starter y 39 €/mes Plus. Comparativa completa en /precios.",
+      },
+      {
+        q: "¿Puedo invertir en varias comunidades autónomas?",
+        a: "Sí. Filtros y escáner por CP en cualquier provincia con inventario.",
+      },
+      {
+        q: "¿Incluye pisos de bancos?",
+        a: "Sí cuando están en fuentes activas y pasan criterios de listable y análisis.",
+      },
+      {
+        q: "¿Qué rentabilidad es «buena» en 2026?",
+        a: "Depende de ciudad, financiación y riesgo. La plataforma muestra ROI orientativo; tú defines umbrales y alertas.",
+      },
+      {
+        q: "¿Cómo registro mi cuenta?",
+        a: "Botón Registro o /registro; email o Google.",
+      },
+      {
+        q: "¿Hay app móvil?",
+        a: "Web responsive optimizada para móvil y escritorio.",
+      },
+    ],
+  },
 };
 
 /** Sustituye FAQ, prose e image story por contenido editorial único por intención. */

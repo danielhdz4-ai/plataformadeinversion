@@ -57,9 +57,21 @@ function emit(event: string, detail?: Record<string, string | number>) {
   window.dispatchEvent(new CustomEvent("ri-analytics", { detail: { event, ...detail } }));
 }
 
-export function OwnerLeadForm({ sourcePage, defaultAsset }: { sourcePage: string; defaultAsset?: AssetTypeId }) {
+export function OwnerLeadForm({
+  sourcePage,
+  defaultAsset,
+  defaultMunicipality,
+}: {
+  sourcePage: string;
+  defaultAsset?: AssetTypeId;
+  defaultMunicipality?: string;
+}) {
   const formId = useId();
-  const [state, setState] = useState<FormState>({ ...DEFAULT, assetType: defaultAsset ?? "" });
+  const [state, setState] = useState<FormState>({
+    ...DEFAULT,
+    assetType: defaultAsset ?? "",
+    municipality: defaultMunicipality ?? "",
+  });
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -560,6 +560,70 @@ export const CAPTURE_LANDINGS: CaptureLandingConfig[] = [
       },
     ],
   },
+  {
+    slug: "que-es-radar-inversion",
+    metaTitle: "Qué es Radar Inversión: plataforma de oportunidades inmobiliarias en España",
+    metaDescription:
+      "Radar Inversión explicado: busca las mejores oportunidades en el sector inmobiliario español, score, descuento verificado y escáner nacional. Regístrate gratis; Starter 29 € o Plus 39 €/mes.",
+    eyebrow: "Captación · plataforma",
+    heroTitle: "¿Qué es Radar Inversión? El radar diseñado para todo el inmobiliario de España",
+    heroIntro:
+      "No es un portal más: es una plataforma para encontrar inmuebles para invertir con reglas publicadas, datos de renta y un abanico de herramientas —escaparate, chollos, escáner por CP, bancos y reforma— para decidir con método. Entra, regístrate gratis y elige entre dos planes de pago cuando necesites más profundidad.",
+    discountCarouselTitle: "Hoy en España: mayor hueco bajo valoración",
+    roiCarouselTitle: "Hoy en España: mejor score y ROI en vitrina",
+    differentiator: {
+      headline: "Un abanico de formas de encontrar inmuebles para invertir",
+      pillars: [
+        {
+          title: "Escaparate nacional verificado",
+          text: "Cientos de oportunidades ordenadas por score: descuento con confianza A/B, renta trazable y frescura del anuncio.",
+        },
+        {
+          title: "Escáner por zona",
+          text: "Dibuja un polígono o elige un CP y analiza lo que hay ahora, no lo que había hace meses en un favorito olvidado.",
+        },
+        {
+          title: "Chollos y bancos",
+          text: "Líneas dedicadas a precio bajo y servicers: misma ficha con valoración, renta y enlace al anuncio original.",
+        },
+      ],
+    },
+    imageStory: [],
+    prose: [],
+    faq: [],
+  },
+  {
+    slug: "mejores-inmuebles-para-invertir-espana",
+    metaTitle: "Mejores inmuebles para invertir en España al mejor precio | Radar Inversión",
+    metaDescription:
+      "Los mejores inmuebles a los mejores precios que el dato permite detectar en España. Ranking por score, ROI y descuento. Crea cuenta gratis; planes Starter (29 €) y Plus (39 €).",
+    eyebrow: "Captación · ranking",
+    heroTitle: "Los mejores inmuebles para invertir en España — al mejor precio que el dato deja ver",
+    heroIntro:
+      "En Radar Inversión no prometemos milagros: prometemos comparar con la misma regla en todo el país. Si un piso en Murcia y otro en Zaragoza compiten, lo hacen por score, descuento verificado y renta —no por quién paga más visibilidad. Regístrate, explora gratis y pasa a Starter o Plus cuando quieras escáner ilimitado, alertas y fichas completas.",
+    discountCarouselTitle: "Mejores precios relativos: descuento frente a valoración",
+    roiCarouselTitle: "Mejores fichas hoy: ROI y score en vitrina",
+    differentiator: {
+      headline: "Cómo definimos «mejor inmueble» sin marketing vacío",
+      pillars: [
+        {
+          title: "Precio vs valoración del entorno",
+          text: "Cruzamos anuncio con referencias notariales y modelo documentado: el «barato» debe ser barato con evidencia.",
+        },
+        {
+          title: "Renta que aguanta auditoría",
+          text: "Comparables reales cuando existen; si no, confianza baja y el ranking castiga el titular llamativo.",
+        },
+        {
+          title: "Todo España, no solo capital",
+          text: "Cap de diversidad en vitrina para que veas oportunidades fuera del eje Madrid–Barcelona.",
+        },
+      ],
+    },
+    imageStory: [],
+    prose: [],
+    faq: [],
+  },
 ];
 
 applyCaptureLandingsEditorial(CAPTURE_LANDINGS);

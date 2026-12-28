@@ -40,6 +40,12 @@ export function VenderHomeSection() {
         <Button href="/vender/barcelona" variant="secondary">
           Enfoque Barcelona
         </Button>
+        <Link
+          href="/vender/barcelona/inmueble-a-reformar"
+          className="self-center text-sm font-medium underline underline-offset-4 text-[var(--ds-mute)] hover:text-[var(--ds-fg)]"
+        >
+          Vender a reformar en Barcelona
+        </Link>
       </div>
     </SectionShell>
   );

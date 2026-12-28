@@ -17,6 +17,7 @@ import { VenderHomeSection } from "@/components/vender/VenderHomeSection";
 import { Testimonials, type Testimonial } from "@/components/marketing/Testimonials";
 import testimonials from "@/content/testimonials.json";
 import { FAQS } from "@/lib/marketing/copy";
+import { captureLandingPath } from "@/lib/marketing/capture-landings";
 import { getHomePublicSnapshot } from "@/lib/marketing/home-public.server";
 import { organizationLd, pageMetadata, softwareApplicationLd, websiteLd } from "@/lib/seo";
 
@@ -62,6 +63,21 @@ export default async function HomePage() {
             href: "/captacion/encontrar-chollos-inmobiliarios",
             text: "Descuentos verificados, alertas y método sin ruido.",
             title: "Encontrar chollos",
+          },
+          {
+            href: captureLandingPath("que-es-radar-inversion"),
+            title: "Qué es Radar Inversión",
+            text: "Plataforma para oportunidades en todo el inmobiliario español. Registro gratis.",
+          },
+          {
+            href: captureLandingPath("mejores-inmuebles-para-invertir-espana"),
+            title: "Mejores inmuebles en España",
+            text: "Ranking por score y precio relativo. Planes Starter y Plus.",
+          },
+          {
+            href: "/vender/barcelona",
+            title: "Vender en Barcelona",
+            text: "Captación para propietarios: inversores, gestor y visita al inmueble.",
           },
         ]}
       />

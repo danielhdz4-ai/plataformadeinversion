@@ -6,7 +6,11 @@ import {
   VenderProcessSection,
   VenderTypesGrid,
 } from "@/components/vender/VenderHubSections";
+import { BARCELONA_CAPTURE_LANDINGS, barcelonaCapturePath } from "@/content/vender-barcelona-capture";
 import { VENDER_BARCELONA } from "@/content/vender";
+import Link from "next/link";
+import { RelatedLinks } from "@/components/marketing/RelatedLinks";
+import { captureLandingPath } from "@/lib/marketing/capture-landings";
 import { LEGAL } from "@/lib/legal-config";
 import { pageMetadata, serviceLd } from "@/lib/seo";
 import { ImageSlot } from "@/components/ui/ImageSlot";
@@ -62,8 +66,50 @@ export default function VenderBarcelonaPage() {
           ))}
         </ul>
       </SectionShell>
+      <SectionShell variant="dark" labelledBy="captacion-barcelona">
+        <h2 id="captacion-barcelona" className="font-heading text-title font-medium text-white">
+          Captación por tipo de activo en Barcelona
+        </h2>
+        <p className="mt-4 max-w-2xl text-white/75">
+          Landings específicas para propietarios que necesitan vender: inversores de Radar Inversión en el área de
+          Barcelona, gestor dedicado y visita al inmueble.
+        </p>
+        <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+          {BARCELONA_CAPTURE_LANDINGS.map((l) => (
+            <li key={l.slug}>
+              <Link
+                href={barcelonaCapturePath(l.slug)}
+                className="block rounded-xl border border-white/15 px-4 py-3 text-sm text-white/90 transition hover:border-lime-300/50 hover:text-white"
+              >
+                {l.h1}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </SectionShell>
       <VenderTypesGrid />
       <VenderProcessSection />
+      <RelatedLinks
+        variant="light"
+        title="¿Buscas invertir, no vender?"
+        links={[
+          {
+            href: captureLandingPath("que-es-radar-inversion"),
+            title: "Qué es Radar Inversión",
+            text: "Entra en la plataforma, regístrate gratis y elige Starter o Plus.",
+          },
+          {
+            href: captureLandingPath("mejores-inmuebles-para-invertir-espana"),
+            title: "Mejores inmuebles para invertir",
+            text: "Oportunidades en España ordenadas por score y precio relativo.",
+          },
+          {
+            href: "/oportunidades",
+            title: "Escaparate de oportunidades",
+            text: "Inventario vivo con descuento verificado y ROI.",
+          },
+        ]}
+      />
       <VenderFormSection sourcePage={VENDER_BARCELONA.path} />
     </>
   );
