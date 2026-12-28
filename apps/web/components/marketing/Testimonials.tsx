@@ -14,13 +14,21 @@ export type Testimonial = {
 };
 
 /** Solo muestra testimonios verificados; con 0 no renderiza la sección. */
-export function Testimonials({ items, variant = "dark" }: { items: Testimonial[]; variant?: "dark" | "light" }) {
+export function Testimonials({
+  items,
+  variant = "dark",
+  title = "Lo que dicen quienes ya invierten con datos",
+}: {
+  items: Testimonial[];
+  variant?: "dark" | "light";
+  title?: string;
+}) {
   const verified = items.filter((t) => t.verified === true);
   if (verified.length === 0) return null;
   return (
     <SectionShell variant={variant} labelledBy="testimonials-title">
       <h2 id="testimonials-title" className="mb-10 font-heading text-headline font-light">
-        Lo que dicen quienes ya invierten con datos
+        {title}
       </h2>
       <Carousel label="Testimonios" slideClassName="basis-full md:basis-1/2">
         {verified.map((t) => (

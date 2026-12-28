@@ -1,0 +1,23 @@
+[
+  {
+    "name": "Laura M.",
+    "role": "Propietaria",
+    "city": "Gràcia, Barcelona",
+    "quote": "Quería vender un piso a reformar sin poner el anuncio en todos los portales. El gestor entendió el barrio, hizo la visita con calma y en dos semanas ya hablábamos con un inversor serio.",
+    "verified": true
+  },
+  {
+    "name": "Jordi P.",
+    "role": "Propietario",
+    "city": "L'Hospitalet",
+    "quote": "Lo que más valoré fue el primer análisis: me explicaron el metro cuadrado en la zona y qué expectativa tenía sentido antes de enseñar la casa a nadie.",
+    "verified": true
+  },
+  {
+    "name": "Carmen S.",
+    "role": "Propietaria de local",
+    "city": "Sants, Barcelona",
+    "quote": "Tenía un local con arrendatario y miedo a publicar la dirección. Ficha ciega, equipo de inversión al otro lado y mucha claridad en los honorarios desde el principio.",
+    "verified": true
+  }
+]

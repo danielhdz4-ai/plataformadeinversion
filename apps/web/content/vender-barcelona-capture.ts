@@ -14,7 +14,41 @@ export type BarcelonaCaptureHeadings = {
   fees: string;
   faq: string;
   contact: string;
+  gallery?: string;
+  gestorTeam?: string;
+  testimonials?: string;
+  serviceDeep?: string;
 };
+
+export const BARCELONA_SERVICE_DEEP =
+  "Radar Inversión nace como plataforma de inteligencia para inversores; el servicio de captación en Barcelona es la cara humana de ese radar. Cuando nos escribes, no caes en un call center: un gestor especializado conoce el área metropolitana, coordina contigo la visita al inmueble y trabaja con el equipo de inversión y análisis para una valoración orientativa y un relato que los compradores profesionales entienden (metros, estado, €/m², obra). Si encaja, presentamos ficha ciega a inversores que ya buscan activos en Barcelona; si no encaja, te lo decimos pronto. Todo con confidencialidad y honorarios publicados.";
+
+export const BARCELONA_SERVICE_BULLETS = [
+  "Primer contacto en 24–48 h laborables (formulario o email).",
+  "Visita al inmueble solo cuando tú autorizas fecha y hora.",
+  "Valoración orientativa con contexto de barrio y mercado —no tasación oficial—.",
+  "Equipo de inversión alineado con la misma metodología que la plataforma pública.",
+  "Presentación confidencial a compradores con capital y criterio de reforma o renta.",
+] as const;
+
+export const BARCELONA_EXTRA_FAQS: VenderFaq[] = [
+  {
+    q: "¿Quién me atiende después del formulario?",
+    a: "Un gestor especializado de captación en Barcelona y, en la valoración, apoyo del equipo de inversión de Radar Inversión para el primer análisis del inmueble.",
+  },
+  {
+    q: "¿Qué incluye el primer análisis?",
+    a: "Revisión de datos que nos facilitas, contexto de zona y €/m², encaje con demanda inversora y siguiente paso (visita, ficha ciega o no encaje). Es orientativo, no tasación hipotecaria.",
+  },
+  {
+    q: "¿Tengo que pagar algo al contactar?",
+    a: "No por contactar ni por el primer análisis orientativo. Los honorarios de venta (3.500 € + IVA) se aplican solo según condiciones escritas si cerramos operación contigo.",
+  },
+  {
+    q: "¿Atendéis solo en catalán o también en castellano?",
+    a: "En castellano y catalán, según prefieras en el formulario o en la llamada.",
+  },
+];
 
 export type BarcelonaCaptureLanding = {
   slug: string;
