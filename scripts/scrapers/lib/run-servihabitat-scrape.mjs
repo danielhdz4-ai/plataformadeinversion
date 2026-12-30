@@ -59,6 +59,29 @@ export async function runServihabitatSale(options = {}) {
     .single();
   if (runErr) throw runErr;
 
+  let sections_used = 0;
+  let seen = 0;
+  let inserted = 0;
+  const errors = [];
+
+  const finishRun = async (status, extra = {}) => {
+    await supabase
+      .from("scrape_runs")
+      .update({
+        status,
+        finished_at: new Date().toISOString(),
+        listings_inserted: inserted,
+        error_message: extra.error_message ?? null,
+        notes: JSON.stringify({
+          seen,
+          sections: sections_used,
+          errors: errors.slice(0, 8),
+          ...extra.notes,
+        }),
+      })
+      .eq("id", run.id);
+  };
+
   const limit = postalCodeTarget
     ? Number(process.env.SCAN_SERVIHABITAT_CP_LIMIT ?? "80")
     : maxListings();
@@ -69,11 +92,7 @@ export async function runServihabitatSale(options = {}) {
   const provincia = servihabitatProvinciaSlug(citySlug);
   const sections = await servihabitatSections(provincia);
 
-  let sections_used = 0;
-  let seen = 0;
-  let inserted = 0;
-  const errors = [];
-
+  try {
   for (const section of sections) {
     if (inserted >= limit || sections_used >= maxSections) break;
     let html;
@@ -156,15 +175,11 @@ export async function runServihabitatSale(options = {}) {
     await sleep(pauseMs);
   }
 
-  await supabase
-    .from("scrape_runs")
-    .update({
-      status: "completed",
-      finished_at: new Date().toISOString(),
-      inserted_count: inserted,
-      notes: JSON.stringify({ seen, sections: sections_used, errors: errors.slice(0, 8) }),
-    })
-    .eq("id", run.id);
-
+  await finishRun("completed");
   return { ok: true, inserted, seen, sections: sections_used, errors: errors.slice(0, 8) };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    await finishRun("failed", { error_message: msg });
+    throw e;
+  }
 }

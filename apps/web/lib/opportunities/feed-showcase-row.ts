@@ -2,7 +2,10 @@ import { CDN_PUBLIC_MEDIUM, CDN_PAID_PRIVATE } from "@/lib/api/cdn-cache";
 import { cleanListingTitle, resolveListingPropertyKind } from "@/lib/listing/display-title";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
-import { displayDiscountFromShowcaseRow } from "@/lib/listing/showcase-surface-policy";
+import {
+  displayDiscountFromShowcaseRow,
+  displayRoiFromShowcaseRow,
+} from "@/lib/listing/showcase-surface-policy";
 import type { OpportunityFeedListingCard } from "@/lib/opportunities/listing-row-to-feed-card";
 
 export const FEED_SHOWCASE_SELECT =
@@ -55,7 +58,7 @@ export function feedShowcaseRowToCard(row: FeedShowcaseRow): OpportunityFeedList
   const engineScore =
     row.engine_score != null ? Number(row.engine_score) : row.score != null ? Number(row.score) : null;
   const score = row.score != null ? Number(row.score) : engineScore;
-  const roi = row.roi_gross != null ? Number(row.roi_gross) : null;
+  const roi = displayRoiFromShowcaseRow(row);
   const rent = row.rent_est != null ? Number(row.rent_est) : null;
 
   return {

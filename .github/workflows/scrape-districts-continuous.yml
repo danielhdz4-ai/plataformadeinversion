@@ -22,8 +22,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install @supabase/supabase-js playwright
-      - run: npx playwright install chromium --with-deps
+      - run: npm install @supabase/supabase-js playwright@1.49.1
+      - run: npx playwright@1.49.1 install chromium --with-deps
       - name: Rotating district batch
         run: node scripts/jobs/scrape-districts-rotate.mjs
         env:
@@ -56,8 +56,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install @supabase/supabase-js playwright
-      - run: npx playwright install chromium --with-deps
+      - run: npm install @supabase/supabase-js playwright@1.49.1
+      - run: npx playwright@1.49.1 install chromium --with-deps
       - name: City district batch
         run: node scripts/jobs/scrape-city-districts.mjs
         env:

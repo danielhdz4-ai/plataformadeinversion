@@ -30,3 +30,4 @@ where table_name = 'scan_results' and column_name = 'rent_basis';
 Tras merge P0 en `main`: workflow **Launch gate — ENGINE v2 sync 0.4.2** (IDs prioritarios primero).
 
 | v18 vitrina cap ciudad 60 + RPC diag | `20261226183000_feed_showcase_v18_city_cap60.sql` | **Pendiente** | 2026-12-26 | Pegar en SQL Editor (Fase A1 Prompt 27); luego `refresh_feed_showcase()` |
+| v22 portal cap 285 + ROI ≤7,8 % vitrina | `20261230190000_feed_showcase_v22_portal_cap285_roi_cap.sql` | **Pendiente** | 2026-12-30 | SQL Editor → `select public.refresh_feed_showcase();` |

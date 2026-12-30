@@ -41,6 +41,25 @@ export async function runAltamiraSale(options = {}) {
     .single();
   if (runErr) throw runErr;
 
+  const finishRun = async (status, extra = {}) => {
+    await supabase
+      .from("scrape_runs")
+      .update({
+        status,
+        finished_at: new Date().toISOString(),
+        listings_inserted: inserted,
+        error_message: extra.error_message ?? null,
+        notes: JSON.stringify({
+          seen,
+          pages: pagesUsed,
+          provinceId,
+          errors: errors.slice(0, 8),
+          ...extra.notes,
+        }),
+      })
+      .eq("id", run.id);
+  };
+
   const limit = postalCodeTarget ? Number(process.env.SCAN_ALTAMIRA_CP_LIMIT ?? "120") : maxListings();
   const pageSize = Number(process.env.ALTAMIRA_PAGE_SIZE ?? "12");
   const maxPages = Number(options.maxPages ?? process.env.ALTAMIRA_MAX_PAGES ?? "12");
@@ -57,6 +76,7 @@ export async function runAltamiraSale(options = {}) {
   let pagesUsed = 0;
   const errors = [];
 
+  try {
   for (let pagina = 1; pagina <= maxPages; pagina++) {
     if (inserted >= limit) break;
     let result;
@@ -124,15 +144,11 @@ export async function runAltamiraSale(options = {}) {
     if (pagina * pageSize >= result.total) break;
   }
 
-  await supabase
-    .from("scrape_runs")
-    .update({
-      status: "completed",
-      finished_at: new Date().toISOString(),
-      inserted_count: inserted,
-      notes: JSON.stringify({ seen, pages: pagesUsed, provinceId, errors: errors.slice(0, 8) }),
-    })
-    .eq("id", run.id);
-
+  await finishRun("completed");
   return { ok: true, inserted, seen, pages: pagesUsed, provinceId, errors: errors.slice(0, 8) };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    await finishRun("failed", { error_message: msg });
+    throw e;
+  }
 }

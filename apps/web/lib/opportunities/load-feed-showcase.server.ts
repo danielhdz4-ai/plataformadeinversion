@@ -8,6 +8,7 @@ import {
 import type { OpportunityFeedListingCard } from "@/lib/opportunities/listing-row-to-feed-card";
 import type { FeedCursor } from "@/lib/opportunities/feed-cursor";
 import { isShowcaseRowAllowed } from "@/lib/listing/showcase-exclusions";
+import { passesShowcaseSurfacePolicy } from "@/lib/listing/showcase-surface-policy";
 import { listingSeenWithinShowcaseWindow } from "@/lib/listing/showcase-freshness";
 
 export type FeedShowcasePage = {
@@ -108,16 +109,18 @@ export async function countNavigableShowcaseVerified(): Promise<number> {
   if (error || !data?.length) return 0;
   const rows = (data as FeedShowcaseRow[]).filter(isShowcaseRowAllowed);
   const seenMap = await loadListingSeenMap(rows.map((r) => String(r.listing_id)));
-  return rows.filter((r) => rowSeenFresh(r, seenMap.get(String(r.listing_id)))).length;
+  return rows
+    .filter((r) => rowSeenFresh(r, seenMap.get(String(r.listing_id))))
+    .filter((r) => passesShowcaseSurfacePolicy(r)).length;
 }
 
 const cachedNavigableVerified = unstable_cache(
   countNavigableShowcaseVerified,
-  ["feed-showcase-navigable-verified-v1"],
-  { revalidate: 120 }
+  ["feed-showcase-navigable-verified-v2-surface"],
+  { revalidate: 300 }
 );
 
-const cachedMeta = unstable_cache(loadMeta, ["feed-showcase-meta-v1"], { revalidate: 60 });
+const cachedMeta = unstable_cache(loadMeta, ["feed-showcase-meta-v2"], { revalidate: 120 });
 
 const showcaseRowsMem = new Map<string, { at: number; rows: FeedShowcaseRow[] }>();
 const SHOWCASE_MEM_MS = 120_000;
@@ -130,7 +133,8 @@ async function filterStillActiveShowcaseRows(rows: FeedShowcaseRow[]): Promise<F
   return rows
     .filter((r) => seenMap.has(String(r.listing_id)))
     .filter(isShowcaseRowAllowed)
-    .filter((r) => rowSeenFresh(r, seenMap.get(String(r.listing_id))));
+    .filter((r) => rowSeenFresh(r, seenMap.get(String(r.listing_id))))
+    .filter((r) => passesShowcaseSurfacePolicy(r));
 }
 
 async function loadShowcaseRowsRaw(limit: number, afterRank: number): Promise<FeedShowcaseRow[]> {
@@ -194,7 +198,7 @@ async function rankAfterCursor(cursor: FeedShowcaseCursor): Promise<number | nul
 /** Primera página nacional (gate + home): solo 100 filas, sin cargar 10k. */
 const cachedFirstPage = unstable_cache(
   async () => filterStillActiveShowcaseRows(await loadShowcaseRowsRaw(120, 0)),
-  ["feed-showcase-first-100-v9-paginate"],
+  ["feed-showcase-first-100-v10-surface"],
   { revalidate: 120 }
 );
 

@@ -634,7 +634,7 @@ export async function GET(req: NextRequest) {
         const hasMore = !pre.exhausted;
         const nextRank = hasMore ? pre.nextRank : undefined;
         const cursorOut =
-          last && hasMore
+          last && hasMore && packaged.items.length > 0
             ? encodeFeedCursor({
                 score: last.score ?? last.engineScore ?? -1,
                 id: last.id,

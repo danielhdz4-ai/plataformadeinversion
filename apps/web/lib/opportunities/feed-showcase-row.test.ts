@@ -47,9 +47,9 @@ describe("feedShowcaseRowToCard", () => {
     expect(card.roi).toBe(5.4);
   });
 
-  it("no inventa ROI 7,8 %: usa el valor precalculado", () => {
+  it("ROI mostrable sale de renta real, no del roi_gross crudo si no cuadra", () => {
     const card = feedShowcaseRowToCard({ ...base, verified: false, roi_gross: 4.1, score: 61 });
-    expect(card.roi).toBe(4.1);
+    expect(card.roi).toBe(5.4);
     expect(card.discountVerified).toBe(false);
   });
 });
