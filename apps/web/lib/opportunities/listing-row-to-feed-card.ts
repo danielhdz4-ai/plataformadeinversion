@@ -5,6 +5,7 @@ import {
 import { resolveUnifiedRentAndGrossRoi } from "@/lib/listing/unified-rent-roi";
 import { grossRoiForDisplay } from "@/lib/listing/display-roi";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
+import { impliedDiscountFromValuation } from "@/lib/listing/showcase-surface-policy";
 import type { FeedCard } from "@/lib/engine-v2/feed-ranking";
 
 type Inv = {
@@ -121,8 +122,14 @@ export function listingRowToFeedCard(r: ListingRowForFeedCard): OpportunityFeedL
     salePrice: price,
     rentEstMonthly: rent,
   });
-  const discount =
+  const valuationMid =
+    r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null;
+  const storedDiscount =
     r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
+  const discount =
+    valuationMid != null
+      ? impliedDiscountFromValuation(price, valuationMid) ?? storedDiscount
+      : storedDiscount;
   const storedScore = r.opportunity_score != null ? Number(r.opportunity_score) : null;
   const propertyKind = resolveListingPropertyKind(
     r.property_kind as string | null,
@@ -148,7 +155,7 @@ export function listingRowToFeedCard(r: ListingRowForFeedCard): OpportunityFeedL
     rentEst: rent,
     rentConfidence: inv?.rent_confidence ?? null,
     discountPct: discount,
-    valuationMid: r.opportunity_valuation_mid != null ? Number(r.opportunity_valuation_mid) : null,
+    valuationMid,
     score: storedScore,
     engineScore: storedScore,
     scoreVersion: (r.opportunity_engine_version as string | null) ?? null,

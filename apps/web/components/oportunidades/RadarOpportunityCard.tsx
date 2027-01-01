@@ -11,6 +11,7 @@ import { valuationDiscountCopy } from "@/lib/listing/valuation-copy";
 import { SaveListingButton } from "@/components/listings/SaveListingButton";
 import { formatScrapedAgeEs } from "@/lib/listing/opportunity-metrics";
 import { computeDealNumbers, fmtEur } from "@/lib/listing/deal-numbers";
+import { itpPctFromPostalCode } from "@/lib/marketing/resolve-listing-itp-pct";
 import { usePaywallModal } from "@/components/platform/PaywallModalProvider";
 import { useEntitlements } from "@/lib/ui/use-entitlements";
 import { ListingThumbnailImg } from "@/components/listings/ListingThumbnailImg";
@@ -58,6 +59,7 @@ export function RadarOpportunityCard({
   listingId,
   title,
   city,
+  postalCode,
   price,
   sourcePortal,
   thumbnailUrl,
@@ -176,9 +178,10 @@ export function RadarOpportunityCard({
     ? valuationDiscountCopy(opportunity.discountPct, opportunity.valuationConfidence)
     : null;
   const isAuction = opportunity.sellerKind === "auction";
+  const itpFallback = summary == null ? itpPctFromPostalCode(postalCode) : undefined;
   const deal = computeDealNumbers({
     price,
-    taxPct: summary?.roi.purchaseTaxPct,
+    taxPct: summary?.roi.purchaseTaxPct ?? itpFallback,
     taxAmount: summary?.roi.purchaseTaxAmount,
     rentMonthly: displayRent ?? summary?.roi.rentEstMonthly ?? null,
     cashInvested: summary?.roi.totalCashInvested,

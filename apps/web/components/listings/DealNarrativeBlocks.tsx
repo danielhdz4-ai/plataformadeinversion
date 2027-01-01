@@ -14,7 +14,6 @@ export function DealNumbersBlock({ summary, price }: { summary: ListingSummary; 
   const closingCosts = deal.closingCosts;
   const totalCost = deal.totalCost;
   const roiNet = deal.netYieldPct;
-  const cash = deal.cashInvested;
   const rent = deal.rentMonthly;
 
   const perspective = summary.investmentPerspective;
@@ -83,7 +82,9 @@ export function DealNumbersBlock({ summary, price }: { summary: ListingSummary; 
           value={fmtEur(totalCost)}
           size="sm"
           note={
-            cash > 0 && Math.abs(cash - totalCost) > 1 ? `Con reforma prevista: ${fmtEur(cash)}` : undefined
+            renoMid != null && perspective?.cash.totalInvested != null && perspective.cash.totalInvested > totalCost + 1
+              ? `Con reforma orientativa: ${fmtEur(perspective.cash.totalInvested)}`
+              : undefined
           }
         />
         <MetricCard

@@ -49,4 +49,17 @@ describe("paridad tarjeta ↔ ficha sobre la misma fila feed_showcase", () => {
     expect(view!.roi).toBe(card.roi);
     expect(view!.rentEst).toBe(card.rentEst);
   });
+
+  it("descuento incoherente en discount_pct se alinea al implícito en tarjeta y ficha", () => {
+    const skewed = { ...baseRow, discount_pct: 37 };
+    const card = feedShowcaseRowToCard(skewed as never);
+    const record = showcaseRowToListingRecord(skewed);
+    const view = getListingPublicViewFromRow(
+      record,
+      showcaseRowToAnalysis(skewed) ?? undefined,
+      { requireTrustworthyRent: false }
+    );
+    expect(card.discountPct).toBe(28.2);
+    expect(view!.discountPct).toBe(card.discountPct);
+  });
 });

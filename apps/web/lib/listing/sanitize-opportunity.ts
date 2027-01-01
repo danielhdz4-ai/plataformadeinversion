@@ -1,5 +1,6 @@
 import { canVerifyDiscount } from "@pi/engine/verify";
 import { shouldPublishCpValuation, isNonStandardValuationTypology } from "@pi/engine/gate";
+import { impliedDiscountFromValuation } from "@/lib/listing/showcase-surface-policy";
 
 export type OpportunityFieldSanitizeInput = {
   price: number;
@@ -57,6 +58,11 @@ export function sanitizeOpportunityFields<T extends OpportunityFieldSanitizeInpu
     valuationHigh = null;
     outDisc = null;
     verified = false;
+  }
+
+  if (verified && outMid != null) {
+    const implied = impliedDiscountFromValuation(price, outMid);
+    if (implied != null) outDisc = implied;
   }
 
   const vConf =
