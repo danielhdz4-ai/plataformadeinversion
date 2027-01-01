@@ -46,11 +46,16 @@ const page = await ctx.newPage();
   await emailInput.fill(email);
   await page.locator('input[type="password"]').first().fill(password);
   await page.locator('button[type="submit"]').first().click();
-  const readEntitlements = () =>
-    page.evaluate(async () => {
-      const r = await fetch("/api/me/entitlements", { credentials: "include" });
-      return r.json();
-    });
+  const readEntitlements = async () => {
+    try {
+      return await page.evaluate(async () => {
+        const r = await fetch("/api/me/entitlements", { credentials: "include" });
+        return r.json();
+      });
+    } catch {
+      return { planId: "free", loggedIn: false, email: null };
+    }
+  };
   let ent = { planId: "free", loggedIn: false, email: null };
   for (let i = 0; i < 45; i++) {
     ent = await readEntitlements();
@@ -63,8 +68,21 @@ const page = await ctx.newPage();
   }
   if (!ent.loggedIn || ent.planId !== "plus") {
     const url = page.url();
+    if (!url.includes("/app/")) {
+      await page.goto(`${BASE}/iniciar-sesion?next=/app/inicio`, { waitUntil: "domcontentloaded", timeout: 90_000 });
+      await page.locator('input[type="email"]').first().fill(email);
+      await page.locator('input[type="password"]').first().fill(password);
+      await page.locator('button[type="submit"]').first().click();
+      for (let i = 0; i < 20; i++) {
+        await page.waitForTimeout(2000);
+        ent = await readEntitlements();
+        if (ent.loggedIn && ent.planId === "plus") break;
+      }
+    }
+  }
+  if (!ent.loggedIn || ent.planId !== "plus") {
     throw new Error(
-      `entitlements plan=${ent.planId} loggedIn=${ent.loggedIn} email=${ent.email} url=${url} (user ${userId})`
+      `entitlements plan=${ent.planId} loggedIn=${ent.loggedIn} email=${ent.email} url=${page.url()} (user ${userId})`
     );
   }
   await page.goto(`${BASE}/app/inicio`, { waitUntil: "domcontentloaded", timeout: 90_000 });

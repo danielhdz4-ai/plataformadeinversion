@@ -46,18 +46,6 @@ export async function fetchCatalogStats(
 export async function fetchCatalogStatsReliable(
   cp: string | null = null
 ): Promise<CanonicalCatalogStats | null> {
-  if (!cp) {
-    try {
-      const admin = createAdminClient();
-      const snap = await fetchCatalogStatsSnapshot(admin);
-      if (snap && snap.municipalities > 0) {
-        lastGoodCatalogStats = snap;
-        return snap;
-      }
-    } catch {
-      /* tabla opcional hasta migrar */
-    }
-  }
   const pub = createPublicClient();
   if (pub) {
     const fromAnon = await rpcCatalogStats(pub, cp);
@@ -75,6 +63,18 @@ export async function fetchCatalogStatsReliable(
     }
   } catch {
     // timeout / cold start
+  }
+  if (!cp) {
+    try {
+      const admin = createAdminClient();
+      const snap = await fetchCatalogStatsSnapshot(admin);
+      if (snap && snap.municipalities > 0) {
+        lastGoodCatalogStats = snap;
+        return snap;
+      }
+    } catch {
+      /* tabla opcional hasta migrar */
+    }
   }
   return cp ? null : lastGoodCatalogStats;
 }
