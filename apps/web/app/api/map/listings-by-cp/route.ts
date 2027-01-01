@@ -5,10 +5,13 @@ import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { interleaveByPortal } from "@/lib/map/balance-listings-by-portal";
 import { cpStockBaseRadiusM } from "@/lib/map/cp-priority";
 import { ZONE_STOCK_TARGET } from "@/lib/map/cp-zone-stock";
-import { queryListingsForCpZone } from "@/lib/map/query-listings-for-cp";
+import {
+  cpMapRowHydrated,
+  queryListingsForCpZone,
+} from "@/lib/map/query-listings-for-cp";
 import { ensureCpStockIngest } from "@/lib/scrape/ensure-cp-stock.server";
 import { listingWithinFreshWindow } from "@/lib/listing/opportunity-qualify";
-import { geocodeSpainQuery } from "@/lib/map/geocode-spain";
+import { geocodeSpainPostalOnly, geocodeSpainQuery } from "@/lib/map/geocode-spain";
 import { portalsForCpLiveImport } from "@/lib/scrape/cp-live-portals";
 import { refreshPostalCodeLive } from "@/lib/scrape/scrape-postal-code.server";
 import { fetchListingRowsInChunks } from "@/lib/supabase/fetch-in-chunks";
@@ -39,15 +42,21 @@ export async function GET(req: NextRequest) {
     req.nextUrl.searchParams.get("radiusM") ?? String(cpStockBaseRadiusM(cp))
   );
 
-  const hits = await geocodeSpainQuery(cp);
-  const center = hits[0];
+  const mapStockTarget = Math.min(
+    ZONE_STOCK_TARGET,
+    Math.max(40, Number(process.env.MAP_CP_STOCK_TARGET ?? "50"))
+  );
+
+  const [center, ageHours] = await Promise.all([
+    geocodeSpainPostalOnly(cp).then(async (hit) => hit ?? (await geocodeSpainQuery(cp))[0] ?? null),
+    live ? cpLastScrapeHours(cp, auth.supabase) : Promise.resolve(null),
+  ]);
   if (!center) {
     return NextResponse.json({ error: "No se pudo geolocalizar el CP", code: "GEOCODE" }, { status: 404 });
   }
 
   let scrapeMeta: Awaited<ReturnType<typeof refreshPostalCodeLive>> | null = null;
   let refreshStarted = false;
-  const ageHours = live ? await cpLastScrapeHours(cp) : null;
   const staleZone =
     live &&
     (ageHours == null || ageHours >= coldZoneHours());
@@ -85,6 +94,8 @@ export async function GET(req: NextRequest) {
     lat: center.lat,
     radiusM,
     maxRows,
+    stockTarget: mapStockTarget,
+    maxRadiusSteps: Number(process.env.MAP_CP_MAX_RADIUS_STEPS ?? "2"),
   });
   if (dbError) {
     if (/listings_for_postal_code|function/i.test(dbError)) {
@@ -117,6 +128,7 @@ export async function GET(req: NextRequest) {
 
   const maxAgeDays = Math.min(90, Math.max(1, Number(req.nextUrl.searchParams.get("maxAgeDays") ?? "14")));
   let rows = [...merged.values()].slice(0, maxRows);
+  const hydratedRpc = rows.length > 0 && cpMapRowHydrated(rows[0]!);
   const ids = rows.map((r) => r.id);
 
   type MetaRow = {
@@ -145,30 +157,45 @@ export async function GET(req: NextRequest) {
   };
 
   let meta: MetaRow[] = [];
-  if (ids.length > 0) {
+  const metaMap = new Map<string, MetaRow>();
+  if (!hydratedRpc && ids.length > 0) {
     meta = await fetchListingRowsInChunks<MetaRow>(
       supabase,
       "listings",
       "id, title, property_kind, source_url, city, thumbnail_url, bedrooms, bathrooms, sqm, scraped_at, listing_investment(rent_est, rent_confidence, comparables_count)",
       ids
     );
+    for (const m of meta) metaMap.set(m.id, m);
   }
-  const metaMap = new Map(meta.map((m) => [m.id, m]));
 
-  rows = rows.filter((row) =>
-    listingWithinFreshWindow(metaMap.get(row.id)?.scraped_at ?? null, maxAgeDays)
-  );
+  rows = rows.filter((row) => {
+    const scrapedAt = cpMapRowHydrated(row)
+      ? row.scraped_at
+      : metaMap.get(row.id)?.scraped_at ?? null;
+    return listingWithinFreshWindow(scrapedAt, maxAgeDays);
+  });
 
   const features = rows.map((row) => {
-    const m = metaMap.get(row.id);
+  const hydrated = cpMapRowHydrated(row);
+    const m = hydrated ? null : metaMap.get(row.id);
     const inv = m?.listing_investment;
     const invRow = Array.isArray(inv) ? inv[0] : inv;
-    const rentRaw = invRow?.rent_est != null ? Number(invRow.rent_est) : null;
+    const rentRaw = hydrated
+      ? row.rent_est != null
+        ? Number(row.rent_est)
+        : null
+      : invRow?.rent_est != null
+        ? Number(invRow.rent_est)
+        : null;
     const rent = resolveRentEstMonthly(row.price, rentRaw);
     const roi = resolveDisplayGrossRoiPct(row.price, rent, row.roi_gross, {
       rent_confidence: row.rent_confidence ?? invRow?.rent_confidence ?? null,
-      comparables_count: invRow?.comparables_count ?? null,
+      comparables_count: hydrated
+        ? row.comparables_count ?? null
+        : invRow?.comparables_count ?? null,
     });
+    const titleSrc = hydrated ? row.title : m?.title ?? null;
+    const kindSrc = hydrated ? row.property_kind : m?.property_kind ?? null;
     return {
       id: row.id,
       lng: row.lng,
@@ -179,15 +206,15 @@ export async function GET(req: NextRequest) {
       rentConfidence: row.rent_confidence ?? invRow?.rent_confidence ?? null,
       source: row.source_portal,
       postalCode: row.postal_code,
-      title: cleanListingTitle(m?.title ?? null, m?.property_kind ?? null),
-      sourceUrl: m?.source_url ?? null,
-      city: m?.city ?? null,
-      thumbnailUrl: m?.thumbnail_url ?? null,
-      bedrooms: m?.bedrooms ?? null,
-      bathrooms: m?.bathrooms ?? null,
-      sqm: resolveListingSqm(m?.sqm ?? null, m?.title ?? null),
+      title: cleanListingTitle(titleSrc, kindSrc),
+      sourceUrl: hydrated ? row.source_url : m?.source_url ?? null,
+      city: hydrated ? row.city : m?.city ?? null,
+      thumbnailUrl: hydrated ? row.thumbnail_url : m?.thumbnail_url ?? null,
+      bedrooms: hydrated ? row.bedrooms : m?.bedrooms ?? null,
+      bathrooms: hydrated ? row.bathrooms : m?.bathrooms ?? null,
+      sqm: resolveListingSqm(hydrated ? row.sqm ?? null : m?.sqm ?? null, titleSrc),
       rentEst: rent,
-      scrapedAt: m?.scraped_at ?? null,
+      scrapedAt: hydrated ? row.scraped_at : m?.scraped_at ?? null,
     };
   });
 
@@ -197,7 +224,7 @@ export async function GET(req: NextRequest) {
     byPortal[k] = (byPortal[k] ?? 0) + 1;
   }
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     postalCode: cp,
     center: { lat: center.lat, lng: center.lng },
     liveImport: live && waitForScrape,
@@ -212,4 +239,8 @@ export async function GET(req: NextRequest) {
     byPortal,
     features: interleaveByPortal(features, (f) => f.source),
   });
+  if (!live && !waitForScrape) {
+    response.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=120");
+  }
+  return response;
 }

@@ -360,6 +360,33 @@ export async function reverseGeocodeSpain(lat: number, lng: number): Promise<Geo
   }
 }
 
+const SPANISH_CP_RE = /^(0[1-9]\d{3}|[1-4]\d{4}|5[0-2]\d{3})$/;
+
+/** CP español: caché → `cp_centroids` → Zippopotam (sin Nominatim lento). */
+export async function geocodeSpainPostalOnly(cp: string): Promise<GeocodeHit | null> {
+  const postal = cp.replace(/\D/g, "").slice(0, 5);
+  if (!SPANISH_CP_RE.test(postal)) return null;
+
+  const zipCached = getCachedPostalHit(postal);
+  if (zipCached) return zipCached;
+
+  const dbHit = await fetchCpCentroidFromDb(postal);
+  if (dbHit) {
+    setCachedPostalHit(postal, dbHit);
+    return dbHit;
+  }
+
+  const zipQuick = await zippopotamPostalHit(postal);
+  if (zipQuick) {
+    setCachedPostalHit(postal, zipQuick);
+    void upsertCpCentroid(postal, zipQuick, "zippopotam");
+    return zipQuick;
+  }
+
+  const hits = await geocodeSpainQuery(`CP ${postal}`);
+  return hits[0] ?? null;
+}
+
 export async function geocodeSpainQuery(q: string): Promise<GeocodeHit[]> {
   const trimmed = q.trim();
   if (queryLooksLikePartialCp(trimmed)) {
