@@ -52,4 +52,11 @@ describe("feedShowcaseRowToCard", () => {
     expect(card.roi).toBe(5.4);
     expect(card.discountVerified).toBe(false);
   });
+
+  it("descuento con priceOverride usa precio vivo (paridad ficha)", () => {
+    const staleShowcase = { ...base, price: 5_000, discount_pct: 99 };
+    const card = feedShowcaseRowToCard(staleShowcase, 200_000);
+    expect(card.price).toBe(200_000);
+    expect(card.discountPct).toBe(16.7);
+  });
 });
