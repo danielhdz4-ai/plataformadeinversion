@@ -41,26 +41,33 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext();
 const page = await ctx.newPage();
   await page.goto(`${BASE}/iniciar-sesion?next=/app/inicio`, { waitUntil: "domcontentloaded", timeout: 90_000 });
-  await page.locator('input[type="email"]').first().fill(email);
+  const emailInput = page.locator('input[type="email"]').first();
+  await emailInput.waitFor({ state: "visible", timeout: 60_000 });
+  await emailInput.fill(email);
   await page.locator('input[type="password"]').first().fill(password);
   await page.locator('button[type="submit"]').first().click();
-  await page.waitForURL(/\/app\//, { timeout: 90_000 });
-  await page.waitForTimeout(2500);
   const readEntitlements = () =>
     page.evaluate(async () => {
       const r = await fetch("/api/me/entitlements", { credentials: "include" });
       return r.json();
     });
-  let ent = await readEntitlements();
-  for (let i = 0; i < 4 && ent.planId !== "plus"; i++) {
-    await page.waitForTimeout(1500);
+  let ent = { planId: "free", loggedIn: false, email: null };
+  for (let i = 0; i < 45; i++) {
     ent = await readEntitlements();
+    if (ent.loggedIn && ent.planId === "plus") break;
+    if (i === 8 && !ent.loggedIn) {
+      const errText = await page.locator('[data-kind="error"], .text-red-600').first().textContent().catch(() => null);
+      if (errText?.trim()) throw new Error(`login_ui: ${errText.trim()}`);
+    }
+    await page.waitForTimeout(2000);
   }
-  if (ent.planId !== "plus") {
+  if (!ent.loggedIn || ent.planId !== "plus") {
+    const url = page.url();
     throw new Error(
-      `entitlements plan=${ent.planId} loggedIn=${ent.loggedIn} email=${ent.email} (user ${userId})`
+      `entitlements plan=${ent.planId} loggedIn=${ent.loggedIn} email=${ent.email} url=${url} (user ${userId})`
     );
   }
+  await page.goto(`${BASE}/app/inicio`, { waitUntil: "domcontentloaded", timeout: 90_000 });
 
 function pickMetrics(obj) {
   return {
