@@ -18,11 +18,24 @@ const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUP
 
 const email = `parity-${Date.now()}@radarinversion.com`;
 const password = `Qa!${Date.now().toString(36)}9Aa`;
-const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-await admin.from("subscriptions").upsert(
-  { user_id: created.user.id, plan: "plus", status: "active", provider: "parity" },
+const { data: created, error: createErr } = await admin.auth.admin.createUser({
+  email,
+  password,
+  email_confirm: true,
+});
+if (createErr) throw createErr;
+const userId = created.user.id;
+const { error: subErr } = await admin.from("subscriptions").upsert(
+  {
+    user_id: userId,
+    plan: "plus",
+    status: "active",
+    provider: "parity",
+    updated_at: new Date().toISOString(),
+  },
   { onConflict: "user_id" }
 );
+if (subErr) throw subErr;
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext();
@@ -33,8 +46,14 @@ const page = await ctx.newPage();
   await page.locator('button[type="submit"]').first().click();
   await page.waitForURL(/\/app\//, { timeout: 90_000 });
   await page.waitForTimeout(2500);
-  const ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json();
-  if (ent.planId !== "plus") throw new Error(`entitlements plan=${ent.planId}`);
+  let ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json();
+  for (let i = 0; i < 4 && ent.planId !== "plus"; i++) {
+    await page.waitForTimeout(1500);
+    ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json();
+  }
+  if (ent.planId !== "plus") {
+    throw new Error(`entitlements plan=${ent.planId} (user ${userId}, sub upsert ok)`);
+  }
 
 function pickMetrics(obj) {
   return {

@@ -103,7 +103,9 @@ export function parseMivauVdp003(text) {
     const y = parseIntEs(r.ANIO);
     const q = parseIntEs(r.TRIMESTRE);
     const tx = parseIntEs(r.NUM_TRANSACCIONES);
-    const amount = parseNumEs(r.IMPORTE_TRANSACCIONES_EUR);
+    const amountEur = parseNumEs(r.IMPORTE_TRANSACCIONES_EUR);
+    const amountM =
+      amountEur != null && amountEur > 0 ? amountEur / 1_000_000 : null;
     if (y == null || q == null) continue;
     candidates.push({
       _sort: y * 10 + q,
@@ -112,7 +114,7 @@ export function parseMivauVdp003(text) {
       period: periodKey(y, q),
       metrics: {
         transactions: tx,
-        transaction_value_eur_m: amount,
+        transaction_value_eur_m: amountM,
         year: y,
         quarter: q,
         transaction_type: r.TIPO_TRANSACCION ?? null,

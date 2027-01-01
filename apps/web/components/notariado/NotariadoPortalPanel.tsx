@@ -42,8 +42,12 @@ export function NotariadoPortalPanel({ portal }: { portal: NotaryPortalStats }) 
         <div className="grid grid-cols-2 gap-2 pb-2">
           <MetricCard label="Precio medio" value={fmt(summary.priceM2)} unit="€/m²" size="sm" />
           <MetricCard label="Compraventas" value={String(summary.salesCount)} size="sm" />
-          <MetricCard label="Importe medio" value={fmt(summary.avgAmount)} unit="€" size="sm" />
-          <MetricCard label="Superficie media" value={fmt(summary.avgSurface)} unit="m²" size="sm" />
+          {summary.avgAmount > 0 && (
+            <MetricCard label="Importe medio" value={fmt(summary.avgAmount)} unit="€" size="sm" />
+          )}
+          {summary.avgSurface > 0 && (
+            <MetricCard label="Superficie media" value={fmt(summary.avgSurface)} unit="m²" size="sm" />
+          )}
         </div>
       </MetricSection>
 

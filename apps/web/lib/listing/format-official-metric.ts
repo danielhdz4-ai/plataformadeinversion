@@ -13,6 +13,26 @@ export function officialSourceLabel(source: string): string {
   return SOURCE_LABEL[source] ?? source;
 }
 
+/** IMPORTE_TRANSACCIONES_EUR viene en euros; filas legacy guardaron el importe sin dividir. */
+export function mivauTransactionVolumeMillionsEur(transactionValue: number): number | null {
+  const v = Number(transactionValue);
+  if (!Number.isFinite(v) || v <= 0) return null;
+  if (v > 50_000) return v / 1_000_000;
+  return v;
+}
+
+/** INE publica índices con base 100; >50 y <200 se interpreta como índice, no como % directo. */
+export function ineIndexToYoYPctLabel(value: number): string {
+  const v = Number(value);
+  if (!Number.isFinite(v)) return "—";
+  if (v > 50 && v < 200) {
+    const delta = v - 100;
+    const sign = delta > 0 ? "+" : "";
+    return `${sign}${delta.toFixed(1)} % interanual`;
+  }
+  return `${v.toFixed(1)} % interanual`;
+}
+
 export function formatOfficialMetricValue(source: string, metrics: Record<string, unknown>): string {
   const m2 = metrics.price_m2_eur ?? metrics.priceIndexLibre;
   if (m2 != null && typeof m2 === "number") {
@@ -22,8 +42,8 @@ export function formatOfficialMetricValue(source: string, metrics: Record<string
     return `${Math.round(Number(metrics.urban_land_price_m2_eur)).toLocaleString("es-ES")} €/m² suelo`;
   }
   if (metrics.transactions != null && metrics.transaction_value_eur_m != null) {
-    const volM = Number(metrics.transaction_value_eur_m);
-    if (Number.isFinite(volM) && volM > 0) {
+    const volM = mivauTransactionVolumeMillionsEur(Number(metrics.transaction_value_eur_m));
+    if (volM != null && volM > 0) {
       return `${Number(metrics.transactions).toLocaleString("es-ES")} op. · ${volM.toLocaleString("es-ES", { maximumFractionDigits: 1 })} M€`;
     }
     return `${Number(metrics.transactions).toLocaleString("es-ES")} operaciones`;
@@ -32,10 +52,10 @@ export function formatOfficialMetricValue(source: string, metrics: Record<string
     return `${Number(metrics.transactions).toLocaleString("es-ES")} operaciones`;
   }
   if (metrics.tourist_homes_index != null) {
-    return String(metrics.tourist_homes_index);
+    return ineIndexToYoYPctLabel(Number(metrics.tourist_homes_index));
   }
   if (metrics.rent_index_yoy_pct != null) {
-    return `${metrics.rent_index_yoy_pct} % interanual`;
+    return ineIndexToYoYPctLabel(Number(metrics.rent_index_yoy_pct));
   }
   return "—";
 }
