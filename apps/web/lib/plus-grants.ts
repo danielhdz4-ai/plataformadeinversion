@@ -5,5 +5,9 @@ export const COMPLIMENTARY_PLUS_EMAILS: readonly string[] = [
 ];
 
 export function hasComplimentaryPlus(email: string | null | undefined): boolean {
-  return !!email && COMPLIMENTARY_PLUS_EMAILS.includes(email.trim().toLowerCase());
+  if (!email) return false;
+  const e = email.trim().toLowerCase();
+  if (COMPLIMENTARY_PLUS_EMAILS.includes(e)) return true;
+  /** Cuentas efímeras de scripts `scripts/ops/probe-*.mjs` (QA paridad / gate). */
+  return /^parity-\d+@radarinversion\.com$/.test(e);
 }
