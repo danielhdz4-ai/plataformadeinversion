@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
 import type { FeedShowcaseRow } from "@/lib/opportunities/feed-showcase-row";
+import { itpPctFromPostalCode } from "@/lib/marketing/resolve-listing-itp-pct";
 import {
   grossYieldPctForMarketing,
   netYieldPctForMarketing,
@@ -40,11 +41,18 @@ const santanderRow = (): FeedShowcaseRow => ({
   lat: 43.46,
 });
 
+describe("itpPctFromPostalCode", () => {
+  it("Madrid 28001 → 6 %, Zaragoza 50xxx → 8 %", () => {
+    expect(itpPctFromPostalCode("28001")).toBe(6);
+    expect(itpPctFromPostalCode("50001")).toBe(8);
+  });
+});
+
 describe("opportunityCardFromShowcaseRow (ROI neto en marketing)", () => {
   it("no etiqueta la bruta como roiNet (caso Santander 179k / 874 €)", () => {
     const row = santanderRow();
     const gross = grossYieldPctForMarketing(row.price, row.rent_est);
-    const net = netYieldPctForMarketing(row.price, row.rent_est);
+    const net = netYieldPctForMarketing(row.price, row.rent_est, { postalCode: row.postal_code });
     expect(gross).not.toBeNull();
     expect(net).not.toBeNull();
     expect(gross!).toBeGreaterThan(net!);

@@ -10,6 +10,7 @@ import { legacyCardWithoutV2Analysis } from "@/lib/engine-v2/feed-ranking";
 import { isHomeVerifiedShowcaseEnabled } from "@/lib/seo/launch";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadMarketingFromFeedShowcase } from "@/lib/marketing/feed-showcase-marketing.server";
+import { itpPctFromPostalCode } from "@/lib/marketing/resolve-listing-itp-pct";
 
 /**
  * Snapshot de oportunidades para la web pública. Se genera en servidor con ISR
@@ -59,7 +60,12 @@ function rowToCard(r: Row): OpportunityCardData | null {
   const i = inv(r.listing_investment);
   const rent = i?.rent_est != null ? Number(i.rent_est) : null;
   const discount = r.opportunity_discount_pct != null ? Number(r.opportunity_discount_pct) : null;
-  const deal = computeDealNumbers({ price, rentMonthly: rent && rent > 0 ? rent : null });
+  const postal = (r.postal_code as string | null) ?? null;
+  const deal = computeDealNumbers({
+    price,
+    rentMonthly: rent && rent > 0 ? rent : null,
+    taxPct: itpPctFromPostalCode(postal),
+  });
   const age = daysSince((r.scraped_at as string) ?? null);
   const breakdown = explainOpportunityScore({
     discountPct: discount,

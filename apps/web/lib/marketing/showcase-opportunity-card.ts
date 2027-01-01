@@ -1,6 +1,7 @@
 import type { OpportunityCardData } from "@/components/ui/OpportunityCard";
 import { computeDealNumbers } from "@/lib/listing/deal-numbers";
 import { explainOpportunityScore } from "@/lib/listing/opportunity-score-breakdown";
+import { itpPctFromPostalCode } from "@/lib/marketing/resolve-listing-itp-pct";
 import { displayRoiFromShowcaseRow, passesShowcaseSurfacePolicy } from "@/lib/listing/showcase-surface-policy";
 import {
   feedShowcaseRowToCard,
@@ -13,9 +14,22 @@ function daysSince(iso: string | null): number | null {
   return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 86_400_000)) : null;
 }
 
-/** ROI neto mostrado en marketing (home, landings): misma fórmula que programmatic `showcase-pool`. */
-export function netYieldPctForMarketing(price: number, rentMonthly: number | null): number | null {
-  const deal = computeDealNumbers({ price, rentMonthly });
+export type MarketingYieldOpts = {
+  postalCode?: string | null;
+  taxPct?: number | null;
+};
+
+/** ROI neto en marketing (home, landings, SEO): coste con ITP de la comunidad del CP. */
+export function netYieldPctForMarketing(
+  price: number,
+  rentMonthly: number | null,
+  opts: MarketingYieldOpts = {}
+): number | null {
+  const taxPct =
+    opts.taxPct != null && Number.isFinite(opts.taxPct)
+      ? opts.taxPct
+      : itpPctFromPostalCode(opts.postalCode);
+  const deal = computeDealNumbers({ price, rentMonthly, taxPct });
   return deal.netYieldPct != null ? Math.round(deal.netYieldPct * 10) / 10 : null;
 }
 
@@ -36,7 +50,9 @@ export function opportunityCardFromShowcaseRow(row: FeedShowcaseRow): Opportunit
   ) {
     return null;
   }
-  const roiNet = netYieldPctForMarketing(feed.price, feed.rentEst);
+  const roiNet = netYieldPctForMarketing(feed.price, feed.rentEst, {
+    postalCode: row.postal_code,
+  });
   if (roiNet == null || roiNet <= 0) return null;
 
   const age = daysSince(row.scraped_at);

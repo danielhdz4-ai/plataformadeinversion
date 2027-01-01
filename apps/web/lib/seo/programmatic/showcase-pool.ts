@@ -54,7 +54,9 @@ function rowToIndexedCard(row: FeedShowcaseRow): IndexedShowcaseCard | null {
   const cp = (row.postal_code ?? "").replace(/\D/g, "").slice(0, 5);
   const postalPrefix = cp.slice(0, 2);
   if (postalPrefix.length !== 2) return null;
-  const roiNet = netYieldPctForMarketing(feed.price, feed.rentEst);
+  const roiNet = netYieldPctForMarketing(feed.price, feed.rentEst, {
+    postalCode: row.postal_code,
+  });
   if (roiNet == null) return null;
   return {
     id: feed.id,
