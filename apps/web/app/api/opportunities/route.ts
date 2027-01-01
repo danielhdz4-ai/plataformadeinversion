@@ -19,6 +19,7 @@ import {
   unreachableSupabasePayload,
 } from "@/lib/ops/db-api-errors";
 import { probeSupabase } from "@/lib/ops/verify-supabase";
+import { applyShowcaseParityToCards } from "@/lib/opportunities/apply-showcase-parity-to-cards";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { unstable_cache } from "next/cache";
 import {
@@ -155,6 +156,15 @@ function packageItems(items: ReturnType<typeof rowToCard>[], ent: Entitlements) 
   const redacted = items.map((i) => redactSourceUrl(i, ent));
   const { items: slice, totalHidden } = applyShowcaseLimit(redacted, ent);
   return { items: slice, hiddenByPlan: totalHidden };
+}
+
+async function packageFeedItems<T extends ReturnType<typeof rowToCard>>(
+  items: T[],
+  ent: Entitlements
+): Promise<ReturnType<typeof packageItems>> {
+  const admin = createAdminClient();
+  const aligned = await applyShowcaseParityToCards(admin, items);
+  return packageItems(aligned as T[], ent);
 }
 
 function rowToCard(r: Row) {
@@ -570,7 +580,7 @@ export async function GET(req: NextRequest) {
           lat: c.lat ?? null,
           thumbnail_url: c.thumbnailUrl ?? null,
         }));
-        const packaged = packageItems(itemsWithThumbs, ent);
+        const packaged = await packageFeedItems(itemsWithThumbs, ent);
         const missingPins = packaged.items.some((i) => i.lng == null || i.lat == null);
         if (withPins && missingPins) await attachPins(supabase, packaged.items);
         const res = NextResponse.json({
@@ -624,7 +634,7 @@ export async function GET(req: NextRequest) {
           lat: c.lat ?? null,
           thumbnail_url: c.thumbnailUrl ?? null,
         }));
-        const packaged = packageItems(itemsWithThumbs, ent);
+        const packaged = await packageFeedItems(itemsWithThumbs, ent);
         const missingPins = packaged.items.some((i) => i.lng == null || i.lat == null);
         if (withPins && missingPins) await attachPins(supabase, packaged.items);
         const last = packaged.items.at(-1);
@@ -921,7 +931,7 @@ export async function GET(req: NextRequest) {
       lat: c.lat ?? null,
       thumbnail_url: c.thumbnailUrl ?? null,
     }));
-    const packaged = packageItems(itemsWithThumbs, ent);
+    const packaged = await packageFeedItems(itemsWithThumbs, ent);
     if (withPins) await attachPins(supabase, packaged.items);
 
     const last = packaged.items.at(-1);

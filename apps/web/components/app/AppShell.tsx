@@ -54,15 +54,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         ? "Explorar"
                         : pathname.startsWith("/app/guardados")
                           ? "Guardados"
-                      : pathname.startsWith("/app/calculator")
-                        ? "Calculadora"
-                        : pathname.startsWith("/app/listings")
-                          ? "Ficha del inmueble"
-                          : pathname.startsWith("/app/premium")
-                            ? "Planes"
-                            : pathname.startsWith("/app/ajustes") || pathname.startsWith("/app/configuracion")
-                              ? "Ajustes"
-                              : "Inicio"}
+                          : pathname.startsWith("/app/calculator")
+                            ? "Calculadora"
+                            : pathname.startsWith("/app/listings")
+                              ? "Ficha del inmueble"
+                              : pathname.startsWith("/app/premium")
+                                ? "Planes"
+                                : pathname.startsWith("/app/ajustes") ||
+                                    pathname.startsWith("/app/configuracion")
+                                  ? "Ajustes"
+                                  : "Inicio"}
             </span>
           </div>
 

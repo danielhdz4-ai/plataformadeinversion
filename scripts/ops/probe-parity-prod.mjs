@@ -87,7 +87,9 @@ while (pages < 55) {
   }
   const b = await r.json();
   catalogListableTotal = b.catalogListableTotal ?? catalogListableTotal;
-  for (const it of b.items ?? []) feedById.set(it.id, it);
+  for (const it of b.items ?? []) {
+    if (!feedById.has(it.id)) feedById.set(it.id, it);
+  }
   cursor = b.nextCursor;
   pages++;
   if (!cursor || feedById.size >= 220) break;
@@ -147,7 +149,9 @@ for (const cp of supplementCps) {
   const r = await page.request.get(`${BASE}/api/opportunities?limit=100&cp=${cp}`);
   if (!r.ok()) continue;
   const b = await r.json();
-  for (const it of b.items ?? []) feedById.set(it.id, it);
+  for (const it of b.items ?? []) {
+    if (!feedById.has(it.id)) feedById.set(it.id, it);
+  }
 }
 
 const listRes = await page.request.get(`${BASE}/api/listings/${SELVA}`);
