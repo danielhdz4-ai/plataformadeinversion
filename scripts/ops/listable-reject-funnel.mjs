@@ -23,7 +23,11 @@ function loadEnv(path) {
   } catch {}
   return out;
 }
-const env = { ...loadEnv(join(root, ".env.local")), ...loadEnv(join(root, "apps/web/.env.local")) };
+const env = {
+  ...loadEnv(join(root, ".env.local")),
+  ...loadEnv(join(root, "apps/web/.env.local")),
+  ...process.env,
+};
 const token = env.SUPABASE_ACCESS_TOKEN;
 const ref = env.SUPABASE_PROJECT_REF ?? "bwxyskymbgyaidhubhnt";
 
@@ -38,8 +42,21 @@ async function sql(query) {
   return JSON.parse(text);
 }
 
+async function funnelViaRpc() {
+  const { createClient } = await import("@supabase/supabase-js");
+  const url = env.NEXT_PUBLIC_SUPABASE_URL ?? env.SUPABASE_URL;
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await sb.rpc("showcase_listable_funnel");
+  if (error) return null;
+  return [data];
+}
+
 // 1) Embudo secuencial (mismos criterios que refresh_feed_showcase v13, en orden).
-const funnelRows = await sql(`
+let funnelRows;
+try {
+  funnelRows = await sql(`
 with base as (
   select
     l.id, l.price, l.sqm, l.bedrooms, l.city, l.thumbnail_url, l.property_kind,
@@ -100,9 +117,26 @@ select
     and needs_rev = false and esc >= 60
     and roi is not null and roi > 0 and abs(roi - 7.8) >= 0.05)::int as after_roi_real
 from base`);
+} catch (mgmtErr) {
+  const rpc = await funnelViaRpc();
+  if (!rpc) throw mgmtErr;
+  console.warn("Management API SQL no disponible; usando RPC showcase_listable_funnel");
+  funnelRows = rpc;
+}
 
 // 2) Showcase final + mapeo a las filas de feed_showcase.
-const showcase = await sql(`select count(*)::int as showcase, max(rank)::int as max_rank from public.feed_showcase`);
+const showcase = await sql(`select count(*)::int as showcase, max(rank)::int as max_rank from public.feed_showcase`).catch(
+  async () => {
+    const { createClient } = await import("@supabase/supabase-js");
+    const sb = createClient(
+      env.NEXT_PUBLIC_SUPABASE_URL ?? env.SUPABASE_URL,
+      env.SUPABASE_SERVICE_ROLE_KEY,
+      { auth: { persistSession: false, autoRefreshToken: false } }
+    );
+    const { count } = await sb.from("feed_showcase").select("*", { count: "exact", head: true });
+    return [{ showcase: count ?? 0, max_rank: null }];
+  }
+);
 const meta = await sql(`select showcase_count, listable_count, verified_count from public.feed_showcase_meta where id = 1`);
 const verifiedCatalog = await sql(`
   select
