@@ -360,6 +360,10 @@ export async function geocodeSpainQuery(q: string): Promise<GeocodeHit[]> {
     return [];
   }
 
+  if (/^(0[1-9]\d{3}|[1-4]\d{4}|5[0-2]\d{3})$/.test(trimmed)) {
+    return geocodeSpainQuery(`CP ${trimmed}`);
+  }
+
   const cached = getCachedGeocodeHits(trimmed);
   if (cached?.length) return cached;
 

@@ -14,6 +14,8 @@ export const dynamic = "force-dynamic";
 const litePayloadCache = createMemoryStaleCache<{
   listingsCount: number | null;
   listableTrueCount: number | null;
+  showcaseVisibleCount: number | null;
+  showcaseVerifiedCount: number | null;
   listableColumnReady: boolean | null;
   lastScrapeRun?: {
     started_at: string;
@@ -37,6 +39,8 @@ export async function GET(req: NextRequest) {
   let spatialRpcError: string | null = null;
   let listableColumnReady: boolean | null = null;
   let listableTrueCount: number | null = null;
+  let showcaseVisibleCount: number | null = null;
+  let showcaseVerifiedCount: number | null = null;
   let lastScrapeRun: {
     started_at: string;
     status: string;
@@ -100,18 +104,23 @@ export async function GET(req: NextRequest) {
       if (lite && cachedLite) {
         listableColumnReady = cachedLite.listableColumnReady;
         listableTrueCount = cachedLite.listableTrueCount;
+        showcaseVisibleCount = cachedLite.showcaseVisibleCount;
+        showcaseVerifiedCount = cachedLite.showcaseVerifiedCount;
         if (listingsCount == null) listingsCount = cachedLite.listingsCount;
       } else {
         const admin = createAdminClient();
         const { data: meta } = await admin
           .from("feed_showcase_meta")
-          .select("listable_count, listings_count")
+          .select("listable_count, listings_count, showcase_count, verified_count")
           .eq("id", 1)
           .maybeSingle();
         if (meta?.listable_count != null) {
           listableTrueCount = Number(meta.listable_count);
           listableColumnReady = true;
-        } else {
+        }
+        if (meta?.showcase_count != null) showcaseVisibleCount = Number(meta.showcase_count);
+        if (meta?.verified_count != null) showcaseVerifiedCount = Number(meta.verified_count);
+        if (meta?.listable_count == null) {
           listableColumnReady = await isListableColumnReady();
         }
         if (listingsCount == null && meta?.listings_count != null) {
@@ -125,6 +134,8 @@ export async function GET(req: NextRequest) {
         litePayloadCache.set({
           listingsCount,
           listableTrueCount,
+          showcaseVisibleCount,
+          showcaseVerifiedCount,
           listableColumnReady,
           lastScrapeRun,
         });
@@ -150,6 +161,17 @@ export async function GET(req: NextRequest) {
     spatialRpcError,
     listableColumnReady,
     listableTrueCount,
+    showcaseVisibleCount,
+    showcaseVerifiedCount,
+    inventoryFunnel:
+      listingsCount != null || listableTrueCount != null
+        ? {
+            listingsActive: listingsCount,
+            listable: listableTrueCount,
+            showcaseVisible: showcaseVisibleCount,
+            showcaseVerified: showcaseVerifiedCount,
+          }
+        : null,
     /** Si false, comparables espaciales no fiables → renta/ROI apoyados en SERPAVI/heurística. */
     rentComparablesSpatial: spatialRpcReady ? "rpc_ok" : spatialRpcError ? "fallback_serpavi" : "unknown",
     schemaError,

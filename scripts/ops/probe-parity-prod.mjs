@@ -46,13 +46,20 @@ const page = await ctx.newPage();
   await page.locator('button[type="submit"]').first().click();
   await page.waitForURL(/\/app\//, { timeout: 90_000 });
   await page.waitForTimeout(2500);
-  let ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json();
+  const readEntitlements = () =>
+    page.evaluate(async () => {
+      const r = await fetch("/api/me/entitlements", { credentials: "include" });
+      return r.json();
+    });
+  let ent = await readEntitlements();
   for (let i = 0; i < 4 && ent.planId !== "plus"; i++) {
     await page.waitForTimeout(1500);
-    ent = await (await page.request.get(`${BASE}/api/me/entitlements`)).json();
+    ent = await readEntitlements();
   }
   if (ent.planId !== "plus") {
-    throw new Error(`entitlements plan=${ent.planId} (user ${userId}, sub upsert ok)`);
+    throw new Error(
+      `entitlements plan=${ent.planId} loggedIn=${ent.loggedIn} email=${ent.email} (user ${userId})`
+    );
   }
 
 function pickMetrics(obj) {

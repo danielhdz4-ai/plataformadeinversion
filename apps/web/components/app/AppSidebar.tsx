@@ -9,17 +9,31 @@ import { useEffect, useState } from "react";
 
 const KEY = "radar-sidebar-collapsed";
 
+type AppSidebarProps = {
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
+};
+
 /**
  * Barra lateral Brasa: iconos + etiquetas, colapsable, activa en lima
- * con barra luminosa y atajos. Recuerda el estado entre sesiones.
+ * con barra luminosa y atajos. En &lt;768px solo drawer (controlado desde AppShell).
  */
-export function AppSidebar() {
+export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProps) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem(KEY) === "1");
   }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileOpen]);
 
   const toggle = () => {
     setCollapsed((prev) => {
@@ -29,22 +43,20 @@ export function AppSidebar() {
     });
   };
 
-  return (
-    <aside
-      className={`app-sidebar relative z-30 flex shrink-0 flex-col border-r border-line bg-deep transition-[width] duration-300 ease-out ${
-        collapsed ? "w-[68px]" : "w-[232px]"
-      }`}
-      aria-label="Navegación principal"
-    >
+  const closeMobile = () => onMobileClose?.();
+
+  const inner = (opts: { collapsed: boolean; showCollapseControl: boolean }) => (
+  <>
       <div className="flex h-[76px] items-center justify-between gap-2 px-3">
         <Link
           href="/app/inicio"
           className="min-w-0 overflow-hidden"
           aria-label="Radar Inversión — inicio"
+          onClick={closeMobile}
         >
-          {collapsed ? <BrandMark size={34} /> : <BrandLogo size={40} />}
+          {opts.collapsed ? <BrandMark size={34} /> : <BrandLogo size={40} />}
         </Link>
-        {!collapsed && (
+        {opts.showCollapseControl && !opts.collapsed && (
           <button
             type="button"
             onClick={toggle}
@@ -55,9 +67,21 @@ export function AppSidebar() {
             <Chevron direction="left" />
           </button>
         )}
+        {onMobileClose && (
+          <button
+            type="button"
+            onClick={closeMobile}
+            aria-label="Cerrar menú"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-muted transition hover:bg-raised hover:text-ink md:hidden"
+          >
+            <span className="text-xl leading-none" aria-hidden>
+              ×
+            </span>
+          </button>
+        )}
       </div>
 
-      {collapsed && (
+      {opts.showCollapseControl && opts.collapsed && (
         <button
           type="button"
           onClick={toggle}
@@ -70,31 +94,49 @@ export function AppSidebar() {
       )}
 
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2">
-        {!collapsed && (
+        {!opts.collapsed && (
           <p className="px-2.5 pb-1 text-[9px] font-bold uppercase tracking-[0.22em] text-ink-muted/60">
             Explorar
           </p>
         )}
         {APP_NAV.map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+          <NavLink
+            key={item.href}
+            item={item}
+            pathname={pathname}
+            collapsed={opts.collapsed}
+            onNavigate={closeMobile}
+          />
         ))}
       </nav>
 
       <div className="flex flex-col gap-0.5 border-t border-line px-2 py-2">
-        {!collapsed && (
+        {!opts.collapsed && (
           <p className="px-2.5 pb-1 text-[9px] font-bold uppercase tracking-[0.22em] text-ink-muted/60">
             Recursos
           </p>
         )}
         {APP_NAV_RESOURCES.map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+          <NavLink
+            key={item.href}
+            item={item}
+            pathname={pathname}
+            collapsed={opts.collapsed}
+            onNavigate={closeMobile}
+          />
         ))}
         {APP_NAV_FOOTER.map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+          <NavLink
+            key={item.href}
+            item={item}
+            pathname={pathname}
+            collapsed={opts.collapsed}
+            onNavigate={closeMobile}
+          />
         ))}
       </div>
 
-      {!collapsed && (
+      {!opts.collapsed && (
         <div className="m-2 rounded-md border border-line p-3">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted/70">
             Datos
@@ -104,7 +146,34 @@ export function AppSidebar() {
           </p>
         </div>
       )}
-    </aside>
+  </>
+  );
+
+  return (
+    <>
+      <aside
+        className={`app-sidebar relative z-30 hidden shrink-0 flex-col border-r border-line bg-deep transition-[width] duration-300 ease-out md:flex ${
+          collapsed ? "w-[68px]" : "w-[232px]"
+        }`}
+        aria-label="Navegación principal"
+      >
+        {inner({ collapsed, showCollapseControl: true })}
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menú">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/55"
+            aria-label="Cerrar menú"
+            onClick={closeMobile}
+          />
+          <aside className="relative flex h-full w-[min(280px,88vw)] flex-col border-r border-line bg-deep shadow-xl">
+            {inner({ collapsed: false, showCollapseControl: false })}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -112,10 +181,12 @@ function NavLink({
   item,
   pathname,
   collapsed,
+  onNavigate,
 }: {
   item: AppNavItem;
   pathname: string;
   collapsed: boolean;
+  onNavigate?: () => void;
 }) {
   const active = navItemActive(pathname, item.href);
   return (
@@ -123,6 +194,7 @@ function NavLink({
       href={item.href}
       title={collapsed ? item.label : undefined}
       aria-current={active ? "page" : undefined}
+      onClick={() => onNavigate?.()}
       className={`group relative flex items-center gap-3 rounded-sm px-2.5 py-2.5 text-[13px] transition ${
         active ? "bg-lime/10 font-medium text-lime" : "text-ink-muted hover:bg-raised hover:text-ink"
       } ${collapsed ? "justify-center px-0" : ""}`}
