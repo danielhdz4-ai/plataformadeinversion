@@ -1,15 +1,11 @@
 import type { OpportunityCardData } from "@/components/ui/OpportunityCard";
 import { isBankServicerPortal } from "@/lib/listing/bank-portals";
-import { explainOpportunityScore } from "@/lib/listing/opportunity-score-breakdown";
+import { opportunityCardFromShowcaseRow } from "@/lib/marketing/showcase-opportunity-card";
 import {
   FEED_SHOWCASE_SELECT,
-  feedShowcaseRowToCard,
   type FeedShowcaseRow,
 } from "@/lib/opportunities/feed-showcase-row";
-import {
-  displayRoiFromShowcaseRow,
-  passesShowcaseSurfacePolicy,
-} from "@/lib/listing/showcase-surface-policy";
+import { passesShowcaseSurfacePolicy } from "@/lib/listing/showcase-surface-policy";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type MarketingShowcaseOpts = {
@@ -20,56 +16,6 @@ export type MarketingShowcaseOpts = {
   cityIlike?: string;
   postalPrefix?: string;
 };
-
-function daysSince(iso: string | null): number | null {
-  if (!iso) return null;
-  const t = Date.parse(iso);
-  return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 86_400_000)) : null;
-}
-
-function rowToOpportunityCard(row: FeedShowcaseRow): OpportunityCardData | null {
-  if (!passesShowcaseSurfacePolicy(row)) return null;
-  const feed = feedShowcaseRowToCard(row);
-  const roi = displayRoiFromShowcaseRow(row);
-  if (
-    !feed.thumbnailUrl ||
-    feed.discountPct == null ||
-    feed.discountPct <= 0 ||
-    roi == null ||
-    roi <= 0 ||
-    feed.score == null ||
-    feed.valuationMid == null ||
-    feed.rentEst == null
-  ) {
-    return null;
-  }
-  const age = daysSince(row.scraped_at);
-  const breakdown = explainOpportunityScore({
-    discountPct: feed.discountPct,
-    grossRoiPct: roi,
-    vsCpPct: null,
-    scrapedAgeDays: age,
-    rentConfidence: row.rent_confidence ?? null,
-  });
-  return {
-    id: feed.id,
-    href: `/app/listings/${feed.id}`,
-    title: feed.title,
-    city: feed.city ?? null,
-    photoUrl: feed.thumbnailUrl,
-    price: feed.price,
-    valuation: feed.valuationMid,
-    discountPct: feed.discountPct,
-    roiNet: roi,
-    score: feed.score,
-    sqm: feed.sqm,
-    bedrooms: feed.bedrooms,
-    bathrooms: feed.bathrooms,
-    daysAgo: age,
-    sourceUrl: feed.sourceUrl ?? null,
-    scoreParts: breakdown?.parts,
-  };
-}
 
 function matchesRegion(
   row: FeedShowcaseRow,
@@ -118,7 +64,9 @@ export async function loadMarketingFromFeedShowcase(
     rows = rows.filter((r) => isBankServicerPortal(r.source_portal));
   }
   rows = rows.filter((r) => matchesRegion(r, opts));
-  const cards = rows.map(rowToOpportunityCard).filter((c): c is OpportunityCardData => c != null);
+  const cards = rows
+    .map(opportunityCardFromShowcaseRow)
+    .filter((c): c is OpportunityCardData => c != null);
 
   const order = opts.orderBy ?? "score";
   cards.sort((a, b) => {

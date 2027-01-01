@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run lib/scan/resolve-scan-roi.test.ts",
+    "test": "vitest run lib/scan/resolve-scan-roi.test.ts lib/marketing/showcase-opportunity-card.test.ts",
     "images:optimize": "node scripts/optimize-images.mjs",
     "brand:generate": "node scripts/generate-brand-assets.mjs"
   },

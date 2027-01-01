@@ -1,6 +1,6 @@
 import type { OpportunityCardData } from "@/components/ui/OpportunityCard";
 import { isBankServicerPortal } from "@/lib/listing/bank-portals";
-import { computeDealNumbers } from "@/lib/listing/deal-numbers";
+import { netYieldPctForMarketing } from "@/lib/marketing/showcase-opportunity-card";
 import { passesShowcaseSurfacePolicy } from "@/lib/listing/showcase-surface-policy";
 import {
   FEED_SHOWCASE_SELECT,
@@ -54,11 +54,7 @@ function rowToIndexedCard(row: FeedShowcaseRow): IndexedShowcaseCard | null {
   const cp = (row.postal_code ?? "").replace(/\D/g, "").slice(0, 5);
   const postalPrefix = cp.slice(0, 2);
   if (postalPrefix.length !== 2) return null;
-  const deal = computeDealNumbers({
-    price: feed.price,
-    rentMonthly: feed.rentEst,
-  });
-  const roiNet = deal.netYieldPct != null ? Math.round(deal.netYieldPct * 10) / 10 : null;
+  const roiNet = netYieldPctForMarketing(feed.price, feed.rentEst);
   if (roiNet == null) return null;
   return {
     id: feed.id,
