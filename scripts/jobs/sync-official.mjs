@@ -5,7 +5,8 @@
 import { createHash } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import {
-  parseIneTabular,
+  parseIneIrav72975,
+  parseIneVte39364,
   parseMivauVdp003,
   parseMivauVdp004,
   parseMivauVdp006,
@@ -42,23 +43,17 @@ const SOURCES = [
     url: "https://www.ine.es/jaxiT3/files/t/csv_bd/39364.csv",
     geo_level: "province",
     wstempusTable: 39364,
-    metricKey: "tourist_homes_index",
-    parse: (text) => {
-      const { national, provinces } = parseIneTabular(text, "tourist_homes_index");
-      return { provinces, national };
-    },
+    metricKey: "tourist_homes_yoy_pct",
+    parse: parseIneVte39364,
     required: false,
   },
   {
     id: "ine-irav-72975",
     url: "https://www.ine.es/jaxiT3/files/t/csv_bd/72975.csv",
-    geo_level: "province",
+    geo_level: "national",
     wstempusTable: 72975,
     metricKey: "rent_index_yoy_pct",
-    parse: (text) => {
-      const { national, provinces } = parseIneTabular(text, "rent_index_yoy_pct");
-      return { provinces, national };
-    },
+    parse: parseIneIrav72975,
     required: false,
   },
   {
@@ -174,7 +169,9 @@ for (const src of activeSources) {
     console.warn(`${src.id} CSV:`, csvErr instanceof Error ? csvErr.message : csvErr);
   }
 
-  if ((!parsed || (parsed.provinces?.length ?? 0) === 0) && src.wstempusTable) {
+  const provinceRows = parsed?.provinces?.length ?? 0;
+  const hasNational = Boolean(parsed?.national);
+  if ((!parsed || (provinceRows === 0 && !hasNational)) && src.wstempusTable) {
     try {
       parsed = await fetchIneWstempusTable(src.wstempusTable, src.metricKey);
       file_hash = createHash("sha256").update(`wstempus-${src.wstempusTable}`).digest("hex");

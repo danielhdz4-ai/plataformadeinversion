@@ -103,9 +103,9 @@ export function parseMivauVdp003(text) {
     const y = parseIntEs(r.ANIO);
     const q = parseIntEs(r.TRIMESTRE);
     const tx = parseIntEs(r.NUM_TRANSACCIONES);
-    const amountEur = parseNumEs(r.IMPORTE_TRANSACCIONES_EUR);
-    const amountM =
-      amountEur != null && amountEur > 0 ? amountEur / 1_000_000 : null;
+    /** En VDP003 el importe ya viene en millones de € (coma decimal), no en euros. */
+    const amountRaw = parseNumEs(r.IMPORTE_TRANSACCIONES_EUR);
+    const amountM = amountRaw != null && amountRaw > 0 ? amountRaw : null;
     if (y == null || q == null) continue;
     candidates.push({
       _sort: y * 10 + q,
@@ -209,6 +209,88 @@ export function parseRegistradoresCompraventa(text) {
     });
   }
   return pickLatestPerProvince(candidates, (x) => x.geo_code).map(({ _sort, ...rest }) => rest);
+}
+
+/** IRAV (72975): serie nacional de variación interanual del índice de alquiler. */
+export function parseIneIrav72975(text) {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  const sep = lines.some((l) => l.includes("\t")) ? "\t" : ";";
+  let best = null;
+  for (const line of lines) {
+    const cols = line.split(sep).map((c) => c.trim());
+    if (cols.length < 3) continue;
+    if (!/^variación anual$/i.test(cols[0])) continue;
+    const period = cols[1];
+    if (!/^\d{4}M\d{2}$/.test(period)) continue;
+    const val = parseNumEs(cols[2]);
+    if (val == null) continue;
+    if (!best || period > best.period) {
+      best = { period, val };
+    }
+  }
+  if (!best) return { national: null, provinces: [] };
+  return {
+    national: {
+      geo_code: "ES",
+      geo_name: "España",
+      period: best.period,
+      metrics: { rent_index_yoy_pct: best.val },
+    },
+    provinces: [],
+  };
+}
+
+/**
+ * VTE (39364): variación interanual del stock de viviendas turísticas por provincia.
+ */
+export function parseIneVte39364(text) {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  const sep = lines.some((l) => l.includes("\t")) ? "\t" : ";";
+  /** @type {Map<string, { geo_name: string, byPeriod: Map<string, number> }>} */
+  const byProv = new Map();
+
+  for (const line of lines) {
+    const cols = line.split(sep).map((c) => c.trim());
+    if (cols.length < 6) continue;
+    const metric = cols[3];
+    if (metric !== "Viviendas turísticas") continue;
+    const provLabel = cols[2] || cols[1];
+    if (!provLabel || /total nacional/i.test(provLabel)) continue;
+    const m = /^(\d{2})\s/.exec(provLabel);
+    const prov = m ? padProv(m[1]) : null;
+    if (!prov) continue;
+    const period = cols[4];
+    if (!/^\d{4}M\d{2}$/.test(period)) continue;
+    const val = parseNumEs(cols[5]);
+    if (val == null || val <= 0) continue;
+    let entry = byProv.get(prov);
+    if (!entry) {
+      entry = { geo_name: provLabel.replace(/^\d{2}\s*/, ""), byPeriod: new Map() };
+      byProv.set(prov, entry);
+    }
+    entry.byPeriod.set(period, val);
+  }
+
+  const provinces = [];
+  for (const [geo_code, { geo_name, byPeriod }] of byProv) {
+    const periods = [...byPeriod.keys()].sort();
+    const latest = periods[periods.length - 1];
+    if (!latest) continue;
+    const y = parseInt(latest.slice(0, 4), 10);
+    const m = latest.slice(5, 7);
+    const prevKey = `${y - 1}M${m}`;
+    const cur = byPeriod.get(latest);
+    const prev = byPeriod.get(prevKey);
+    if (cur == null || prev == null || prev <= 0) continue;
+    const yoy = ((cur - prev) / prev) * 100;
+    provinces.push({
+      geo_code,
+      geo_name,
+      period: latest,
+      metrics: { tourist_homes_yoy_pct: Math.round(yoy * 10) / 10 },
+    });
+  }
+  return { national: null, provinces };
 }
 
 /** INE tablas simples — agregado nacional + por provincia si detecta código. */

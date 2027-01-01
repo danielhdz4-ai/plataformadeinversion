@@ -7,7 +7,11 @@ import { NotariadoPortalPanel } from "@/components/notariado/NotariadoPortalPane
 import { MetricCard, MetricRow, MetricSection } from "@/components/ui/MetricCard";
 import { InvestmentPerspectivePanel } from "@/components/listings/InvestmentPerspectivePanel";
 import { dealNumbersFromSummary } from "@/lib/listing/deal-numbers";
-import { formatOfficialMetricValue, officialSourceLabel } from "@/lib/listing/format-official-metric";
+import {
+  formatOfficialMetricValue,
+  officialSourceLabel,
+  shouldShowOfficialMetricRow,
+} from "@/lib/listing/format-official-metric";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 
 import Link from "next/link";
@@ -38,6 +42,9 @@ export function ListingResumenPanel({
 }) {
   const { roi, comparables, roomRent, notary, neighborhood, officialMarket, serpavi, priceEvolution, postalCode } =
     summary;
+  const visibleOfficialMarket = officialMarket.filter((o) =>
+    shouldShowOfficialMetricRow(o.source, o.metrics as Record<string, unknown>, o.period)
+  );
   const deal = dealNumbersFromSummary(summary, roi.purchasePrice);
 
   const saleLast = priceEvolution.saleM2[priceEvolution.saleM2.length - 1]?.y;
@@ -313,7 +320,7 @@ export function ListingResumenPanel({
                   hint={serpavi.period ? `Contratos ${serpavi.period}` : undefined}
                 />
               )}
-              {officialMarket.slice(0, 1).map((o) => (
+              {visibleOfficialMarket.slice(0, 1).map((o) => (
                 <MetricRow
                   key={`${o.source}-${o.period}-rent-ref`}
                   label={officialSourceLabel(o.source)}
@@ -416,9 +423,9 @@ export function ListingResumenPanel({
         )}
 
         {/* ── Índices oficiales ── */}
-        {officialMarket.length > 0 && (
+        {visibleOfficialMarket.length > 0 && (
           <MetricSection title="Datos oficiales (provincia)">
-            {officialMarket.map((o) => {
+            {visibleOfficialMarket.map((o) => {
               const m = o.metrics as Record<string, unknown>;
               return (
                 <MetricRow

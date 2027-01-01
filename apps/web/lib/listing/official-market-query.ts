@@ -20,6 +20,22 @@ export async function fetchOfficialMarketForPostals(
     { source: string; period: string; metrics: Record<string, unknown> }[]
   >();
 
+  const { data: nationalIrav } = await supabase
+    .from("official_market_stats")
+    .select("source, period, metrics")
+    .eq("geo_level", "national")
+    .eq("source", "ine-irav-72975")
+    .order("scraped_at", { ascending: false })
+    .limit(1);
+
+  const iravNationalRow = nationalIrav?.[0]
+    ? {
+        source: nationalIrav[0].source as string,
+        period: nationalIrav[0].period as string,
+        metrics: (nationalIrav[0].metrics as Record<string, unknown>) ?? {},
+      }
+    : null;
+
   await Promise.all(
     [...byProvince.keys()].map(async (prov) => {
       const { data } = await supabase
@@ -37,6 +53,9 @@ export async function fetchOfficialMarketForPostals(
       const bySource = new Map<string, (typeof mapped)[0]>();
       for (const row of mapped) {
         if (!bySource.has(row.source)) bySource.set(row.source, row);
+      }
+      if (iravNationalRow && !bySource.has("ine-irav-72975")) {
+        bySource.set("ine-irav-72975", iravNationalRow);
       }
       officialByProvince.set(prov, [...bySource.values()]);
     })

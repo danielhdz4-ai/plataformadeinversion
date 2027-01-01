@@ -13,12 +13,22 @@ export function officialSourceLabel(source: string): string {
   return SOURCE_LABEL[source] ?? source;
 }
 
-/** IMPORTE_TRANSACCIONES_EUR viene en euros; filas legacy guardaron el importe sin dividir. */
+/**
+ * `transaction_value_eur_m` en BD: millones de € (VDP003).
+ * Legacy puntual: importe en euros si v >= 1e8.
+ */
 export function mivauTransactionVolumeMillionsEur(transactionValue: number): number | null {
   const v = Number(transactionValue);
   if (!Number.isFinite(v) || v <= 0) return null;
-  if (v > 50_000) return v / 1_000_000;
+  if (v >= 1e8) return v / 1_000_000;
   return v;
+}
+
+export function formatDirectYoYPctLabel(value: number): string {
+  const v = Number(value);
+  if (!Number.isFinite(v)) return "—";
+  const sign = v > 0 ? "+" : "";
+  return `${sign}${v.toFixed(1)} % interanual`;
 }
 
 /** INE publica índices con base 100; >50 y <200 se interpreta como índice, no como % directo. */
@@ -51,6 +61,12 @@ export function formatOfficialMetricValue(source: string, metrics: Record<string
   if (metrics.transactions != null) {
     return `${Number(metrics.transactions).toLocaleString("es-ES")} operaciones`;
   }
+  if (metrics.tourist_homes_yoy_pct != null) {
+    return formatDirectYoYPctLabel(Number(metrics.tourist_homes_yoy_pct));
+  }
+  if (source === "ine-irav-72975" && metrics.rent_index_yoy_pct != null) {
+    return formatDirectYoYPctLabel(Number(metrics.rent_index_yoy_pct));
+  }
   if (metrics.tourist_homes_index != null) {
     return ineIndexToYoYPctLabel(Number(metrics.tourist_homes_index));
   }
@@ -58,4 +74,29 @@ export function formatOfficialMetricValue(source: string, metrics: Record<string
     return ineIndexToYoYPctLabel(Number(metrics.rent_index_yoy_pct));
   }
   return "—";
+}
+
+const OFFICIAL_PERIOD_RE = /^\d{4}(-Q[1-4]|M\d{2})$/;
+
+/** Oculta filas con periodo o métricas claramente corruptas (p. ej. parser INE antiguo). */
+export function shouldShowOfficialMetricRow(
+  source: string,
+  metrics: Record<string, unknown>,
+  period: string
+): boolean {
+  if (!OFFICIAL_PERIOD_RE.test(period)) return false;
+  const display = formatOfficialMetricValue(source, metrics);
+  if (display === "—") return false;
+  if (source === "ine-vte-39364") {
+    return metrics.tourist_homes_yoy_pct != null;
+  }
+  if (source === "ine-irav-72975") {
+    const v = Number(metrics.rent_index_yoy_pct);
+    return Number.isFinite(v) && Math.abs(v) <= 25;
+  }
+  if (source === "mivau-vdp003") {
+    const vol = mivauTransactionVolumeMillionsEur(Number(metrics.transaction_value_eur_m));
+    return vol != null && vol >= 0.5;
+  }
+  return true;
 }
