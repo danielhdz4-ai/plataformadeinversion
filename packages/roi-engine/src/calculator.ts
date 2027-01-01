@@ -1,3 +1,4 @@
+import { purchaseClosingCosts } from "./deal-numbers.js";
 import { mortgageSplit } from "./mortgage.js";
 
 export type CalculatorMode = "buy_to_rent" | "airbnb" | "flip";
@@ -47,6 +48,8 @@ export type BuyToLetCalculatorResult = {
   itpAmount: number;
   ajdAmount: number;
   totalPurchaseTax: number;
+  /** Notaría, registro y gestoría (1 % + 300 €), alineado con la ficha. */
+  closingCosts: number;
   downPayment: number;
   loanAmount: number;
   totalInitialInvestment: number;
@@ -72,7 +75,9 @@ export function calculateBuyToLetPro(input: BuyToLetCalculatorInput): BuyToLetCa
   const downPayment = price * (downPct / 100);
   const loanAmount = input.leverage ? Math.max(0, price - downPayment) : 0;
   const furnishing = input.furnishing ?? 0;
-  const totalInitialInvestment = downPayment + totalPurchaseTax + input.renovation + furnishing;
+  const closingCosts = purchaseClosingCosts(price);
+  const totalInitialInvestment =
+    downPayment + totalPurchaseTax + closingCosts + input.renovation + furnishing;
 
   const effectiveMonthlyRent = input.monthlyRent * (input.occupancyPct / 100);
   const ibiMo = ibiMonthly(price, input.cadastralValuePct, input.ibiRatePct);
@@ -97,6 +102,7 @@ export function calculateBuyToLetPro(input: BuyToLetCalculatorInput): BuyToLetCa
     itpAmount,
     ajdAmount,
     totalPurchaseTax,
+    closingCosts,
     downPayment,
     loanAmount,
     totalInitialInvestment,

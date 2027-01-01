@@ -1,9 +1,13 @@
-import { grossRoiPct } from "@pi/roi-engine";
+import {
+  EXPENSE_RATIO,
+  CLOSING_COST_FIXED,
+  CLOSING_COST_PCT,
+  grossRoiPct,
+  purchaseClosingCosts,
+} from "@pi/roi-engine";
 import type { DealNumbersV2, ListingInput, RentEstimate, RenovationEstimate, ValuationResult } from "./types.js";
 
-export const CLOSING_COST_PCT = 0.01;
-export const CLOSING_COST_FIXED = 300;
-export const EXPENSE_RATIO = 0.18;
+export { CLOSING_COST_PCT, CLOSING_COST_FIXED, EXPENSE_RATIO };
 
 export function computeDeal(
   listing: ListingInput,
@@ -14,7 +18,7 @@ export function computeDeal(
 ): DealNumbersV2 {
   const price = listing.price;
   const itpAmount = price * (itpPct / 100);
-  const closingCosts = price * CLOSING_COST_PCT + CLOSING_COST_FIXED;
+  const closingCosts = purchaseClosingCosts(price);
   const renoMid = renovation.renoMid ?? 0;
   const totalCost = price + itpAmount + closingCosts + renoMid;
 

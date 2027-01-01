@@ -8,6 +8,7 @@ import {
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { resolveListingSqm } from "@/lib/listing/resolve-sqm";
 import { DEFAULT_ITP_PCT } from "@/lib/listing/tax-itp";
+import { purchaseClosingCosts } from "@pi/roi-engine";
 import type { ListingSummary, RentComparable } from "@/lib/listing/summary-types";
 
 /** Métricas básicas para plan Gratis (sin INE ni notariado; comparables de alquiler sí). */
@@ -46,7 +47,7 @@ export function buildListingSummaryPreview(
   const grossRoiPct = resolveListingGrossRoiPct(price, rent, inv?.roi_gross ?? null);
   const listingPriceM2 = sqm && sqm > 0 ? price / sqm : null;
   const purchaseTaxAmount = price * (DEFAULT_ITP_PCT / 100);
-  const totalCashInvested = price + purchaseTaxAmount;
+  const totalCashInvested = price + purchaseTaxAmount + purchaseClosingCosts(price);
 
   const draft: Omit<ListingSummary, "opportunity"> = {
     listingId: row.id,

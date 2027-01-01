@@ -18,9 +18,10 @@ describe("calculateBuyToLetPro (ROI Explorer ref)", () => {
       cadastralValuePct: 50,
       monthlyOpex: 100,
     });
-    expect(r.totalInitialInvestment).toBeCloseTo(69_000, 0);
+    expect(r.closingCosts).toBeCloseTo(2_600, 0);
+    expect(r.totalInitialInvestment).toBeCloseTo(71_600, 0);
     expect(r.netMonthlyCashFlow).toBeCloseTo(39, 0);
-    expect(r.roiOnEquityPct).toBeCloseTo(7.24, 1);
+    expect(r.roiOnEquityPct).toBeCloseTo(6.98, 1);
   });
 });
 
@@ -48,7 +49,7 @@ describe("calculateAirbnbPro", () => {
       suppliesMonthly: 150,
       furnishing: 8000,
     });
-    expect(r.totalInitialInvestment).toBeCloseTo(77_000, 0);
+    expect(r.totalInitialInvestment).toBeCloseTo(79_600, 0);
     expect(r.roiOnEquityPct).toBeCloseTo(10.5, 0);
     expect(r.netMonthlyCashFlow).toBeCloseTo(297, 0);
   });

@@ -15,6 +15,7 @@ import { portalFromNotaryRaw } from "@/lib/notariado/normalize-portal";
 
 import type { ListingCensusSection } from "@/lib/listing/census-types";
 import { DEFAULT_ITP_PCT } from "@/lib/listing/tax-itp";
+import { purchaseClosingCosts } from "@pi/roi-engine";
 
 import { buildPriceEvolutionFromNotary } from "@/lib/listing/price-evolution-from-notary";
 
@@ -90,7 +91,7 @@ export function buildListingSummary(
   const sqmResolved = sqmVerdict?.sqm ?? null;
   const sqmSource: "listing" | "catastro" | null = sqmVerdict?.source ?? null;
   const purchaseTaxAmount = price * (itpPct / 100);
-  const totalCashInvested = price + purchaseTaxAmount;
+  const totalCashInvested = price + purchaseTaxAmount + purchaseClosingCosts(price);
   /** ROI/renta de escaparate: solo inversión almacenada (misma base que getListingPublicView). SERPAVI va en `summary.serpavi`, no recalcula ROI. */
   const unified = resolveUnifiedRentAndGrossRoi({
     price,

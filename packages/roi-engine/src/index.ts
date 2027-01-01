@@ -112,6 +112,14 @@ export {
   calculateBuyToLetPro,
   calculateFlip,
 } from "./calculator.js";
+export {
+  CLOSING_COST_FIXED,
+  CLOSING_COST_PCT,
+  EXPENSE_RATIO,
+  computeDealNumbers,
+  purchaseClosingCosts,
+} from "./deal-numbers.js";
+export type { DealNumbers } from "./deal-numbers.js";
 export type {
   AirbnbCalculatorInput,
   AirbnbCalculatorResult,

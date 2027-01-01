@@ -521,6 +521,11 @@ export function RoiCalculatorApp({
                 <Line label="Precio propiedad" value={`${fmtEuro(purchasePrice)} €`} />
                 <Line label="Entrada inicial" value={`${fmtEuro(rental.downPayment)} €`} />
                 <Line label={`Impuestos (${totalTaxPct.toFixed(1)} %)`} value={`${fmtEuro(rental.totalPurchaseTax)} €`} />
+                <Line
+                  label="Cierre (notaría, registro, gestoría)"
+                  value={`${fmtEuro(rental.closingCosts)} €`}
+                  sub="Estimación habitual: 1 % + 300 € (igual que la ficha)"
+                />
                 {rental.mode === "airbnb" && furnishing > 0 && (
                   <Line label="Amueblamiento" value={`${fmtEuro(furnishing)} €`} />
                 )}

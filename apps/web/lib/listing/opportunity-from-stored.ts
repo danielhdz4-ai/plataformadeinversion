@@ -4,6 +4,7 @@ import type { ListingSummary } from "@/lib/listing/summary-types";
 import { DEFAULT_ITP_PCT } from "@/lib/listing/tax-itp";
 import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
+import { purchaseClosingCosts } from "@pi/roi-engine";
 
 export type StoredOpportunityListing = {
   id: string;
@@ -77,7 +78,8 @@ export function summaryFromStoredOpportunity(row: StoredOpportunityListing): Lis
       purchasePrice: price,
       purchaseTaxPct: DEFAULT_ITP_PCT,
       purchaseTaxAmount: price * (DEFAULT_ITP_PCT / 100),
-      totalCashInvested: price * (1 + DEFAULT_ITP_PCT / 100),
+      totalCashInvested:
+        price * (1 + DEFAULT_ITP_PCT / 100) + purchaseClosingCosts(price),
       grossRoiPct: grossRoi,
       rentConfidence: inv?.rent_confidence ?? null,
       comparablesCount: inv?.comparables_count ?? 0,
