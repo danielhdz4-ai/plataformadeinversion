@@ -39,6 +39,9 @@ for (const city of cities) {
 }
 
 const ok = results.filter((r) => r.ok).length;
+const failed = cities.length - ok;
 const cards = results.reduce((n, r) => n + (r.cards ?? 0), 0);
 const inserted = results.reduce((n, r) => n + (r.inserted ?? 0), 0);
-console.log(JSON.stringify({ ok: true, cities: cities.length, succeeded: ok, totalCards: cards, totalUpserted: inserted, results }));
+const summary = { ok: failed === 0, cities: cities.length, succeeded: ok, failed, totalCards: cards, totalUpserted: inserted, results };
+console.log(JSON.stringify(summary));
+if (failed > 0) process.exit(1);

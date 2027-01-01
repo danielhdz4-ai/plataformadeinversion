@@ -484,7 +484,7 @@ export default function InicioPage() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
               {
-                label: "Oportunidades activas",
+                label: "En el radar (vitrina navegable)",
                 value: activeOpportunities,
                 suffix: "",
                 hidden: !catalogReady,

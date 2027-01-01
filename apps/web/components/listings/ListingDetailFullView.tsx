@@ -7,7 +7,6 @@ import {
   SellerKindBadge,
   PriceVsValuationHeadline,
 } from "@/components/listings/OpportunityBadges";
-import { InvestmentPerspectivePanel } from "@/components/listings/InvestmentPerspectivePanel";
 import { ListingResumenPanel } from "@/components/listings/ListingResumenPanel";
 import { BeforeBuyingBlock, DealNumbersBlock } from "@/components/listings/DealNarrativeBlocks";
 import { MetricCard, MetricRow } from "@/components/ui/MetricCard";
@@ -305,9 +304,6 @@ export function ListingDetailFullView({
                 autoLoadCache
                 rulePerspective={summary?.investmentPerspective ?? undefined}
               />
-              {summary?.investmentPerspective && (
-                <InvestmentPerspectivePanel perspective={summary.investmentPerspective} />
-              )}
               {summary && (
                 <>
                   <DealNumbersBlock summary={summary} price={price} />

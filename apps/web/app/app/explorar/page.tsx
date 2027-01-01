@@ -129,6 +129,13 @@ function ExplorarPageContent() {
 
   useEffect(() => {
     if (!filtersUrlReady.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("cp")?.length === 5) return;
+    setFlyTo({ center: [-3.7038, 40.4168], zoom: 11 });
+  }, []);
+
+  useEffect(() => {
+    if (!filtersUrlReady.current) return;
     try {
       sessionStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filters));
     } catch {

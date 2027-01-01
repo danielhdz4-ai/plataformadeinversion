@@ -188,13 +188,22 @@ export function BeforeBuyingBlock({ summary, price }: { summary: ListingSummary;
         <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink">Antes de comprar</h2>
         <p className="mt-0.5 text-xs text-ink-muted">Lo bueno, lo que vigilar y qué comprobar.</p>
       </div>
-      <div className="grid gap-5 px-5 py-4 sm:grid-cols-2">
-        <Col title="A favor" items={pros} tone="ok" />
-        <Col title={watch.length ? "A vigilar" : "Qué comprobar"} items={watch.length ? watch : check.slice(0, 3)} tone="warn" />
-      </div>
-      <div className="border-t border-line px-5 py-4">
-        <Col title="Qué comprobar" items={check} tone="neutral" />
-      </div>
+      {watch.length > 0 ? (
+        <>
+          <div className="grid gap-5 px-5 py-4 sm:grid-cols-2">
+            <Col title="A favor" items={pros} tone="ok" />
+            <Col title="A vigilar" items={watch} tone="warn" />
+          </div>
+          <div className="border-t border-line px-5 py-4">
+            <Col title="Qué comprobar" items={check} tone="neutral" />
+          </div>
+        </>
+      ) : (
+        <div className="grid gap-5 px-5 py-4 sm:grid-cols-2">
+          <Col title="A favor" items={pros} tone="ok" />
+          <Col title="Qué comprobar" items={check} tone="neutral" />
+        </div>
+      )}
     </section>
   );
 }

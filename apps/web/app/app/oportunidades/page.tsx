@@ -193,7 +193,11 @@ function OportunidadesPageContent() {
     if (searchParams.get("postalOnly") === "1") fp.set("postalOnly", "1");
     const listing = searchParams.get("listing");
     if (listing) fp.set("listing", listing);
-    router.replace(`/app/oportunidades?${fp.toString()}`, { scroll: false });
+    const nextQs = fp.toString();
+    const currentQs = searchParams.toString();
+    if (nextQs !== currentQs) {
+      router.replace(`/app/oportunidades?${nextQs}`, { scroll: false });
+    }
   }, [filters, sort, viewMode, activeCp, router, searchParams]);
 
   useEffect(() => {

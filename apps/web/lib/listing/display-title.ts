@@ -104,7 +104,10 @@ export function cleanListingTitle(
   raw: string | null | undefined,
   propertyKind?: string | null
 ): string {
-  const decoded = decodeListingTitle(raw);
+  const decoded = decodeListingTitle(raw)
+    .replace(/^N\/A,?\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
 
   // El enum aporta la tipología real: lo aprovechamos antes de borrarlo.
   const enumMatch = decoded.match(ENUM_PREFIX);

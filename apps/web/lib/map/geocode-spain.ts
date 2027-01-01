@@ -121,9 +121,15 @@ export function normalizeSpanishPostalCode(q: string): string | null {
 
 /** CP + texto opcional, p. ej. "08906" o "08906 L'Hospitalet". */
 export function extractPostalFromQuery(q: string): { postal: string; rest: string } | null {
-  const m = q.trim().match(/^(\d{4,5})(?:\s+(.+))?$/i);
-  if (!m) return null;
-  return { postal: m[1]!.padStart(5, "0"), rest: (m[2] ?? "").trim() };
+  const trimmed = q.trim();
+  const m5 = trimmed.match(/^(\d{5})(?:\s+(.+))?$/i);
+  if (m5) return { postal: m5[1]!, rest: (m5[2] ?? "").trim() };
+  /** CP sin cero inicial (p. ej. 8019 → 08019). No interpretar 2801 como 02801. */
+  const m4 = trimmed.match(/^([89]\d{3})(?:\s+(.+))?$/i);
+  if (m4 && !/^\d{5}/.test(trimmed)) {
+    return { postal: `0${m4[1]!}`, rest: (m4[2] ?? "").trim() };
+  }
+  return null;
 }
 
 function inSpain(lng: number, lat: number) {

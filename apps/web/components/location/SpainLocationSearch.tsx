@@ -1,7 +1,7 @@
 "use client";
 
 import type { GeocodeHit } from "@/lib/map/geocode-spain";
-import { extractPostalFromQuery } from "@/lib/map/geocode-spain";
+import { cpFromGeocodeLabel, extractPostalFromQuery } from "@/lib/map/geocode-spain";
 import { useSpainGeocodeSuggestions } from "@/lib/hooks/use-spain-geocode-suggestions";
 import { useEffect, useRef } from "react";
 
@@ -29,8 +29,11 @@ export function SpainLocationSearch({
     const parsed = extractPostalFromQuery(value.trim());
     if (!parsed || suggestions.length === 0) return;
     const { postal: cp } = parsed;
+    if (cp.length !== 5) return;
     if (lastAutoCp.current === cp) return;
-    const exact = suggestions.find((s) => s.label.includes(cp)) ?? suggestions[0];
+    const exact =
+      suggestions.find((s) => cpFromGeocodeLabel(s.label) === cp) ??
+      suggestions.find((s) => s.label.includes(`CP ${cp}`));
     if (!exact) return;
     lastAutoCp.current = cp;
     onPick(exact);
@@ -38,11 +41,21 @@ export function SpainLocationSearch({
 
   /** Enter resuelve directo si aún no había sugerencias (CP recién escrito, red lenta…). */
   async function resolveAndPick() {
+    const q = value.trim();
+    const parsed = extractPostalFromQuery(q);
+    if (parsed?.postal.length === 5 && suggestions.length) {
+      const exact =
+        suggestions.find((s) => cpFromGeocodeLabel(s.label) === parsed.postal) ??
+        suggestions.find((s) => s.label.includes(`CP ${parsed.postal}`));
+      if (exact) {
+        onPick(exact);
+        return;
+      }
+    }
     if (suggestions[0]) {
       onPick(suggestions[0]);
       return;
     }
-    const q = value.trim();
     if (q.length < 2) return;
     try {
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {

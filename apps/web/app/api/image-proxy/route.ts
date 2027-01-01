@@ -33,6 +33,10 @@ const ALLOWED_HOSTS = new Set([
   "images.idealista.com",
   "img3.idealista.com",
   "img4.idealista.com",
+  "fotos.imghs.net",
+  "imghs.net",
+  "cdn.hipoges.com",
+  "cloudfront.net",
 ]);
 
 const UA =
@@ -48,10 +52,14 @@ function isBlockedHost(hostname: string): boolean {
   return false;
 }
 
+const ALLOWED_HOST_SUFFIXES = [".cloudfront.net", ".imghs.net"];
+
 function allowed(u: URL) {
   if (u.protocol !== "https:" && u.protocol !== "http:") return false;
   if (isBlockedHost(u.hostname)) return false;
-  return ALLOWED_HOSTS.has(u.hostname.toLowerCase());
+  const host = u.hostname.toLowerCase();
+  if (ALLOWED_HOSTS.has(host)) return true;
+  return ALLOWED_HOST_SUFFIXES.some((suf) => host.endsWith(suf));
 }
 
 function refererFor(hostname: string): string {
@@ -64,6 +72,7 @@ function refererFor(hostname: string): string {
   if (hostname.includes("solvia")) return "https://www.solvia.es/";
   if (hostname.includes("servihabitat")) return "https://www.servihabitat.com/";
   if (hostname.includes("altamira")) return "https://www.altamirainmuebles.com/";
+  if (hostname.includes("imghs")) return "https://www.hipoges.com/";
   return `https://${hostname}/`;
 }
 
