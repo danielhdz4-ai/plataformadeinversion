@@ -82,13 +82,6 @@ export async function listingIdsInZone(
   radiusM: number,
   maxRows: number
 ) {
-  await supabase.rpc("tag_listings_postal_code", {
-    p_cp: cp,
-    p_lng: lng,
-    p_lat: lat,
-    p_radius_m: radiusM,
-  });
-
   const merged = new Map<string, RpcRow>();
   const { data, error } = await supabase.rpc("listings_for_postal_code", {
     p_cp: cp,

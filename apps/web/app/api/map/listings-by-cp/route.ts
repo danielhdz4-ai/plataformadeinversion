@@ -4,7 +4,8 @@ import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { interleaveByPortal } from "@/lib/map/balance-listings-by-portal";
 import { cpStockBaseRadiusM } from "@/lib/map/cp-priority";
-import { cpRadiusSteps, ZONE_STOCK_TARGET } from "@/lib/map/cp-zone-stock";
+import { ZONE_STOCK_TARGET } from "@/lib/map/cp-zone-stock";
+import { queryListingsForCpZone } from "@/lib/map/query-listings-for-cp";
 import { ensureCpStockIngest } from "@/lib/scrape/ensure-cp-stock.server";
 import { listingWithinFreshWindow } from "@/lib/listing/opportunity-qualify";
 import { geocodeSpainQuery } from "@/lib/map/geocode-spain";
@@ -78,89 +79,26 @@ export async function GET(req: NextRequest) {
 
   const supabase = auth.supabase;
 
-  type RpcRow = {
-    id: string;
-    price: number;
-    roi_gross: number | null;
-    lng: number;
-    lat: number;
-    geocode_quality: number | null;
-    rent_confidence: string | null;
-    source_portal: string;
-    postal_code: string | null;
-  };
-
-  const merged = new Map<string, RpcRow>();
-  const portals = [
-    "fotocasa",
-    "pisos_com",
-    "kelify",
-    "habitaclia",
-    "hipoges",
-    "solvia",
-    "idealista",
-  ] as const;
-
-  const perPortal = Math.ceil(maxRows / portals.length) + 50;
-  let usedRadius = radiusM;
-  for (const r of cpRadiusSteps(radiusM)) {
-    usedRadius = r;
-    await supabase.rpc("tag_listings_postal_code", {
-      p_cp: cp,
-      p_lng: center.lng,
-      p_lat: center.lat,
-      p_radius_m: r,
-    });
-    merged.clear();
-    const singleCpRpc = process.env.MAP_CP_SINGLE_RPC !== "0";
-    const batches = singleCpRpc
-      ? [
-          await supabase.rpc("listings_for_postal_code", {
-            p_cp: cp,
-            p_lng: center.lng,
-            p_lat: center.lat,
-            p_radius_m: r,
-            max_rows: maxRows + 50,
-            portal_filter: null,
-          }).then(({ data, error }) => ({ portal: "all", data, error })),
-        ]
-      : await Promise.all(
-          portals.map(async (portal) => {
-            const { data, error } = await supabase.rpc("listings_for_postal_code", {
-              p_cp: cp,
-              p_lng: center.lng,
-              p_lat: center.lat,
-              p_radius_m: r,
-              max_rows: perPortal,
-              portal_filter: portal,
-            });
-            return { portal, data, error };
-          })
-        );
-    let batchErr: string | null = null;
-    for (const { error, data } of batches) {
-      if (error) {
-        if (/listings_for_postal_code|function/i.test(error.message)) {
-          return NextResponse.json(
-            { error: "Esta zona aún no está habilitada. Prueba con otro código postal.", code: "MIGRATION" },
-            { status: 503 }
-          );
-        }
-        batchErr = error.message;
-        break;
-      }
-      for (const row of (data ?? []) as RpcRow[]) {
-        merged.set(row.id, row);
-      }
-    }
-    if (batchErr) {
+  const { rows: zoneRows, usedRadius, dbError } = await queryListingsForCpZone(supabase, {
+    cp,
+    lng: center.lng,
+    lat: center.lat,
+    radiusM,
+    maxRows,
+  });
+  if (dbError) {
+    if (/listings_for_postal_code|function/i.test(dbError)) {
       return NextResponse.json(
-        { error: publicDbError("api/map/listings-by-cp", batchErr), code: "DB" },
-        { status: 500 }
+        { error: "Esta zona aún no está habilitada. Prueba con otro código postal.", code: "MIGRATION" },
+        { status: 503 }
       );
     }
-    if (merged.size >= ZONE_STOCK_TARGET) break;
+    return NextResponse.json(
+      { error: publicDbError("api/map/listings-by-cp", dbError), code: "DB" },
+      { status: 500 }
+    );
   }
+  const merged = new Map(zoneRows.map((r) => [r.id, r]));
 
   if (
     live &&

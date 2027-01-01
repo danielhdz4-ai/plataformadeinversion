@@ -77,6 +77,7 @@ function ExplorarPageContent() {
   const [cpQuery, setCpQuery] = useState("");
   const [cpLoading, setCpLoading] = useState(false);
   const [cpSummary, setCpSummary] = useState<string | null>(null);
+  const [cpLoadError, setCpLoadError] = useState<string | null>(null);
   const [flyTo, setFlyTo] = useState<{ center: [number, number]; zoom: number } | null>(null);
   const [locationQuery, setLocationQuery] = useState("");
   const [filters, setFilters] = useState<ScanRunFilters>(() => defaultListingFilters());
@@ -243,6 +244,7 @@ function ExplorarPageContent() {
     activeCpRef.current = cp;
     setCpLoading(true);
     setCpSummary(null);
+    setCpLoadError(null);
     try {
       const applyPayload = (data: {
         features?: ListingPin[];
@@ -287,7 +289,11 @@ function ExplorarPageContent() {
         stockSatisfied?: boolean;
       };
       if (!kick.ok) {
-        if (seq === cpLoadSeq.current) setCpSummary(kickData.error ?? "Error al cargar CP");
+        if (seq === cpLoadSeq.current) {
+          const msg = kickData.error ?? "No pudimos cargar este código postal. Prueba de nuevo en unos segundos.";
+          setCpLoadError(msg);
+          setCpSummary(msg);
+        }
         return;
       }
       applyPayload(kickData);
@@ -309,7 +315,11 @@ function ExplorarPageContent() {
       }
     } catch (e) {
       if (seq === cpLoadSeq.current) {
-        const msg = e instanceof Error ? e.message : "Error";
+        const msg =
+          e instanceof Error
+            ? e.message
+            : "La búsqueda por CP tardó demasiado. Prueba otro código postal o vuelve en un momento.";
+        setCpLoadError(msg);
         setCpSummary(msg);
       }
     } finally {
@@ -728,10 +738,19 @@ function ExplorarPageContent() {
           <RoiScanMap {...mapProps} />
           {!cpLoading && listings.length === 0 && (
             <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-xl border border-line/80 bg-deep/90 p-4 text-center text-sm text-ink-muted backdrop-blur-sm">
-              <p className="font-medium text-ink">Mueve el mapa o busca un CP</p>
-              <p className="mt-1 text-xs">
-                Zoom {Math.ceil(EXPLORAR_MIN_ZOOM_FOR_BBOX)}+ en una ciudad o escribe un código postal arriba.
-              </p>
+              {cpLoadError ? (
+                <>
+                  <p className="font-medium text-[var(--c-danger,#f87171)]">Error al cargar la zona</p>
+                  <p className="mt-1 text-xs text-ink-muted">{cpLoadError}</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-medium text-ink">Mueve el mapa o busca un CP</p>
+                  <p className="mt-1 text-xs">
+                    Zoom {Math.ceil(EXPLORAR_MIN_ZOOM_FOR_BBOX)}+ en una ciudad o escribe un código postal arriba.
+                  </p>
+                </>
+              )}
             </div>
           )}
         </div>
