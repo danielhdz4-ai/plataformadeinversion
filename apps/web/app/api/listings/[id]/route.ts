@@ -14,6 +14,7 @@ import { showcaseRowToListingRecord } from "@/lib/listing/showcase-parity";
 import {
   displayDiscountFromShowcaseRow,
   displayRoiFromShowcaseRow,
+  impliedDiscountFromValuation,
 } from "@/lib/listing/showcase-surface-policy";
 import type { FeedShowcaseRow } from "@/lib/opportunities/feed-showcase-row";
 
@@ -145,10 +146,15 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   // Paridad G12 (feed_showcase ↔ ficha): si la fila está en el escaparate, sus valores
   // precalculados son la fuente de verdad de score/descuento/ROI/renta.
   const showcaseAsFeed = showcaseRow as FeedShowcaseRow | null;
+  const listingPrice = Number((data as { price: number }).price);
   const showcaseParity = showcaseAsFeed
     ? {
         score: showcaseAsFeed.score != null ? Number(showcaseAsFeed.score) : null,
-        discountPct: displayDiscountFromShowcaseRow(showcaseAsFeed),
+        discountPct:
+          impliedDiscountFromValuation(
+            listingPrice,
+            showcaseAsFeed.valuation_mid != null ? Number(showcaseAsFeed.valuation_mid) : NaN
+          ) ?? displayDiscountFromShowcaseRow(showcaseAsFeed),
         roi: displayRoiFromShowcaseRow(showcaseAsFeed),
         rentEst: showcaseAsFeed.rent_est != null ? Number(showcaseAsFeed.rent_est) : null,
         valuationMid:
@@ -167,6 +173,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     dataConfidence: canonical?.view.dataConfidence ?? null,
     opportunity: canonical?.fichaOpportunity ?? null,
   };
+  if (publicView.valuationMid != null && Number.isFinite(listingPrice)) {
+    const implied = impliedDiscountFromValuation(listingPrice, publicView.valuationMid);
+    if (implied != null) publicView.discountPct = implied;
+  }
 
   const payload = {
     ...data,

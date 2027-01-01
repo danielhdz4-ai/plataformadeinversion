@@ -5,6 +5,7 @@ import { ACTIVE_ENGINE_VERSION } from "@/lib/engine-v2/constants";
 import {
   displayDiscountFromShowcaseRow,
   displayRoiFromShowcaseRow,
+  impliedDiscountFromValuation,
 } from "@/lib/listing/showcase-surface-policy";
 import type { OpportunityFeedListingCard } from "@/lib/opportunities/listing-row-to-feed-card";
 
@@ -48,8 +49,15 @@ export const FEED_CACHE_CONTROL_PUBLIC = CDN_PUBLIC_MEDIUM;
 export const FEED_CACHE_CONTROL_PRIVATE = CDN_PAID_PRIVATE;
 
 /** Fila precalculada → tarjeta de escaparate (sin recomputar renta/ROI). */
-export function feedShowcaseRowToCard(row: FeedShowcaseRow): OpportunityFeedListingCard {
-  const price = Number(row.price);
+export function feedShowcaseRowToCard(
+  row: FeedShowcaseRow,
+  priceOverride?: number
+): OpportunityFeedListingCard {
+  const price =
+    priceOverride != null && Number.isFinite(Number(priceOverride))
+      ? Number(priceOverride)
+      : Number(row.price);
+  const valuationMid = row.valuation_mid != null ? Number(row.valuation_mid) : null;
   const sqm = resolveListingSqm(row.sqm, row.title);
   const propertyKind = resolveListingPropertyKind(row.property_kind, row.title);
   const thumb = (row.thumbnail_url ?? "").trim() || null;
@@ -80,9 +88,10 @@ export function feedShowcaseRowToCard(row: FeedShowcaseRow): OpportunityFeedList
     rentEst: rent,
     rentConfidence: row.rent_confidence ?? null,
     discountPct:
+      (valuationMid != null ? impliedDiscountFromValuation(price, valuationMid) : null) ??
       displayDiscountFromShowcaseRow(row) ??
       (row.discount_pct != null ? Number(row.discount_pct) : null),
-    valuationMid: row.valuation_mid != null ? Number(row.valuation_mid) : null,
+    valuationMid,
     score,
     engineScore,
     scoreVersion,
