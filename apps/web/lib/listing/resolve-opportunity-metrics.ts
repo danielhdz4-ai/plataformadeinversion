@@ -16,6 +16,7 @@ import {
   type StoredOpportunityListing,
 } from "@/lib/listing/opportunity-from-stored";
 import type { ListingSummary } from "@/lib/listing/summary-types";
+import { displayDiscountFromValuationMid } from "@/lib/listing/showcase-surface-policy";
 
 export type PersistedOpportunityFields = {
   opportunity_score?: number | null;
@@ -52,6 +53,14 @@ export function capOpportunityScoreForDisplay(
   return score;
 }
 
+function withCanonicalDisplayDiscount(
+  metrics: OpportunityMetrics,
+  price: number
+): OpportunityMetrics {
+  const discountPct = displayDiscountFromValuationMid(price, metrics.valuationMid, metrics.discountPct);
+  return discountPct === metrics.discountPct ? metrics : { ...metrics, discountPct };
+}
+
 function listingMetricsToOpportunity(
   m: ListingMetrics,
   listing: OpportunityListingInput & PersistedOpportunityFields,
@@ -59,7 +68,8 @@ function listingMetricsToOpportunity(
 ): OpportunityMetrics {
   const displayRoi = m.roiGrossPct;
   const score = capOpportunityScoreForDisplay(m.score, displayRoi);
-  return {
+  return withCanonicalDisplayDiscount(
+    {
     sellerKind: classifySellerKind(listing),
     valuationMid: m.valuationMid,
     valuationLow: m.valuationLow,
@@ -73,7 +83,9 @@ function listingMetricsToOpportunity(
     discountVerified: m.discountVerified,
     needsReview: summary?.opportunity?.needsReview ?? Boolean(listing.opportunity_needs_review),
     dataConfidence: summary?.opportunity?.dataConfidence ?? listing.opportunity_data_confidence ?? null,
-  };
+  },
+    listing.price
+  );
 }
 
 export function resolveOpportunityMetricsForUi(
@@ -108,7 +120,10 @@ export function resolveOpportunityMetricsForUi(
       summary.opportunity.opportunityScore,
       displayRoi
     );
-    return { ...summary.opportunity, opportunityScore: score };
+    return withCanonicalDisplayDiscount(
+      { ...summary.opportunity, opportunityScore: score },
+      listing.price
+    );
   }
 
   if (feedPrecomputed) {
@@ -132,7 +147,7 @@ export function resolveOpportunityMetricsForUi(
     });
     if (fromFeed) {
       const score = capOpportunityScoreForDisplay(fromFeed.opportunityScore, displayRoi);
-      return { ...fromFeed, opportunityScore: score };
+      return withCanonicalDisplayDiscount({ ...fromFeed, opportunityScore: score }, listing.price);
     }
   }
 
@@ -145,7 +160,10 @@ export function resolveOpportunityMetricsForUi(
       summary.opportunity.opportunityScore,
       displayRoi
     );
-    return { ...summary.opportunity, opportunityScore: score };
+    return withCanonicalDisplayDiscount(
+      { ...summary.opportunity, opportunityScore: score },
+      listing.price
+    );
   }
 
   if (hasPersistedOpportunityMetrics(listing) && !feedPrecomputed) {
@@ -154,7 +172,8 @@ export function resolveOpportunityMetricsForUi(
     const engineV2 =
       opts?.engineV2 ??
       String(listing.opportunity_engine_version ?? "").startsWith("v2-");
-    return {
+    return withCanonicalDisplayDiscount(
+      {
       ...base,
       opportunityScore: score,
       engineV2,
@@ -162,7 +181,9 @@ export function resolveOpportunityMetricsForUi(
         opts?.discountVerified ?? Boolean(listing.opportunity_discount_verified),
       needsReview: opts?.needsReview ?? Boolean(listing.opportunity_needs_review),
       dataConfidence: opts?.dataConfidence ?? listing.opportunity_data_confidence ?? null,
-    };
+    },
+      listing.price
+    );
   }
 
   const fromFeed = opportunityMetricsFromFeed({
@@ -185,7 +206,7 @@ export function resolveOpportunityMetricsForUi(
   });
   if (fromFeed) {
     const score = capOpportunityScoreForDisplay(fromFeed.opportunityScore, displayRoi);
-    return { ...fromFeed, opportunityScore: score };
+    return withCanonicalDisplayDiscount({ ...fromFeed, opportunityScore: score }, listing.price);
   }
 
   const live = computeOpportunityMetrics(
@@ -193,5 +214,5 @@ export function resolveOpportunityMetricsForUi(
     summary
   );
   const score = capOpportunityScoreForDisplay(live.opportunityScore, displayRoi);
-  return { ...live, opportunityScore: score };
+  return withCanonicalDisplayDiscount({ ...live, opportunityScore: score }, listing.price);
 }

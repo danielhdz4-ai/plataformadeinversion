@@ -1,5 +1,6 @@
 import { shouldPublishCpValuation } from "@pi/engine/gate";
 import { classifySellerKind, type SellerKind } from "@/lib/listing/seller-kind";
+import { displayDiscountFromValuationMid } from "@/lib/listing/showcase-surface-policy";
 import type { ListingSummary } from "@/lib/listing/summary-types";
 
 export type ValuationConfidence = "high" | "medium" | "low";
@@ -227,12 +228,13 @@ export function opportunityMetricsFromFeed(input: {
 }): OpportunityMetrics | null {
   if (input.opportunityScore == null && input.discountPct == null) return null;
   const age = scrapedAgeDays(input.scrapedAt);
+  const valuationMid = input.valuationMid ?? null;
   return {
     sellerKind: classifySellerKind(input),
-    valuationMid: input.valuationMid ?? null,
+    valuationMid,
     valuationLow: null,
     valuationHigh: null,
-    discountPct: input.discountPct ?? null,
+    discountPct: displayDiscountFromValuationMid(input.price, valuationMid, input.discountPct ?? null),
     opportunityScore: input.opportunityScore ?? null,
     valuationConfidence: input.dataConfidence === "A" ? "high" : input.dataConfidence === "B" ? "medium" : "low",
     scrapedAgeDays: age,

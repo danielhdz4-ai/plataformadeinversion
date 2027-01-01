@@ -7,7 +7,7 @@ describe("listingRowToFeedCard descuento público", () => {
     const card = listingRowToFeedCard({
       id: "d17794bf-b6d4-47ab-b063-c17e7c49da53",
       price: 422_000,
-      opportunity_discount_pct: 37,
+      opportunity_discount_pct: 29.5,
       opportunity_valuation_mid: 664_614,
       opportunity_score: 80,
       opportunity_engine_version: "v2-shadow-0.4.2",

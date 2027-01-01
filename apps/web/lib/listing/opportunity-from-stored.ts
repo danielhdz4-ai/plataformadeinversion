@@ -5,6 +5,7 @@ import { DEFAULT_ITP_PCT } from "@/lib/listing/tax-itp";
 import { resolveDisplayGrossRoiPct } from "@/lib/listing/gross-roi";
 import { resolveRentEstMonthly } from "@/lib/listing/rent-est";
 import { purchaseClosingCosts } from "@pi/roi-engine";
+import { displayDiscountFromValuationMid } from "@/lib/listing/showcase-surface-policy";
 
 export type StoredOpportunityListing = {
   id: string;
@@ -49,8 +50,11 @@ export function opportunityMetricsFromStored(row: StoredOpportunityListing): Opp
     valuationMid: mid,
     valuationLow: mid != null ? Math.round(mid * (1 - spread)) : null,
     valuationHigh: mid != null ? Math.round(mid * (1 + spread)) : null,
-    discountPct:
-      row.opportunity_discount_pct != null ? Number(row.opportunity_discount_pct) : null,
+    discountPct: displayDiscountFromValuationMid(
+      Number(row.price),
+      mid,
+      row.opportunity_discount_pct != null ? Number(row.opportunity_discount_pct) : null
+    ),
     opportunityScore:
       row.opportunity_score != null ? Number(row.opportunity_score) : null,
     valuationConfidence: mid != null ? "medium" : "low",

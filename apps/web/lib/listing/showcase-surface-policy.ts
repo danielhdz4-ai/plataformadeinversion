@@ -38,6 +38,22 @@ export function impliedDiscountFromValuation(price: number, valuationMid: number
   return Math.round(implied * 10) / 10;
 }
 
+/**
+ * Descuento mostrable único: si hay valoración de referencia, prima el % implícito
+ * `(valoración − precio) / valoración` frente al `discount_pct` conservador en BD.
+ */
+export function displayDiscountFromValuationMid(
+  price: number,
+  valuationMid: number | null | undefined,
+  storedDiscountPct?: number | null
+): number | null {
+  if (valuationMid != null) {
+    const implied = impliedDiscountFromValuation(price, valuationMid);
+    if (implied != null) return implied;
+  }
+  return storedDiscountPct ?? null;
+}
+
 export function displayDiscountFromShowcaseRow(row: FeedShowcaseRow): number | null {
   const price = Number(row.price);
   const val = row.valuation_mid != null ? Number(row.valuation_mid) : null;
