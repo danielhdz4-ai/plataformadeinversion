@@ -53,8 +53,6 @@ export async function applyShowcaseParityToCards(
       rowById.set(String(row.listing_id), row);
     }
   }
-  if (!rowById.size) return cards;
-
   const livePriceById = await loadLiveListingPrices(admin, ids);
 
   return cards.map((card) => {
@@ -63,7 +61,7 @@ export async function applyShowcaseParityToCards(
     if (!row) {
       if (card.valuationMid != null) {
         const implied = impliedDiscountFromValuation(livePrice, card.valuationMid);
-        if (implied != null && implied !== card.discountPct) {
+        if (implied != null) {
           return { ...card, price: livePrice, discountPct: implied };
         }
       }
